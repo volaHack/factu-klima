@@ -2675,6 +2675,23 @@ th[style*="right"] .th-orden { justify-content: flex-end; }
 /* Bienvenida: texto alineado a la izquierda y los tres pasos como una
    lista numerada, que es lo que son. Antes: icono de chispas latiendo
    dentro de un cuadro y tres píldoras centradas, el saludo de plantilla. */
+.onboarding-gestoria {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.onboarding-gestoria-enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-500);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.onboarding-gestoria-enlace:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; border-radius: var(--radius-sm); }
 .onboarding-pasos {
   list-style: none; counter-reset: paso;
   margin-top: var(--space-5);
@@ -12906,10 +12923,104 @@ body.nav-abierta { overflow: hidden; }
 .gestoria-empresa-datos strong { word-break: break-word; }
 .gestoria-empresa-flecha { color: var(--text-muted); flex-shrink: 0; }
 
+.gestoria-nota { margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+.gestoria-nota-panel { margin-top: var(--space-4); }
+.gestoria-nota-panel a { color: var(--accent-500); font-weight: 600; }
+
+/* Las acciones de una fila (invitación, acceso): se apilan si no caben. */
+.gestoria-item-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.gestoria-confirmar-texto {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.gestoria-invitacion-datos { min-width: 0; }
+.gestoria-invitacion-datos strong { word-break: break-word; }
+
+/* «Trae a tus clientes»: el mensaje tal cual se va a mandar. */
+.gestoria-traer { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); }
+.gestoria-traer .gestoria-item-acciones { justify-content: flex-start; }
+.gestoria-mensaje {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--accent-500);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+/* --- La ficha de una empresa --- */
+
+.gestoria-resultado-nota { white-space: nowrap; }
+
+.gestoria-libros-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.gestoria-pestanas {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+.gestoria-pestana {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gestoria-pestana:hover { color: var(--text-primary); }
+.gestoria-pestana:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; border-radius: var(--radius-sm); }
+.gestoria-pestana--activa { color: var(--text-primary); border-bottom-color: var(--accent-500); }
+.gestoria-pestana-n {
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--bg-tertiary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.gestoria-mas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.gestoria-dejar { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+
 @media (max-width: 520px) {
   .gestoria-invitar { flex-direction: column; max-width: none; }
   .gestoria-item { flex-wrap: wrap; }
+  .gestoria-item .gestoria-item-acciones { width: 100%; justify-content: flex-start; }
+  .gestoria-confirmar-texto { text-align: left; }
   .gestoria-invitacion { flex-direction: column; align-items: stretch; }
+  .gestoria-invitacion .gestoria-item-acciones { justify-content: stretch; }
+  .gestoria-invitacion .gestoria-item-acciones .btn { flex: 1; }
+  .gestoria-dejar { justify-content: flex-start; }
 }
 
 /* ============================================================

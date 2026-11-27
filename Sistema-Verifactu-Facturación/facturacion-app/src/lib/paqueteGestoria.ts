@@ -154,3 +154,34 @@ export function prepararPaquete(datos: DatosPaquete, periodo: { ejercicio: numbe
     cobros: cobros.length,
   };
 }
+
+/**
+ * Los libros del año entero (emitidas, recibidas, gastos y cobros), para la
+ * gestoría que cierra el ejercicio. Sin resumen del impuesto: el 420 y el
+ * 303 son trimestrales, y el resumen de cada trimestre ya va en su paquete.
+ */
+export function librosDelEjercicio(datos: DatosPaquete, ejercicio: number): ContenidoPaquete {
+  const impuesto: NombreImpuesto = datos.empresa.igicEnabled ? 'IGIC' : 'IVA';
+  const prefijo = `${nombreParaFicheros(datos.empresa)}_${ejercicio}`;
+  const enElAnio = (fecha?: string) => enPeriodo(fecha, { ejercicio });
+
+  const facturas = datos.facturas.filter(f => enElAnio(f.sentido === 'compra' ? fechaDeRegistro(f) : f.issueDate));
+  const gastos = datos.gastos.filter(g => enElAnio(g.fecha));
+  const cobros = datos.cobros.filter(c => c.tipo === 'cobro' && enElAnio(c.fecha));
+  const ventas = facturas.filter(f => (f.sentido ?? 'venta') === 'venta' && f.status !== 'borrador' && ((f.tipo ?? 'factura') === 'factura' || f.tipo === 'rectificativa'));
+  const compras = facturas.filter(f => f.sentido === 'compra' && facturaCuenta(f));
+
+  const csv = (nombre: string, contenido: string): FicheroExportado => ({ nombre: `${prefijo}_${nombre}.csv`, contenido, tipo: 'text/csv' });
+  return {
+    ficheros: [
+      csv('facturas_emitidas', libroDeFacturas(ventas, impuesto)),
+      csv('facturas_recibidas', libroDeRecibidas(compras, impuesto)),
+      csv('gastos', libroDeGastos(gastos, impuesto)),
+      csv('cobros', libroDeCobros(cobros)),
+    ],
+    emitidas: ventas.length,
+    recibidas: compras.length,
+    gastos: gastos.length,
+    cobros: cobros.length,
+  };
+}

@@ -85,3 +85,33 @@ describe('el paquete del trimestre', () => {
     expect(csv).not.toContain('C-2');
   });
 });
+
+describe('los libros del año', () => {
+  const datos = {
+    empresa: { tradeName: 'Rogar', businessName: 'Distribuciones Rogar, S.L.', igicEnabled: true } as any,
+    facturas: [
+      factura('1', '2026-02-10'),
+      factura('2', '2026-08-10', { status: 'borrador' }),
+      factura('3', '2026-11-01'),
+      factura('4', '2026-09-01', { sentido: 'compra', clientName: 'Proveedor Uno', status: 'pendiente' }),
+      factura('5', '2025-12-30'),
+    ],
+    gastos: [gasto('g1', '2026-09-05'), gasto('g2', '2025-06-30')],
+    cobros: [cobro('1', '2026-08-01'), cobro('2', '2026-08-02', { tipo: 'pago' }), cobro('3', '2025-11-01')],
+  };
+
+  it('cuatro ficheros del año entero, sin resumen del impuesto', async () => {
+    const { librosDelEjercicio } = await import('./paqueteGestoria');
+    const l = librosDelEjercicio(datos, 2026);
+    expect(l.ficheros.map(f => f.nombre)).toEqual([
+      'Rogar_2026_facturas_emitidas.csv',
+      'Rogar_2026_facturas_recibidas.csv',
+      'Rogar_2026_gastos.csv',
+      'Rogar_2026_cobros.csv',
+    ]);
+    expect(l).toMatchObject({ emitidas: 2, recibidas: 1, gastos: 1, cobros: 1 });
+    expect(l.ficheros[0].contenido).toContain('F-1');
+    expect(l.ficheros[0].contenido).toContain('F-3');
+    expect(l.ficheros[0].contenido).not.toContain('F-5');
+  });
+});
