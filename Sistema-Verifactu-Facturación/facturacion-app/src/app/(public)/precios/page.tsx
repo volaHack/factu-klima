@@ -21,15 +21,15 @@ import PricingContent from './PricingContent';
 export const metadata: Metadata = {
   title: 'Precios',
   description:
-    'Planes de facturación con sellado SHA-256 y QR de cotejo, desde ' +
-    `${PLANS[0].priceMonthly} €/mes. Sin permanencia, dos meses gratis al año y ` +
-    'el mismo programa completo en todos los planes: se paga por volumen de facturas y por soporte.',
+    'Facturación, cobros y TPV en un solo programa, desde ' +
+    `${PLANS[0].priceMonthly} €/mes. El programa completo en todos los planes —sellado Veri*Factu con QR, ` +
+    'envío a la AEAT, TPV, cobro online y modo sin conexión—. Sin permanencia y con dos meses gratis al año.',
   alternates: { canonical: '/precios' },
   openGraph: {
     title: 'Precios · Klima Solutions',
     description:
-      'Planes de facturación conforme al RD 1007/2023, sin permanencia. ' +
-      'Se paga por volumen de facturas y por soporte, no por funciones recortadas.',
+      'Factura, cobra y vende desde un solo programa. Preparado para Veri*Factu (RD 1007/2023), ' +
+      'sin permanencia: se paga por volumen y por soporte, no por funciones recortadas.',
     url: '/precios',
     type: 'website',
   },
@@ -47,8 +47,8 @@ function datosEstructurados() {
     '@type': 'Product',
     name: 'Klima Solutions · Facturación Veri*Factu',
     description:
-      'Programa de facturación con registro inalterable: huella SHA-256 encadenada ' +
-      'y QR de cotejo en cada factura, conforme al RD 1007/2023.',
+      'Programa de facturación, cobros y TPV con registro inalterable: huella SHA-256 encadenada ' +
+      'y QR de cotejo en cada factura, preparado para Veri*Factu (RD 1007/2023).',
     brand: { '@type': 'Brand', name: 'Klima Solutions' },
     offers: PLANS.map(plan => ({
       '@type': 'Offer',

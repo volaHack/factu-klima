@@ -1,256 +1,255 @@
 'use client';
 
-// El `export const dynamic = 'force-dynamic'` que había aquí se ha ido a
-// page.tsx, que es donde Next lee de verdad la configuración de segmento
-// — en un componente cliente importado no la lee, así que aquí no hacía
-// nada. Y hace falta: sin él la ruta se prerenderiza estática y, con
-// `useSearchParams` dentro del <Suspense>, el HTML servido llega sin el
-// contenido. Ver el comentario largo en page.tsx.
+/**
+ * PRECIOS
+ *
+ * La página tiene que contestar en diez segundos qué se compra, cuánto
+ * cuesta, qué plan es el de cada uno y por qué esto y no el programa de
+ * siempre. Por eso el orden: titular que dice qué es, precios en la
+ * primera pantalla, y debajo lo que ayuda a decidir (para quién es cada
+ * plan, qué se gana, qué incluye, la comparativa y las dudas de antes de
+ * pagar).
+ *
+ * Reglas que no se tocan:
+ *  - Precio, nombre y límite salen SIEMPRE de `lib/plans.ts`, la misma
+ *    fuente que el checkout y el trigger de la base de datos.
+ *  - Nada que el programa no haga. Todos los planes llevan el programa
+ *    entero: lo único que cambia es el volumen (lo aplica la base de
+ *    datos) y el soporte. Si algún día una función pasa a ser de pago,
+ *    primero se limita en el código y después se cambia esta página.
+ *  - En Básico, Pro y Sin límite cada ticket del TPV cuenta como una
+ *    factura del cupo (fn_monthly_invoice_count cuenta todo lo sellado);
+ *    solo el plan TPV deja los tickets fuera. Se dice en la página: un bar
+ *    que se lleva el Básico pensando lo contrario se queda sin cupo el
+ *    día 3.
+ *  - Ninguna promesa de cumplimiento legal absoluto ni urgencias
+ *    inventadas: lo que hay es lo que hace el programa y el calendario
+ *    oficial, que lo marca Hacienda.
+ *
+ * El `export const dynamic` vive en page.tsx (aquí no lo leería Next).
+ */
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Check, Star, Loader2, Copy, Plus,
-  FileText, Users, BarChart3, Plug, Store, Download, Headphones,
-  Fingerprint, QrCode, Palette, FileDown, WifiOff, CreditCard, ClipboardCheck, Send, Briefcase,
+  ArrowRight, Bell, Briefcase, Calculator, Check, Clock, Copy, CreditCard, FileText, Fingerprint,
+  Headphones, Layers, Loader2, Minus, Plus, QrCode, Send, ShieldCheck, Star, Store, Upload, Users, WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import { PLANS, PLAN_MOSTRADOR, ANNUAL_MONTHS_FREE, type PlanId, type PlanFacturacionId } from '@/lib/plans';
+import { ANNUAL_MONTHS_FREE, PLANS, PLAN_MOSTRADOR, getPlan, type PlanFacturacionId, type PlanId } from '@/lib/plans';
 import SiteNav from '@/components/public/SiteNav';
 import SiteFooter from '@/components/public/SiteFooter';
+import Reveal from '@/components/public/Reveal';
 import TipModal from '@/components/ui/TipModal';
+import s from './precios.module.css';
 
-type BillingCycle = 'monthly' | 'annual';
+type Ciclo = 'monthly' | 'annual';
 
-interface FuncionComun {
-  text: string;
-  icon: LucideIcon;
-}
-
-/**
- * LO QUE LLEVAN TODOS LOS PLANES — Y POR QUÉ SON LOS MISMOS
- *
- * Esta lista era distinta en cada plan: el básico salía sin TPV, sin
- * portal de aprobación y con «informes básicos», y el caro con todo. Nada
- * de eso era verdad. Lo ÚNICO que el programa comprueba de verdad es
- * cuántas facturas llevas emitidas este mes (`evaluatePlanLimit`); el
- * TPV, el portal y los informes no miran el plan por ningún lado, así que
- * quien pagaba el básico los tenía igual. La página prometía una cosa y
- * el programa hacía otra, y en una página de precios eso no es un
- * descuadre: es cobrar por algo que no se entrega.
- *
- * Se arregla diciendo la verdad, que además es un modelo limpio: se paga
- * por VOLUMEN de facturas y por SOPORTE. El volumen sale de
- * `plan.invoiceLimit`, que sí está aplicado en el código y en la base de
- * datos; el soporte es un compromiso humano, no una función.
- *
- * Si algún día se quiere que el TPV sea de pago, primero se limita en el
- * código y después se cambia esta lista, en ese orden.
- *
- * Y si son las mismas en los tres, se dicen UNA vez. Estaban copiadas
- * dentro de cada tarjeta: doce líneas idénticas tres veces, que en el
- * teléfono eran tres pantallas de scroll para encontrar las dos que
- * cambian. Ahora la tarjeta lleva sólo lo que distingue a un plan del
- * siguiente —facturas y soporte— y esta lista va una vez, debajo, en
- * «Incluido en todos los planes».
- */
-const FUNCIONES_COMUNES: FuncionComun[] = [
-  { text: 'Huella SHA-256 encadenada en cada factura', icon: Fingerprint },
-  { text: 'QR de cotejo impreso en la factura', icon: QrCode },
-  { text: 'Diseño de factura para tu oficio', icon: Palette },
-  { text: 'Exportar PDF', icon: FileDown },
-  { text: 'Panel de control e informes fiscales', icon: BarChart3 },
-  { text: 'Modo offline (PWA)', icon: WifiOff },
-  { text: 'Cobro online con Stripe', icon: CreditCard },
-  { text: 'Portal de aprobación de pedidos', icon: ClipboardCheck },
-  { text: 'Terminal Punto de Venta (TPV)', icon: Store },
-  // Ya se puede: el envío telemático a la AEAT está conectado (registro de
-  // alta y de anulación, encadenados, con el certificado del titular). Va
-  // en todos los planes porque es una obligación legal, no un extra.
-  { text: 'Envío telemático a la AEAT', icon: Send },
-];
-
-// Metadatos solo de presentación — el precio, el NOMBRE y el límite de
-// facturas vienen SIEMPRE de src/lib/plans.ts (fuente única de verdad,
-// también usada por el trigger de base de datos vía
-// migration_014_basico_25_facturas.sql). No dupliques números ni nombres
-// aquí: la tabla comparativa de más abajo llevaba «15» a mano cuando el
-// plan ya iba por 25, y cabeceras «Profesional»/«Sin Límites» cuando los
-// planes se llaman «Pro» y «Sin límite». Todo eso ahora se lee de `plans`.
-//
-// Sin `icon`/`iconBg`/`iconColor`: se quitó el cuadradito de icono de la
-// tarjeta hace tiempo y los tres campos se quedaron aquí rellenados sin
-// que nadie los pintara.
-const PLAN_DISPLAY: Record<PlanFacturacionId, {
-  subtitle: string;
-  popular?: boolean;
-  /** El soporte dicho entero, como va en la tarjeta. */
-  soporteLargo: string;
-  /** El soporte, tal cual va en la tabla comparativa. Es la ÚNICA
-   *  diferencia real entre planes además del volumen. */
+/** Lo de cada plan que no es precio ni límite (eso viene de `plans.ts`). */
+const INFO: Record<PlanFacturacionId, {
+  para: string;
+  ideal: [string, string];
   soporte: string;
+  soporteCorto: string;
   cta: string;
-  gradient: string;
 }> = {
   basico: {
-    subtitle: 'Para autónomos y negocios pequeños',
-    soporteLargo: 'Soporte por email',
-    soporte: 'Email',
+    para: 'Para autónomos y negocios pequeños que facturan cada semana.',
+    ideal: ['Unas pocas facturas a la semana', 'Quieres dejar la hoja de cálculo o el programa de siempre'],
+    soporte: 'Soporte por email',
+    soporteCorto: 'Email',
     cta: 'Empezar con Básico',
-    gradient: 'linear-gradient(135deg, #4a3a40 0%, #2c2226 100%)',
   },
   pro: {
-    subtitle: 'Para pymes en crecimiento',
-    popular: true,
-    soporteLargo: 'Soporte prioritario por email',
-    soporte: 'Email prioritario',
+    para: 'Para negocios en crecimiento que facturan casi a diario.',
+    ideal: ['Facturas a diario o tienes equipo', 'Quieres respuesta rápida cuando algo te frena'],
+    soporte: 'Soporte prioritario por email',
+    soporteCorto: 'Email prioritario',
     cta: 'Empezar con Pro',
-    gradient: 'linear-gradient(135deg, #c9407a 0%, #9c2856 100%)',
   },
   sin_limite: {
-    subtitle: 'Para empresas que necesitan todo',
-    soporteLargo: 'Soporte 24/7 por teléfono y email',
-    soporte: '24/7 · Teléfono + email',
-    cta: 'Empezar Sin Límites',
-    gradient: 'linear-gradient(135deg, #6b2436 0%, #3a1420 100%)',
+    para: 'Para empresas con mucho volumen que no quieren contar facturas.',
+    ideal: ['Volumen alto o picos de temporada', 'Necesitas a alguien al teléfono a cualquier hora'],
+    soporte: 'Soporte 24/7 por teléfono y email',
+    soporteCorto: 'Teléfono y email 24/7',
+    cta: 'Facturar sin límite',
   },
 };
 
-const plans = PLANS.map(plan => ({ ...plan, ...PLAN_DISPLAY[plan.id] }));
+const RECOMENDADO: PlanFacturacionId = 'pro';
+const recomendado = PLANS.find(p => p.id === RECOMENDADO)!;
 
-/* --- Piezas de la tabla comparativa ---------------------------------
-   Casi todas las filas valen lo mismo en los tres planes: se paga por
-   VOLUMEN de facturas y por SOPORTE, y el resto va en los tres. Antes
-   eso eran tres `<td>` copiados a mano por fila, y así es como se
-   coló un «15» en la columna del básico cuando el plan ya iba por 25.
-   Escrito una vez, las tres columnas no se pueden separar. */
+const volumen = (limite: number | null) =>
+  limite === null ? 'Facturas y tickets ilimitados' : `Hasta ${limite} facturas o tickets al mes`;
 
-const SI = <Check size={14} />;
-const INFINITO = <span className="pricing-table-unlimited">∞</span>;
+/** 49 → «49»; 40,833… → «40,83». */
+const cifra = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 
-/** Fila cuyo valor es idéntico en los tres planes. */
-function FilaIgual({ etiqueta, children }: { etiqueta: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <tr>
-      <th scope="row">{etiqueta}</th>
-      {plans.map(plan => (
-        <td key={plan.id} className={plan.popular ? 'pricing-table-popular' : undefined}>
-          {children}
-        </td>
-      ))}
-    </tr>
-  );
-}
-
-/** Banda de sección. El contenido va en un <span>: el flex tiene que ir
- *  ahí dentro y no en el <td>, o el `colSpan` se pierde (un td con
- *  `display:flex` deja de ser table-cell y el navegador le fabrica una
- *  celda anónima que no abarca las cuatro columnas). */
-function FilaSeccion({
-  icono: Icono,
-  children,
-}: {
-  icono: React.ComponentType<{ size?: number }>;
-  children: React.ReactNode;
-}) {
-  return (
-    <tr className="pricing-table-section">
-      <td colSpan={4}><span><Icono size={14} /> {children}</span></td>
-    </tr>
-  );
-}
-
-/** El cupón de lanzamiento, en un sitio: se enseña y se copia el mismo. */
 const CUPON = 'Lanzamiento50';
+const MESES_GRATIS = ['cero', 'un', 'dos', 'tres', 'cuatro'][ANNUAL_MONTHS_FREE] ?? String(ANNUAL_MONTHS_FREE);
 
-/** Los meses gratis del plan anual salen del mismo sitio que el precio.
- *  El texto de la promo decía «tres meses gratis» mientras la pastilla
- *  del conmutador, a cien píxeles, decía «2 meses gratis» — y el 10x de
- *  `plans.ts` dice que son dos. Escrito una vez, no puede volver a
- *  descuadrarse. */
-const MESES_GRATIS_TEXTO = ['cero', 'un', 'dos', 'tres', 'cuatro'][ANNUAL_MONTHS_FREE] ?? String(ANNUAL_MONTHS_FREE);
+const INCLUIDO: { icono: LucideIcon; titulo: string; texto: string }[] = [
+  { icono: Fingerprint, titulo: 'Sellado Veri*Factu', texto: 'Huella SHA-256 encadenada en cada factura y cada ticket.' },
+  { icono: QrCode, titulo: 'QR de cotejo', texto: 'Impreso en la factura para que tu cliente la compruebe en la AEAT.' },
+  { icono: Send, titulo: 'Envío a la AEAT', texto: 'Altas y anulaciones, con tu certificado digital.' },
+  { icono: WifiOff, titulo: 'Funciona sin conexión', texto: 'Se instala como app y se sincroniza al volver la red.' },
+  { icono: CreditCard, titulo: 'Cobro online', texto: 'Enlace de pago con tarjeta en la propia factura.' },
+  { icono: Store, titulo: 'TPV de mostrador', texto: 'Tickets, caja, mesas, comandas y devoluciones.' },
+  { icono: FileText, titulo: 'Del presupuesto a la factura', texto: 'Presupuestos, pedidos y albaranes que pasan a factura.' },
+  { icono: Bell, titulo: 'Recordatorios de cobro', texto: 'Quién te debe, desde cuándo y cómo reclamarlo.' },
+  { icono: Calculator, titulo: 'Contabilidad e impuestos', texto: 'Asientos automáticos e informes para tus modelos.' },
+  { icono: Upload, titulo: 'Importación', texto: 'Clientes y productos desde tu programa anterior.' },
+  { icono: Users, titulo: 'Acceso para tu gestoría', texto: 'Ve tus libros en solo lectura, con tu permiso.' },
+  { icono: ShieldCheck, titulo: 'Tus datos, protegidos', texto: 'Aislados por empresa y descargables cuando quieras.' },
+];
 
-const faqs = [
+/** Las filas de la comparativa que valen lo mismo en los tres planes. */
+const IGUAL_EN_LOS_TRES = [
+  'Sellado Veri*Factu y QR de cotejo',
+  'Envío a la AEAT con tu certificado',
+  'TPV de mostrador',
+  'Cobro online con tarjeta',
+  'Funciona sin conexión',
+  'Presupuestos, pedidos y albaranes',
+  'Contabilidad e informes fiscales',
+  'Clientes y productos sin límite',
+  'Acceso para tu gestoría',
+  'Copia completa de tus datos',
+];
+
+/**
+ * Preguntas de antes de pagar. Cada respuesta está comprobada contra el
+ * programa; lo que depende de una decisión de negocio que el código no
+ * dice va marcado con COMPLETAR y no se publica hasta tenerlo.
+ */
+const FAQ: { q: string; a: string }[] = [
   {
-    q: '¿Puedo cambiar de plan en cualquier momento?',
-    a: 'Sí. Puedes subir o bajar de plan cuando quieras. Si subes, la diferencia se prorratea al instante. Si bajas, el nuevo precio se aplica en tu próximo ciclo de facturación.',
+    q: '¿Puedo probar Klima antes de pagar?',
+    a: 'Sí. Crear la cuenta es gratis y no pide tarjeta: configuras tu empresa, importas tus clientes y productos, eliges el diseño de tu factura y preparas borradores. Para emitir facturas selladas hay que activar un plan; con el código Lanzamiento50 el primer mes cuesta la mitad y no hay permanencia. Si ya tienes certificado digital, puedes probar el envío en el entorno de pruebas de la AEAT, donde nada de lo que mandes cuenta.',
   },
   {
-    q: '¿Qué pasa si supero el límite de facturas?',
-    a: 'Te avisamos al 80% de uso. Si llegas al límite, puedes subir de plan al instante desde Ajustes. Nunca perderás datos ni se bloquearán facturas ya emitidas.',
+    q: '¿Puedo traer mis datos de otro programa?',
+    a: 'Tus clientes y tus productos, sí. Se importan desde un CSV o un Excel exportado de Holded, Contasimple, Factusol, ISECAN, Quipu, Sage, Anfix, Billin o tu propia hoja de cálculo: Klima propone qué columna es cada dato y te enseña fila a fila qué entra antes de crear nada. El archivo se lee en tu navegador, no se sube a ningún servidor. Las facturas que ya emitiste en otro programa no se importan: siguen siendo el registro de ese programa.',
+  },
+  {
+    q: '¿Funciona sin conexión?',
+    a: 'Sí. Klima se instala como una app en el ordenador, la tablet o el móvil y se abre sin internet: consultas tus datos y preparas presupuestos y facturas. El TPV sigue vendiendo con una serie propia de cada caja, así que cada ticket sale con su número y su QR definitivos. Las demás facturas se quedan preparadas y se emiten al volver la conexión, porque el registro con su huella se hace en el servidor en el momento de emitir. Todo se sincroniza solo.',
+  },
+  {
+    q: '¿Qué pasa con mis facturas si dejo de pagar?',
+    a: 'Siguen siendo tuyas. Una factura emitida no se borra ni se modifica nunca. Sin un plan activo no puedes emitir facturas nuevas, pero lo que ya tienes sigue a tu alcance, y en Ajustes puedes descargar cuando quieras una copia completa —con los registros Veri*Factu y sus huellas— y los libros en CSV para tu gestoría. La normativa te obliga a conservar tus facturas durante años: esa copia te permite hacerlo sin depender de nosotros.',
+  },
+  {
+    q: '¿Qué pasa si llego al límite de mi plan?',
+    a: 'El panel te avisa a partir del 80 % del cupo. Si llegas al límite, la siguiente factura no se emite hasta que subes de plan, que se hace en un momento; nada de lo ya emitido se bloquea ni se pierde. Cuenta todo lo que se emite en el mes, tickets del TPV incluidos. En el plan TPV, en cambio, los tickets no cuentan.',
+  },
+  {
+    q: '¿Puedo cambiar de plan?',
+    a: 'Sí, cuando quieras. Desde Ajustes abres el portal de pagos y cambias de plan o de tarjeta tú mismo, sin escribir a nadie.',
+  },
+  {
+    q: '¿Hay permanencia?',
+    // COMPLETAR: qué se devuelve si se cancela un plan anual (la página
+    // anterior decía «la parte no usada, prorrateada por meses completos»,
+    // pero eso depende de la configuración de Stripe y no se puede
+    // comprobar desde el código). Añadirlo aquí cuando esté confirmado.
+    a: 'No. Pagas mes a mes, o el año entero con dos meses gratis, y cancelas desde el mismo portal de pagos cuando quieras.',
+  },
+  {
+    q: '¿Qué incluye el soporte?',
+    // COMPLETAR: tiempos de respuesta de cada plan y el correo/teléfono
+    // de soporte, cuando estén fijados.
+    a: 'Depende del plan: en Básico, soporte por email; en Pro, email con prioridad; en Sin límite, teléfono y email las 24 horas, todos los días. Además, cada pantalla del programa tiene su ayuda y hay un asistente al que puedes preguntar cómo hacer algo.',
+  },
+  {
+    q: '¿Está preparado para los cambios fiscales?',
+    a: 'Para Veri*Factu, sí y desde hoy: cada factura y cada ticket se sellan con la huella SHA-256 encadenada a la anterior, llevan el QR de cotejo de la AEAT y se pueden enviar a Hacienda con tu certificado digital, anulaciones incluidas. Para la factura electrónica entre empresas, Klima ya genera el formato oficial publicado por la AEAT; el envío se activará cuando abra su servicio definitivo. Si la normativa cambia algún detalle, adaptamos el programa y la actualización va incluida en tu plan.',
+  },
+  {
+    q: '¿Puedo usarlo para varias empresas?',
+    a: 'Cada cuenta es una empresa, con su NIF, sus series y su certificado; si tienes varias, abre una cuenta para cada una. Dentro de la misma empresa puedes dar un perfil a cada persona del equipo, por ejemplo a cada cajero del TPV. Y si eres gestoría, tus clientes ya pueden invitarte para que veas sus libros desde tu cuenta, en solo lectura.',
   },
   {
     q: '¿Mis datos están seguros?',
-    a: 'Absolutamente. Usamos Supabase con Row Level Security (RLS), cifrado en tránsito (TLS 1.3) y en reposo. Cada factura lleva huella SHA-256 encadenada con la anterior: cualquier alteración se detecta automáticamente.',
-  },
-  {
-    q: '¿Hay permanencia o compromiso?',
-    a: 'No. Puedes cancelar en cualquier momento. Si eliges facturación anual, pagas por adelantado el año pero si cancelas te devolvemos la parte no usada, prorrateada por meses completos.',
-  },
-  {
-    q: '¿Qué parte de Veri*Factu está funcionando hoy?',
-    a: 'Las dos partes, y las dos en todos los planes. Por un lado el registro de facturación: cada factura que emites se sella con la huella oficial encadenada a la anterior, queda inalterable y sale impresa con su código QR de cotejo. Por otro, el envío telemático a la Agencia Tributaria, con tu certificado digital, incluidas las anulaciones. Lo que tienes que poner tú es el certificado; lo demás va solo. Puedes probarlo primero contra el entorno de pruebas de la AEAT, donde nada de lo que mandes cuenta.',
+    a: 'Cada empresa solo puede ver sus propios datos, y eso lo controla la base de datos, no la pantalla. La conexión va cifrada, tu certificado digital se guarda cifrado y solo se descifra en el servidor para firmar un envío, y cada factura queda encadenada a la anterior: cualquier alteración se detecta.',
   },
 ];
 
 /**
  * `tpvDisponible` lo calcula page.tsx mirando si existen los precios de
- * Stripe del plan TPV. Sin ellos el checkout devuelve un 500 con un
- * mensaje de configuración: antes que enseñar un botón que revienta, se
- * enseña el plan sin botón. La página nunca ofrece cobrar algo que la
- * pasarela todavía no sabe cobrar.
+ * Stripe del plan TPV. Sin ellos el checkout fallaría: antes que enseñar un
+ * botón que revienta, se enseña el plan sin botón.
  */
 export default function PricingContent({ tpvDisponible = false }: { tpvDisponible?: boolean }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [billing, setBilling] = useState<BillingCycle>('monthly');
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [loadingPlan, setLoadingPlan] = useState<PlanId | null>(null);
-  const [apiError, setApiError] = useState('');
-  const [couponCopied, setCouponCopied] = useState<'idle' | 'ok' | 'fallo'>('idle');
-  const [showTipModal, setShowTipModal] = useState(false);
-  const wasCancelled = searchParams.get('cancelled') === 'true';
+  const params = useSearchParams();
 
-  // El aviso de «Copiado» se borra solo a los 2,5 s. Guardamos el
-  // temporizador para cancelarlo al desmontar: antes quedaba vivo y
-  // disparaba un setState sobre un componente que ya no existía.
+  // Quien elige un plan sin cuenta va a registrarse y vuelve aquí con el
+  // plan y el ciclo en la dirección: se le recuerda lo que eligió para que
+  // no tenga que volver a buscarlo.
+  const pedido = getPlan(params.get('plan') ?? '')?.id ?? null;
+  const planDeLaUrl = pedido === 'tpv' && !tpvDisponible ? null : pedido;
+  const [ciclo, setCiclo] = useState<Ciclo>(params.get('ciclo') === 'anual' ? 'annual' : 'monthly');
+  const [cargando, setCargando] = useState<PlanId | null>(null);
+  const [error, setError] = useState('');
+  const [faqAbierta, setFaqAbierta] = useState<number | null>(0);
+  const [cupon, setCupon] = useState<'idle' | 'ok' | 'fallo'>('idle');
+  const [propina, setPropina] = useState(false);
+  const [barra, setBarra] = useState(false);
+  const cancelado = params.get('cancelled') === 'true';
+
   const avisoCupon = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (avisoCupon.current) clearTimeout(avisoCupon.current); }, []);
 
-  // `writeText` no se esperaba ni se capturaba: en http, en Safari en
-  // privado o sin permiso, la promesa se rechazaba sola y el botón decía
-  // «Copiado» igualmente. Mentirle a alguien sobre si tiene el cupón en
-  // el portapapeles es peor que no tener botón.
-  const copyCoupon = async () => {
-    let copiado = false;
-    try {
-      await navigator.clipboard.writeText(CUPON);
-      copiado = true;
-    } catch {
-      copiado = false;
-    }
-    setCouponCopied(copiado ? 'ok' : 'fallo');
+  // La barra del móvil aparece cuando las tarjetas ya han quedado arriba y
+  // se va al llegar al cierre, que ya tiene sus propios botones.
+  const planesRef = useRef<HTMLDivElement>(null);
+  const cierreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const planes = planesRef.current;
+    const cierre = cierreRef.current;
+    if (!planes || !cierre || typeof IntersectionObserver === 'undefined') return;
+    let pasado = false;
+    let alFinal = false;
+    const io1 = new IntersectionObserver(([e]) => {
+      pasado = !e.isIntersecting && e.boundingClientRect.top < 0;
+      setBarra(pasado && !alFinal);
+    });
+    const io2 = new IntersectionObserver(([e]) => {
+      alFinal = e.isIntersecting;
+      setBarra(pasado && !alFinal);
+    });
+    io1.observe(planes);
+    io2.observe(cierre);
+    return () => { io1.disconnect(); io2.disconnect(); };
+  }, []);
+
+  // `writeText` falla en http, en privado o sin permiso: el botón dice la
+  // verdad en los dos casos.
+  const copiarCupon = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(CUPON); ok = true; } catch { ok = false; }
+    setCupon(ok ? 'ok' : 'fallo');
     if (avisoCupon.current) clearTimeout(avisoCupon.current);
-    avisoCupon.current = setTimeout(() => setCouponCopied('idle'), 2500);
+    avisoCupon.current = setTimeout(() => setCupon('idle'), 2500);
   };
 
-  // Ahorro real en euros por año al pagar anual (priceAnnual ya es el
-  // total del año, no una cuota mensual — ver src/lib/plans.ts).
-  const annualSavings = (plan: (typeof plans)[number]) => plan.priceMonthly * 12 - plan.priceAnnual;
-
-  const handleSelectPlan = async (planId: PlanId) => {
-    setApiError('');
-    setLoadingPlan(planId);
+  const elegir = async (planId: PlanId) => {
+    setError('');
+    setCargando(planId);
     try {
       const res = await fetch('/api/stripe/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId, interval: billing === 'monthly' ? 'month' : 'year' }),
+        body: JSON.stringify({ planId, interval: ciclo === 'monthly' ? 'month' : 'year' }),
       });
       const data = await res.json();
-
       if (res.status === 401 && data.requiresLogin) {
-        router.push('/login?next=/precios');
+        // A crear la cuenta (no a «Entrar»: quien llega desde precios casi
+        // nunca la tiene), y de vuelta aquí con su elección.
+        const vuelta = `/precios?plan=${planId}&ciclo=${ciclo === 'annual' ? 'anual' : 'mensual'}`;
+        router.push(`/login?modo=registro&next=${encodeURIComponent(vuelta)}`);
         return;
       }
       if (res.status === 400 && data.requiresSettings) {
@@ -258,549 +257,446 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
         return;
       }
       if (!res.ok || !data.url) {
-        setApiError(data.error || 'No se pudo iniciar el pago. Inténtalo de nuevo.');
-        setLoadingPlan(null);
+        setError(data.error || 'No se pudo iniciar el pago. Inténtalo de nuevo.');
+        setCargando(null);
         return;
       }
-
       window.location.assign(data.url);
     } catch {
-      setApiError('No se pudo conectar con el servidor de pagos. Inténtalo de nuevo.');
-      setLoadingPlan(null);
+      setError('No se pudo conectar con la pasarela de pago. Inténtalo de nuevo.');
+      setCargando(null);
     }
   };
 
+  const precioMes = (p: { priceMonthly: number; priceAnnual: number }) =>
+    ciclo === 'monthly' ? p.priceMonthly : p.priceAnnual / 12;
+  const ahorroAnual = (p: { priceMonthly: number; priceAnnual: number }) => p.priceMonthly * 12 - p.priceAnnual;
+
+  const botonPlan = (planId: PlanId, texto: string, principal = false) => (
+    <button
+      type="button"
+      className={`${s.cta} ${principal ? s.ctaPrincipal : ''}`}
+      onClick={() => void elegir(planId)}
+      disabled={cargando !== null}
+      aria-busy={cargando === planId}
+    >
+      {cargando === planId ? <Loader2 size={17} className="spin" /> : <>{texto} <ArrowRight size={16} aria-hidden="true" /></>}
+    </button>
+  );
+
   return (
-    <div className="pricing-page site-page" style={{ position: 'relative', minHeight: '100vh' }}>
-      {/* Aquí había un campo de estrellas animado que seguía al ratón, con
-          130 partículas redibujándose en cada fotograma. Fuera: un
-          simulador espacial en la página donde alguien decide si te confía
-          la facturación de su negocio no dice nada de este producto —dice
-          «esto lo ha montado una IA»— y era el único coste de rendimiento
-          serio de la única página que tiene que ir fina. Lo que queda
-          —los halos de vino y la retícula— ya es de la casa. */}
-
-      {/* Background effects */}
-      <div className="pricing-bg-glow pricing-bg-glow--1" />
-      <div className="pricing-bg-glow pricing-bg-glow--2" />
-      <div className="pricing-bg-glow pricing-bg-glow--3" />
-      <div className="pricing-bg-grid" />
-
-      {/* Barra de navegación pública */}
+    <div className={`site-page ${s.page}`}>
       <SiteNav />
 
-      {/* Hero Section */}
-      <div className="pricing-hero-container" style={{ position: 'relative', zIndex: 1 }}>
-        <header className="pricing-hero">
-          <h1 className="pricing-hero-title">
-            Facturación profesional,<br />
-            precio <em className="accent-serif pricing-hero-accent">justo</em>
-          </h1>
-          <p className="pricing-hero-subtitle">
-            Elige el plan que encaje con tu negocio. Cumplimiento normativo español,
-            sellado criptográfico y cobros online incluidos en todos los planes.
-          </p>
+      {/* ─── Hero y precios: lo que se compra y cuánto cuesta, juntos ─── */}
+      <header className={`${s.wrap} ${s.hero}`}>
+        <p className={s.eyebrow}>Precios claros · sin permanencia</p>
+        <h1 className={s.heroTitle}>
+          Factura, cobra y vende desde un <em className="accent-serif">solo</em> programa
+        </h1>
+        <p className={s.heroSub}>
+          Klima junta lo que hoy tienes repartido entre el programa de facturas, la hoja de cobros
+          y la caja del mostrador. Todos los planes llevan el programa entero: solo eliges cuánto
+          facturas al mes y qué soporte quieres.
+        </p>
+        <ul className={s.garantias}>
+          <li><Check size={16} aria-hidden="true" /> El programa completo en todos los planes</li>
+          <li><Check size={16} aria-hidden="true" /> Sin permanencia</li>
+          <li><Check size={16} aria-hidden="true" /> Funciona también sin conexión</li>
+          <li><Check size={16} aria-hidden="true" /> Registro Veri*Factu y envío a la AEAT</li>
+        </ul>
 
-          {/* La oferta de lanzamiento, en una línea.
-
-              Antes eran sesenta líneas de estilos a mano —cristal
-              esmerilado, rosa chicle #ff69b4 que no es de esta paleta, y
-              cinco elementos gritando lo mismo: una llama, un reloj, el
-              descuento en negrita, un párrafo explicándolo y el cupón—.
-              Cinco maneras de decir «date prisa» no convencen más que una:
-              convencen menos, porque quien lee eso ya sabe que le están
-              vendiendo. El descuento es real y se dice una vez. */}
-          <div className="pricing-promo">
-            <div className="pricing-promo-oferta">
-              <span className="pricing-promo-pct">−50%</span>
-              <span className="pricing-promo-texto">
-                el primer mes con el código <strong>{CUPON}</strong>, o <strong>{MESES_GRATIS_TEXTO} meses gratis</strong> en el plan anual.
-              </span>
-            </div>
-            {/* El ancho lo fija el estado más largo («Copiado»), así el
-                botón no da un respingo al cambiar de etiqueta; los dos
-                estados se cruzan apilados en la misma celda de rejilla. */}
-            <button
-              type="button"
-              onClick={copyCoupon}
-              className="pricing-promo-cupon"
-              title="Copiar el cupón para pegarlo en la pasarela de pago"
-            >
-              <span className="pricing-promo-codigo">{CUPON}</span>
-              <span className="pricing-promo-estado" data-estado={couponCopied}>
-                <span className="pricing-promo-estado-cara"><Copy size={13} /> Copiar</span>
-                <span className="pricing-promo-estado-cara"><Check size={13} /> Copiado</span>
-                <span className="pricing-promo-estado-cara">Copia a mano</span>
+        <div className={s.controles}>
+          <div className={s.toggle} role="group" aria-label="Forma de pago">
+            <button type="button" className={s.toggleBtn} aria-pressed={ciclo === 'monthly'} onClick={() => setCiclo('monthly')}>
+              Mensual
+            </button>
+            <button type="button" className={s.toggleBtn} aria-pressed={ciclo === 'annual'} onClick={() => setCiclo('annual')}>
+              Anual<span className={s.ahorroPill}>{ANNUAL_MONTHS_FREE} meses gratis</span>
+            </button>
+          </div>
+          <p className={s.promo}>
+            <span>Oferta de lanzamiento: <strong>−50 % el primer mes</strong> con el código</span>
+            <button type="button" className={s.cupon} onClick={() => void copiarCupon()} title="Copiar el código para pegarlo al pagar">
+              <code>{CUPON}</code>
+              <span className={s.cuponEstado}>
+                {cupon === 'ok' ? <><Check size={13} /> Copiado</> : cupon === 'fallo' ? 'Cópialo a mano' : <><Copy size={13} /> Copiar</>}
               </span>
             </button>
             <span className="sr-only" role="status">
-              {couponCopied === 'ok' ? `Cupón ${CUPON} copiado al portapapeles.` : ''}
-              {couponCopied === 'fallo' ? `No se pudo copiar. El cupón es ${CUPON}.` : ''}
+              {cupon === 'ok' ? `Código ${CUPON} copiado.` : cupon === 'fallo' ? `No se pudo copiar. El código es ${CUPON}.` : ''}
             </span>
-          </div>
-
-          {wasCancelled && (
-            <div className="pricing-alert pricing-alert--info" role="status">
-              Pago cancelado. Puedes intentarlo de nuevo cuando quieras.
+          </p>
+          {cancelado && <p className={`${s.alerta} ${s.alertaInfo}`} role="status">Pago cancelado. Puedes retomarlo cuando quieras: no se te ha cobrado nada.</p>}
+          {error && <p className={`${s.alerta} ${s.alertaError}`} role="alert">{error}</p>}
+          {planDeLaUrl && !cancelado && (
+            <div className={`${s.alerta} ${s.alertaPlan}`} role="status">
+              <span>Has elegido <strong>{getPlan(planDeLaUrl)?.name}</strong> ({ciclo === 'annual' ? 'pago anual' : 'pago mensual'}). Cuando quieras, continúa al pago.</span>
+              <button type="button" className={`${s.cta} ${s.ctaPrincipal}`} style={{ width: 'auto', marginTop: 0, minHeight: 40 }} onClick={() => void elegir(planDeLaUrl)} disabled={cargando !== null}>
+                {cargando === planDeLaUrl ? <Loader2 size={16} className="spin" /> : <>Continuar al pago <ArrowRight size={15} aria-hidden="true" /></>}
+              </button>
             </div>
           )}
-          {apiError && (
-            <div className="pricing-alert pricing-alert--error" role="alert">
-              {apiError}
-            </div>
-          )}
+        </div>
 
-          {/* CONMUTADOR MENSUAL / ANUAL
-              Dos capas con la misma retícula: abajo la real y clicable,
-              en tinta apagada; encima la misma lista ya pintada «activa»
-              (pastilla + texto fuerte), recortada con `clip-path` para
-              que sólo se vea la mitad que toca. Al cambiar de mitad se
-              anima el recorte, y el color del texto y el de la pastilla
-              cruzan a la vez y exactos — cosa que temporizar `color` y
-              `background` por separado no consigue nunca.
-              Las dos mitades son `1fr 1fr` a propósito: el recorte al 50%
-              sólo cae en el sitio si miden lo mismo. */}
-          <div
-            className="pricing-billing-toggle"
-            data-activo={billing}
-            role="group"
-            aria-label="Periodicidad de facturación"
-          >
-            <div className="pricing-billing-capa">
-              <button
-                type="button"
-                className="pricing-billing-btn"
-                aria-pressed={billing === 'monthly'}
-                onClick={() => setBilling('monthly')}
+        <div className={s.planes} id="planes" ref={planesRef}>
+          {PLANS.map(plan => {
+            const info = INFO[plan.id];
+            const destacado = plan.id === RECOMENDADO;
+            return (
+              <article
+                key={plan.id}
+                className={`${s.plan} ${destacado ? s.planDestacado : ''} ${planDeLaUrl === plan.id ? s.planElegido : ''}`}
+                aria-label={`Plan ${plan.name}`}
               >
-                Mensual
-              </button>
-              <button
-                type="button"
-                className="pricing-billing-btn"
-                aria-pressed={billing === 'annual'}
-                onClick={() => setBilling('annual')}
-              >
-                Anual
-                <span className="pricing-billing-save">{ANNUAL_MONTHS_FREE} meses gratis</span>
-              </button>
-            </div>
-            <div className="pricing-billing-capa pricing-billing-capa--activa" aria-hidden="true">
-              <span className="pricing-billing-btn">Mensual</span>
-              <span className="pricing-billing-btn">
-                Anual
-                <span className="pricing-billing-save">{ANNUAL_MONTHS_FREE} meses gratis</span>
-              </span>
-            </div>
-          </div>
-        </header>
-      </div>
+                {destacado && <span className={s.planBadge}><Star size={12} aria-hidden="true" /> Recomendado</span>}
+                <h2 className={s.planNombre}>{plan.name}</h2>
+                <p className={s.planPara}>{info.para}</p>
 
-      {/* Pricing Cards */}
-      <section className="pricing-cards">
-        {plans.map((plan) => {
-          const monthlyEquivalent = billing === 'monthly' ? plan.priceMonthly : plan.priceAnnual / 12;
-          const savings = annualSavings(plan);
-          const isLoading = loadingPlan === plan.id;
-
-          return (
-            <div
-              key={plan.id}
-              className={`pricing-card ${plan.popular ? 'pricing-card--popular' : ''}`}
-            >
-              {plan.popular && (
-                <div className="pricing-card-badge">
-                  <Star size={12} />
-                  Más popular
+                <div className={s.precio}>
+                  <span key={ciclo} className={s.precioCifra}>{cifra(precioMes(plan))} €</span>
+                  <span className={s.precioUnidad}>/mes</span>
                 </div>
-              )}
+                <p className={s.precioNota}>
+                  {ciclo === 'annual'
+                    ? <>{plan.priceAnnual} € al año, sin impuestos · <b>ahorras {ahorroAnual(plan)} €</b></>
+                    : <>Sin impuestos · o {cifra(plan.priceAnnual / 12)} €/mes pagando el año</>}
+                </p>
 
-              {/* Sin el cuadradito de icono redondeado encima del nombre:
-                  un rayo, una corona y un cohete no dicen nada de tres
-                  planes que se diferencian en cuántas facturas caben, y
-                  son el sello de cualquier plantilla. Lo que distingue a
-                  un plan del siguiente es el número: que lo lleve él. */}
-              <div className="pricing-card-header">
-                <h3 className="pricing-card-name">{plan.name}</h3>
-                <p className="pricing-card-subtitle">{plan.subtitle}</p>
-              </div>
+                {botonPlan(plan.id, info.cta, destacado)}
+                <p className={s.ctaNota}>Sin permanencia · cancelas desde tus ajustes</p>
 
-              <div className="pricing-card-price">
-                <div className="pricing-card-amount">
-                  <span className="pricing-card-currency">€</span>
-                  {/* La cifra es lo único que cambia al tocar el
-                      conmutador, así que es lo único que se mueve: entra
-                      desenfocada y un pelo más arriba, 160 ms. El blur
-                      tapa el instante en que se ven los dos números
-                      pisándose; sin él se leen como dos objetos, no como
-                      uno que cambia. `key` fuerza el remontaje: si se
-                      pulsa rápido, cada cifra hace su propia entrada en
-                      vez de arrastrar la anterior a medias.
-                      `tabular-nums` ya estaba puesto, así que el ancho no
-                      baila y no arrastra al «/mes». */}
-                  <span key={billing} className="pricing-card-number">
-                    {monthlyEquivalent % 1 === 0 ? monthlyEquivalent : monthlyEquivalent.toFixed(2).replace('.', ',')}
-                  </span>
-                  <span className="pricing-card-period">/mes</span>
-                </div>
-                {billing === 'annual' && (
-                  <div className="pricing-card-annual-note">
-                    Facturado como {plan.priceAnnual}€/año · <span className="pricing-card-savings">Ahorras {savings}€</span>
-                  </div>
-                )}
-                {billing === 'monthly' && (
-                  <div className="pricing-card-annual-note">
-                    Cambia a anual y ahorra {savings}€/año
-                  </div>
-                )}
-              </div>
+                <div className={s.planLinea} />
+                <ul className={s.lista}>
+                  <li><FileText size={17} aria-hidden="true" /><span className={s.listaClave}>{volumen(plan.invoiceLimit)}</span></li>
+                  <li><Headphones size={17} aria-hidden="true" /><span className={s.listaClave}>{info.soporte}</span></li>
+                  <li><Check size={17} aria-hidden="true" /><span>El programa completo: TPV, cobro online, Veri*Factu y contabilidad</span></li>
+                  {info.ideal.map(t => (
+                    <li key={t} className={s.listaIdeal}><ArrowRight size={16} aria-hidden="true" /><span>{t}</span></li>
+                  ))}
+                </ul>
+                <a href="#incluido" className={s.planTodo}>Ver todo lo incluido <ArrowRight size={14} aria-hidden="true" /></a>
+              </article>
+            );
+          })}
+        </div>
 
-              <button
-                type="button"
-                className="pricing-card-cta"
-                style={{ background: plan.gradient }}
-                onClick={() => handleSelectPlan(plan.id)}
-                disabled={loadingPlan !== null}
-                aria-busy={isLoading}
-              >
-                {isLoading ? <Loader2 size={16} className="spin" /> : <>{plan.cta}</>}
-              </button>
-
-              <div className="pricing-card-divider" />
-
-              {/* Sólo lo que cambia de un plan a otro. Lo común va una vez,
-                  debajo: ver el comentario de FUNCIONES_COMUNES. */}
-              <ul className="pricing-card-features">
-                <li className="pricing-feature">
-                  <FileText size={16} className="pricing-feature-icono" aria-hidden="true" />
-                  <span>{plan.invoiceLimit === null ? 'Facturas ilimitadas' : `Hasta ${plan.invoiceLimit} facturas al mes`}</span>
-                </li>
-                <li className="pricing-feature">
-                  <Headphones size={16} className="pricing-feature-icono" aria-hidden="true" />
-                  <span>{plan.soporteLargo}</span>
-                </li>
-              </ul>
-              <a href="#incluido" className="pricing-card-incluido">
-                <Check size={14} aria-hidden="true" />
-                Y el programa entero, igual en los tres
-              </a>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* LOS DOS CASOS QUE NO SE MIDEN EN FACTURAS AL MES
-          Los tres planes de arriba se comparan entre sí porque se
-          diferencian en volumen. Estos dos no compiten con ellos ni
-          entre sí: uno es para quien sólo tiene mostrador y el otro para
-          quien lleva las cuentas de otros. Por eso van en su propia
-          banda, en un registro visual más tranquilo, y no como dos
-          columnas más de la tabla — cinco columnas no caben en un
-          teléfono y además mezclarían dos preguntas distintas. */}
-      <section className="pricing-otros" aria-labelledby="otros-titulo">
-        <h2 className="pricing-section-title" id="otros-titulo">¿Tu caso es otro?</h2>
-        <p className="pricing-section-lead">
-          Dos formas de usar Klima que no se miden en facturas al mes.
+        <p className={s.incluyeLinea}>
+          Los tres planes incluyen sellado Veri*Factu con QR, envío a la AEAT, TPV, cobro online, modo sin conexión,
+          contabilidad e informes fiscales. Precios sin impuestos. <a href="#comparativa">Comparar planes</a>
         </p>
+      </header>
 
-        <div className="pricing-otros-grid">
-          <article className="pricing-otro pricing-otro--tpv">
-            <div className="pricing-otro-cabeza">
-              <span className="pricing-otro-icono" aria-hidden="true"><Store size={20} /></span>
-              <div>
-                <h3 className="pricing-otro-nombre">{PLAN_MOSTRADOR.name}</h3>
-              </div>
+      {/* ─── Los dos casos que no se miden en facturas al mes ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`} id="otros-planes">
+        <p className={s.eyebrow}>¿Vendes en mostrador o llevas las cuentas de otros?</p>
+        <h2 className={s.h2}>Dos planes para dos formas de <em className="accent-serif">trabajar</em></h2>
+        <div className={s.otros}>
+          <article className={s.otro}>
+            <div className={s.otroCabeza}>
+              <h3 className={s.otroNombre}><span className={s.otroIcono} aria-hidden="true"><Store size={19} /></span>{PLAN_MOSTRADOR.name}</h3>
+              <span className={s.otroPrecio}>{cifra(precioMes(PLAN_MOSTRADOR))} € <span>/mes</span></span>
             </div>
-            <p className="pricing-otro-pitch">
-              Para el bar, la tienda o la peluquería: cobras, sale el ticket y se acabó.
-              Cada ticket lleva su huella encadenada y su QR de cotejo, como cualquier factura.
+            <p className={s.otroTexto}>
+              Para el bar, la tienda o la peluquería: cobras, sale el ticket y la caja cuadra sola.
+              En Básico y Pro cada ticket cuenta como una factura del cupo; aquí los tickets no cuentan.
             </p>
-            <div className="pricing-otro-precio">
-              <span className="pricing-card-currency">€</span>
-              <span className="pricing-otro-cifra">
-                {billing === 'monthly'
-                  ? PLAN_MOSTRADOR.priceMonthly
-                  : (PLAN_MOSTRADOR.priceAnnual / 12).toFixed(2).replace('.', ',')}
-              </span>
-              <span className="pricing-card-period">/mes</span>
-            </div>
-            <div className="pricing-card-annual-note">
-              {billing === 'annual'
-                ? <>Facturado como {PLAN_MOSTRADOR.priceAnnual}€/año · <span className="pricing-card-savings">Ahorras {PLAN_MOSTRADOR.priceMonthly * 12 - PLAN_MOSTRADOR.priceAnnual}€</span></>
-                : <>Cambia a anual y ahorra {PLAN_MOSTRADOR.priceMonthly * 12 - PLAN_MOSTRADOR.priceAnnual}€/año</>}
-            </div>
-            <ul className="pricing-otro-lista">
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> Tickets ilimitados, también sin conexión</li>
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> {PLAN_MOSTRADOR.invoiceLimit} facturas completas al mes, para quien te la pida</li>
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> Cierre de caja, arqueo e informes del día</li>
+            <ul className={s.lista}>
+              <li><Check size={17} aria-hidden="true" /><span><b>Tickets ilimitados</b>, también sin conexión, con su huella y su QR</span></li>
+              <li><Check size={17} aria-hidden="true" /><span>{PLAN_MOSTRADOR.invoiceLimit} facturas completas al mes para quien te la pida</span></li>
+              <li><Check size={17} aria-hidden="true" /><span>Pago mixto o entre varios, cuentas por mesa, comandas y devoluciones</span></li>
+              <li><Check size={17} aria-hidden="true" /><span>Cierre de caja que cuenta solo el efectivo real</span></li>
             </ul>
-            {tpvDisponible ? (
-              <button
-                type="button"
-                className="pricing-otro-cta"
-                onClick={() => handleSelectPlan(PLAN_MOSTRADOR.id)}
-                disabled={loadingPlan !== null}
-                aria-busy={loadingPlan === PLAN_MOSTRADOR.id}
-              >
-                {loadingPlan === PLAN_MOSTRADOR.id
-                  ? <Loader2 size={16} className="spin" />
-                  : <>Empezar con el TPV</>}
-              </button>
-            ) : (
-              <p className="pricing-otro-nota">Disponible en cuanto terminemos de configurar el cobro.</p>
-            )}
+            <div className={s.otroPie}>
+              {tpvDisponible
+                ? botonPlan(PLAN_MOSTRADOR.id, 'Empezar con el TPV')
+                : <p className={s.otroNota}>Disponible en cuanto terminemos de configurar su cobro. Mientras, el TPV va incluido en cualquiera de los tres planes.</p>}
+            </div>
           </article>
 
-          <article className="pricing-otro pricing-otro--gestoria">
-            <span className="pricing-otro-pronto">Próximamente</span>
-            <div className="pricing-otro-cabeza">
-              <span className="pricing-otro-icono" aria-hidden="true"><Briefcase size={20} /></span>
-              <div>
-                <h3 className="pricing-otro-nombre">Gestoría</h3>
-              </div>
+          <article className={s.otro}>
+            <div className={s.otroCabeza}>
+              <h3 className={s.otroNombre}><span className={s.otroIcono} aria-hidden="true"><Briefcase size={19} /></span>Gestoría</h3>
+              <span className={s.pronto}>Próximamente</span>
             </div>
-            <p className="pricing-otro-pitch">
-              Tus clientes te invitan y ves sus libros desde tu cuenta, sin pedirles claves
-              ni esperar a que te manden un ZIP a final de trimestre.
+            <p className={s.otroTexto}>
+              Tus clientes te invitan y ves sus libros desde tu cuenta, sin pedirles contraseñas ni
+              esperar a que te manden los archivos a final de trimestre.
             </p>
-            <div className="pricing-otro-precio">
-              <span className="pricing-card-currency">€</span>
-              <span className="pricing-otro-cifra">15</span>
-              <span className="pricing-card-period">/empresa al mes</span>
-            </div>
-            <ul className="pricing-otro-lista">
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> Cada empresa te invita por correo y te retira el acceso cuando quiera</li>
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> Sus libros en solo lectura: nunca emites ni modificas nada en su nombre</li>
-              <li><Check size={15} className="pricing-feature-icono" aria-hidden="true" /> Mínimo 3 empresas · 12 € a partir de la décima</li>
+            <ul className={s.lista}>
+              <li><Check size={17} aria-hidden="true" /><span><b>15 € por empresa al mes</b>, desde 3 empresas; 12 € a partir de la décima</span></li>
+              <li><Check size={17} aria-hidden="true" /><span>Cada empresa te invita por correo y te retira el acceso cuando quiera</span></li>
+              <li><Check size={17} aria-hidden="true" /><span>Sus libros en solo lectura: nunca emites ni cambias nada en su nombre</span></li>
             </ul>
-            <p className="pricing-otro-nota">
-              El acceso ya funciona: tus clientes pueden invitarte hoy desde sus Ajustes.
-              Abrimos la contratación en cuanto terminemos de configurar el cobro por empresa.
-            </p>
+            <div className={s.otroPie}>
+              <p className={s.otroNota}>
+                El acceso ya funciona: tus clientes pueden invitarte hoy desde sus Ajustes. La contratación
+                se abre en cuanto terminemos de configurar el cobro por empresa.
+              </p>
+            </div>
           </article>
         </div>
-      </section>
+      </Reveal>
 
-      {/* INCLUIDO EN TODOS LOS PLANES
-          Eran cuatro tarjetas con un icono en un cuadradito —«Sellado
-          SHA-256», «Funciona offline», «Activa en 2 minutos», «Soporte
-          real»— que repetían a medias la lista de cada tarjeta, y la
-          última contradecía a la tabla: el soporte SÍ cambia de un plan a
-          otro. Ahora es la lista entera, una sola vez, y es a donde lleva
-          el enlace de cada tarjeta. */}
-      <section className="pricing-incluido" id="incluido" aria-labelledby="incluido-titulo">
-        <h2 className="pricing-section-title" id="incluido-titulo">Incluido en todos los planes</h2>
-        <p className="pricing-section-lead">
-          Se paga por volumen de facturas y por soporte. El programa es el mismo, entero, en los tres.
+      {/* ─── ¿Qué plan necesito? ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`} id="que-plan">
+        <div className={s.center}>
+          <p className={s.eyebrow}>¿Qué plan necesito?</p>
+          <h2 className={s.h2}>Elige según cómo es tu <em className="accent-serif">negocio</em></h2>
+          <p className={s.lead}>Todos llevan lo mismo. Lo que cambia es cuánto facturas y qué soporte quieres tener al lado.</p>
+        </div>
+        <div className={s.perfiles}>
+          <article className={s.perfil}>
+            <p className={s.perfilQuien}>Autónomo o pequeño negocio</p>
+            <p className={s.perfilPlan}><ArrowRight size={20} aria-hidden="true" /> Básico</p>
+            <p className={s.perfilTexto}>
+              Facturas a tus clientes cada semana y quieres dejar el Excel o el programa de siempre.
+              Con 25 al mes tienes para algo más de una factura por día laborable.
+            </p>
+            <button type="button" className={s.perfilEnlace} onClick={() => void elegir('basico')} disabled={cargando !== null}>
+              Empezar con Básico <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </article>
+          <article className={`${s.perfil} ${s.perfilRecomendado}`}>
+            <p className={s.perfilQuien}>Negocio en crecimiento</p>
+            <p className={s.perfilPlan}><ArrowRight size={20} aria-hidden="true" /> Pro</p>
+            <p className={s.perfilTexto}>
+              Facturas casi a diario, tienes a alguien más en el equipo o empiezas a cobrar online.
+              Con 100 al mes y soporte prioritario, es el que mejor encaja en la mayoría de negocios.
+            </p>
+            <button type="button" className={s.perfilEnlace} onClick={() => void elegir('pro')} disabled={cargando !== null}>
+              Empezar con Pro <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </article>
+          <article className={s.perfil}>
+            <p className={s.perfilQuien}>Empresa con mucho volumen</p>
+            <p className={s.perfilPlan}><ArrowRight size={20} aria-hidden="true" /> Sin límite</p>
+            <p className={s.perfilTexto}>
+              Emites muchas facturas o tienes temporadas fuertes y no quieres mirar el contador.
+              Y si algo se tuerce, te atiende una persona por teléfono a cualquier hora.
+            </p>
+            <button type="button" className={s.perfilEnlace} onClick={() => void elegir('sin_limite')} disabled={cargando !== null}>
+              Facturar sin límite <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          </article>
+        </div>
+        <p className={s.perfilesPie}>
+          ¿Tienes un bar, una tienda o una peluquería y vendes sobre todo en mostrador? Mira el <a href="#otros-planes">plan TPV</a>: los tickets no cuentan.
         </p>
-        <ul className="pricing-incluido-lista">
-          {FUNCIONES_COMUNES.map(f => (
-            <li key={f.text} className="pricing-incluido-item">
-              <f.icon size={18} className="pricing-incluido-icono" aria-hidden="true" />
-              {f.text}
-            </li>
+      </Reveal>
+
+      {/* ─── El valor: tiempo, todo en un sitio, cobrar antes ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`}>
+        <p className={s.eyebrow}>Lo que de verdad pagas</p>
+        <h2 className={s.h2}>No pagas por facturas. Pagas por <em className="accent-serif">tiempo</em>.</h2>
+        <p className={s.lead}>
+          Un programa de facturas solo hace facturas. Klima junta en un sitio todo lo que pasa entre que vendes
+          y cobras: lo apuntas una vez y no vuelves a copiarlo en otro lado.
+        </p>
+        <div className={s.valor}>
+          <div className={s.valorItem}>
+            <h3><Clock size={20} aria-hidden="true" /> Menos horas de papeleo</h3>
+            <p>Facturas en segundos desde el ordenador o el móvil, con tus clientes y artículos traídos de tu programa anterior y una factura con el diseño de tu oficio.</p>
+          </div>
+          <div className={s.valorItem}>
+            <h3><Layers size={20} aria-hidden="true" /> Todo en el mismo sitio</h3>
+            <p>Presupuestos, pedidos, albaranes, facturas, cobros, gastos, TPV y contabilidad comparten los mismos datos. Lo que vendes en el mostrador llega solo a tus libros.</p>
+          </div>
+          <div className={s.valorItem}>
+            <h3><CreditCard size={20} aria-hidden="true" /> Cobras antes</h3>
+            <p>Cada factura puede llevar un enlace para pagar con tarjeta, y el panel te dice a quién reclamar, desde cuándo y con qué mensaje.</p>
+          </div>
+        </div>
+
+        <div className={s.antes}>
+          <div className={s.antesCol}>
+            <h3>Con un programa de los de siempre</h3>
+            <ul>
+              {['Instalado en el ordenador de la oficina', 'Las copias de seguridad, cosa tuya', 'Los cobros, en una hoja aparte', 'El mostrador, con otra caja y otro programa', 'A tu gestoría, archivos por correo cada trimestre'].map(t => (
+                <li key={t} className={s.antesNo}><Minus size={16} aria-hidden="true" /><span>{t}</span></li>
+              ))}
+            </ul>
+          </div>
+          <div className={s.antesCol}>
+            <h3>Con Klima</h3>
+            <ul>
+              {['En el navegador, el móvil y el ordenador, también sin conexión', 'Copia completa de tus datos en un clic, cuando quieras', 'Cobro con tarjeta desde la factura y avisos de lo vencido', 'TPV incluido, con tickets sellados y su QR', 'Tu gestoría entra a ver tus libros con tu permiso'].map(t => (
+                <li key={t} className={s.antesSi}><Check size={16} aria-hidden="true" /><span>{t}</span></li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Reveal>
+
+      {/* ─── Incluido en todos ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`} id="incluido">
+        <div className={s.center}>
+          <p className={s.eyebrow}>Incluido en todos los planes</p>
+          <h2 className={s.h2}>El programa <em className="accent-serif">entero</em>, en los tres</h2>
+          <p className={s.lead}>Nada de funciones reservadas al plan caro. Pagas por volumen y por soporte; el resto va siempre.</p>
+        </div>
+        <div className={s.incluido}>
+          {INCLUIDO.map(f => (
+            <div key={f.titulo} className={s.incluidoItem}>
+              <f.icono size={20} aria-hidden="true" />
+              <h3>{f.titulo}</h3>
+              <p>{f.texto}</p>
+            </div>
           ))}
-        </ul>
-      </section>
+        </div>
+      </Reveal>
 
-      {/* LA PROPINA SE HA IDO ABAJO, DETRÁS DEL CTA FINAL.
-          Estaba justo aquí, entre las tarjetas de precio y la tabla
-          comparativa: en mitad de la decisión de compra, con un corazón
-          #e11d48 que no es de esta paleta, un emoji de café en un <h3> y
-          cuarenta líneas de estilos en línea — la única sección de la
-          página que no usaba el sistema de diseño.
-          Pedir un café en la misma pantalla en la que pides 79 €/mes por
-          cumplimiento normativo no suma: le dice al comprador que esto es
-          un proyecto personal, y lo que ese comprador necesita creer es
-          que el programa seguirá existiendo cuando Hacienda le pida el
-          registro de 2028. La propina sigue estando, pero después de
-          decidir, no durante. */}
-
-      {/* Comparison Table */}
-      <section className="pricing-comparison">
-        <h2 className="pricing-section-title">Compara los planes al detalle</h2>
-        <div className="pricing-table-wrapper">
-          {/* `colgroup` + `table-layout: fixed`: las tres columnas de plan
-              tienen que medir lo mismo. Se estaban repartiendo
-              474/139/207/271 px porque el `display:flex` de las filas de
-              sección (abajo) anulaba su `display: table-cell`, tiraba el
-              `colspan={4}` y descuadraba el reparto de toda la tabla.
-              Tres planes que se comparan y ocupan anchos distintos hacen
-              creer al ojo que uno pesa más que otro. */}
-          <table className="pricing-table">
-            <colgroup>
-              <col className="pricing-col-caracteristica" />
-              <col />
-              <col />
-              <col />
-            </colgroup>
+      {/* ─── Comparativa ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`} id="comparativa">
+        <div className={s.center}>
+          <p className={s.eyebrow}>Comparativa</p>
+          <h2 className={s.h2}>Lo que cambia y lo que <em className="accent-serif">no</em></h2>
+        </div>
+        <div className={s.tablaCaja}>
+          <table className={s.tabla}>
+            <caption className="sr-only">Comparativa de los planes Básico, Pro y Sin límite</caption>
+            <colgroup><col /><col /><col /><col /></colgroup>
             <thead>
               <tr>
-                <th scope="col">Característica</th>
-                {plans.map(plan => (
-                  <th
-                    key={plan.id}
-                    scope="col"
-                    className={plan.popular ? 'pricing-table-popular' : undefined}
-                  >
-                    {plan.name}
+                <th scope="col"><span className="sr-only">Característica</span></th>
+                {PLANS.map(p => (
+                  <th key={p.id} scope="col" className={p.id === RECOMENDADO ? s.colPro : undefined}>
+                    {p.name}<small>{cifra(precioMes(p))} €/mes</small>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              <tr className="pricing-table-section">
-                <td colSpan={4}><span><FileText size={14} /> Facturación</span></td>
-              </tr>
-              {/* El «15» estaba escrito a mano aquí mientras la tarjeta de
-                  al lado decía 25 y la base de datos ya permitía 25.
-                  Ahora sale de `plans`, como el precio. */}
+              <tr className={s.tablaGrupo}><th scope="rowgroup" colSpan={4}>Lo que cambia</th></tr>
               <tr>
-                <th scope="row">Facturas por mes</th>
-                {plans.map(plan => (
-                  <td key={plan.id} className={plan.popular ? 'pricing-table-popular' : undefined}>
-                    {/* En el teléfono la palabra no cabe en la columna y
-                        se partía en «Ilimitada / s»: allí se queda el ∞,
-                        como en las filas de clientes y productos, y la
-                        palabra sigue ahí para el lector de pantalla. */}
-                    {plan.invoiceLimit === null
-                      ? <span className="pricing-table-unlimited">∞ <span className="pricing-table-unlimited-texto">Ilimitadas</span></span>
-                      : plan.invoiceLimit}
+                <th scope="row">Facturas y tickets al mes</th>
+                {PLANS.map(p => (
+                  <td key={p.id} className={`${s.diferencia} ${p.id === RECOMENDADO ? s.colPro : ''}`}>
+                    {p.invoiceLimit === null ? 'Ilimitados' : p.invoiceLimit}
                   </td>
                 ))}
               </tr>
-              <FilaIgual etiqueta="Exportar PDF">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Huella SHA-256">{SI}</FilaIgual>
-              {/* Se cae «Facturación recurrente»: no existe en el
-                  programa, ni en el plan caro ni en ninguno. */}
-
-              <FilaSeccion icono={Users}>Gestión</FilaSeccion>
-              {/* Los clientes y los productos NO están limitados por plan
-                  en ningún sitio del código. Aquí ponía 50 / 250 / ∞. */}
-              <FilaIgual etiqueta="Clientes y proveedores">{INFINITO}</FilaIgual>
-              <FilaIgual etiqueta="Productos y servicios">{INFINITO}</FilaIgual>
-              <FilaIgual etiqueta="Portal de aprobación">{SI}</FilaIgual>
-
-              <FilaSeccion icono={BarChart3}>Informes y cobros</FilaSeccion>
-              {/* No hay dos paneles ni dos juegos de informes: hay uno, y
-                  es el mismo para todos. Aquí ponía «Básico / Avanzado». */}
-              <FilaIgual etiqueta="Dashboard analítico">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Cobro online Stripe">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Informes fiscales">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Contabilidad automática (PGC)">{SI}</FilaIgual>
-
-              <FilaSeccion icono={Store}>Terminal Punto de Venta</FilaSeccion>
-              {/* El TPV no mira el plan por ningún lado: lo enciende el
-                  sector o el interruptor de Ajustes, en los tres. */}
-              <FilaIgual etiqueta="Terminal TPV mostrador">{SI}</FilaIgual>
-
-              <FilaSeccion icono={Plug}>Cumplimiento</FilaSeccion>
-              <FilaIgual etiqueta="Verificación integridad">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Envío telemático a la AEAT">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Anulaciones comunicadas a la AEAT">{SI}</FilaIgual>
-              {/* El soporte SÍ es una diferencia real entre planes: es un
-                  compromiso de personas, no una función del programa. Es
-                  la única fila que no se sirve de `FilaIgual`. */}
               <tr>
                 <th scope="row">Soporte</th>
-                {plans.map(plan => (
-                  <td key={plan.id} className={plan.popular ? 'pricing-table-popular' : undefined}>
-                    {plan.soporte}
+                {PLANS.map(p => (
+                  <td key={p.id} className={`${s.diferencia} ${p.id === RECOMENDADO ? s.colPro : ''}`}>{INFO[p.id].soporteCorto}</td>
+                ))}
+              </tr>
+              <tr className={s.tablaGrupo}><th scope="rowgroup" colSpan={4}>Igual en los tres</th></tr>
+              {IGUAL_EN_LOS_TRES.map(fila => (
+                <tr key={fila}>
+                  <th scope="row">{fila}</th>
+                  {PLANS.map(p => (
+                    <td key={p.id} className={p.id === RECOMENDADO ? s.colPro : undefined}>
+                      <span className={s.si}><Check size={14} aria-hidden="true" /><span className="sr-only">Incluido</span></span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className={s.tablaCtas}>
+                <td />
+                {PLANS.map(p => (
+                  <td key={p.id} className={p.id === RECOMENDADO ? s.colPro : undefined}>
+                    {botonPlan(p.id, p.id === RECOMENDADO ? 'Empezar' : 'Elegir', p.id === RECOMENDADO)}
                   </td>
                 ))}
               </tr>
-
-              <FilaSeccion icono={Download}>Plataforma</FilaSeccion>
-              <FilaIgual etiqueta="PWA / Modo offline">{SI}</FilaIgual>
-              <FilaIgual etiqueta="Sincronización automática">{SI}</FilaIgual>
             </tbody>
           </table>
         </div>
-      </section>
+      </Reveal>
 
-      {/* FAQ */}
-      <section className="pricing-faq">
-        <h2 className="pricing-section-title">Preguntas frecuentes</h2>
-        {/* EL ACORDEÓN
-            Antes la respuesta era `{abierta && <div>}`: aparecía y
-            desaparecía de un fotograma al siguiente, y lo que aparece sin
-            transición se lee como roto, no como rápido. Ahora la altura
-            va con `grid-template-rows: 0fr → 1fr`, que sí es animable sin
-            medir nada en JS y sirve para cualquier largo de respuesta.
-            Es una *transition*, no un keyframe, a propósito: quien abre
-            cuatro preguntas seguidas ve cada una redirigir desde donde
-            iba en vez de reiniciarse desde cero.
-            Y el `+`/`−` ya no se intercambian como texto —tienen métricas
-            distintas y el glifo pegaba un salto lateral—: es un solo
-            icono que gira 45°.
-            La estructura también cambia: el <div> que había dentro del
-            <button> era HTML inválido, y sin `aria-expanded` un lector de
-            pantalla no sabía si la pregunta estaba abierta. */}
-        <div className="pricing-faq-list">
-          {faqs.map((faq, i) => {
-            const abierta = openFaq === i;
+      {/* ─── Por qué empezar ahora, sin inventar plazos ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`}>
+        <div className={s.ahora}>
+          <div>
+            <p className={s.eyebrow}>Por qué empezar ahora</p>
+            <h2 className={s.h2}>Adaptarse con calma sale mejor que hacerlo con prisa</h2>
+            <p className={s.lead}>
+              Veri*Factu (RD 1007/2023) y la factura electrónica entre empresas (Ley 18/2022, «Crea y Crece») ya son ley.
+              Cuándo te obligan lo marca el calendario oficial, que ya se ha movido más de una vez: tu asesor te dirá qué fecha te corresponde.
+            </p>
+          </div>
+          <ul className={s.ahoraLista}>
+            <li><Check size={18} aria-hidden="true" /><span>Lo que lleva tiempo no es el programa: es pasar tus clientes, revisar tus series, cargar el certificado y que todo el equipo sepa hacerlo.</span></li>
+            <li><Check size={18} aria-hidden="true" /><span>Hecho ahora, lo haces a tu ritmo. Hecho la última semana, se hace con prisas.</span></li>
+            <li><Check size={18} aria-hidden="true" /><span>Y mientras tanto ya ganas lo que ahorras: menos horas de papeleo y cobros con enlace de pago.</span></li>
+          </ul>
+        </div>
+      </Reveal>
+
+      {/* ─── FAQ ─── */}
+      <Reveal className={`${s.wrap} ${s.section}`} id="preguntas">
+        <div className={s.center}>
+          <p className={s.eyebrow}>Antes de decidir</p>
+          <h2 className={s.h2}>Preguntas frecuentes</h2>
+        </div>
+        <div className={s.faq}>
+          {FAQ.map((f, i) => {
+            const abierta = faqAbierta === i;
             return (
-              <div key={i} className={`pricing-faq-item ${abierta ? 'open' : ''}`}>
-                <h3 className="pricing-faq-heading">
+              <div key={f.q} className={`${s.faqItem} ${abierta ? s.faqAbierta : ''}`}>
+                <h3 className={s.faqPregunta}>
                   <button
                     type="button"
-                    className="pricing-faq-question"
+                    className={s.faqBoton}
                     aria-expanded={abierta}
-                    aria-controls={`faq-panel-${i}`}
+                    aria-controls={`faq-${i}`}
                     id={`faq-boton-${i}`}
-                    onClick={() => setOpenFaq(abierta ? null : i)}
+                    onClick={() => setFaqAbierta(abierta ? null : i)}
                   >
-                    <span>{faq.q}</span>
-                    <Plus size={18} className="pricing-faq-toggle" aria-hidden="true" />
+                    <span>{f.q}</span>
+                    <Plus size={18} className={s.faqIcono} aria-hidden="true" />
                   </button>
                 </h3>
-                <div
-                  className="pricing-faq-panel"
-                  id={`faq-panel-${i}`}
-                  role="region"
-                  aria-labelledby={`faq-boton-${i}`}
-                >
-                  <div className="pricing-faq-panel-inner">
-                    <div className="pricing-faq-answer">{faq.a}</div>
-                  </div>
+                <div className={s.faqPanel} id={`faq-${i}`} role="region" aria-labelledby={`faq-boton-${i}`}>
+                  <div><p className={s.faqRespuesta}>{f.a}</p></div>
                 </div>
               </div>
             );
           })}
         </div>
-      </section>
+      </Reveal>
 
-      {/* Final CTA */}
-      <section className="pricing-final-cta">
-        <div className="pricing-final-cta-inner">
-          <h2>¿Listo para facturar como un profesional?</h2>
-          <p>Elige tu plan y empieza a facturar hoy mismo. Sin permanencia.</p>
-          <button
-            type="button"
-            className="pricing-final-cta-btn"
-            onClick={() => router.push('/login')}
-          >
-            Crear cuenta
-          </button>
+      {/* ─── Cierre ─── */}
+      <div className={`${s.wrap} ${s.cierre} ${s.center}`} ref={cierreRef}>
+        <p className={s.eyebrow}>Empieza hoy</p>
+        <h2 className={s.h2}>Deja tu facturación <em className="accent-serif">lista</em> esta semana</h2>
+        <p className={s.lead}>
+          Crea tu cuenta gratis, trae tus clientes y prepara tu primera factura. Pagas solo cuando activas un plan,
+          y cancelas cuando quieras.
+        </p>
+        <div className={s.cierreBotones}>
+          {botonPlan(recomendado.id, `Empezar con ${recomendado.name}`, true)}
+          <Link href="/login?modo=registro" className={s.cta}>Crear mi cuenta gratis</Link>
         </div>
-      </section>
+      </div>
 
-      <p className="pricing-iva-note">
-        Precios sin impuestos. A empresas y autónomos de Canarias se les añade el IGIC; a los del resto de España la factura va sin IGIC ni IVA, por inversión del sujeto pasivo.
+      <p className={s.letraPequena}>
+        Precios sin impuestos. A empresas y autónomos de Canarias se les añade el IGIC; a los del resto de España la factura va
+        sin IGIC ni IVA, por inversión del sujeto pasivo. El código {CUPON} descuenta el 50 % del primer mes; el plan anual
+        incluye {MESES_GRATIS} meses gratis. ·{' '}
+        <button type="button" className={s.propina} onClick={() => setPropina(true)}>Dejar una propina</button>
       </p>
 
-      {/* La propina, ya fuera del embudo: una línea al pie, con el peso
-          del aviso de IVA. Quien quiera dejarla la encuentra; a quien
-          está decidiendo si paga 79 €/mes no se le pide un café. */}
-      <p className="pricing-propina">
-        Klima Solutions se desarrolla de forma independiente.{' '}
-        <button type="button" className="pricing-propina-enlace" onClick={() => setShowTipModal(true)}>
-          Dejar una propina
+      {/* Barra del móvil: el plan recomendado, siempre a un toque. */}
+      <div className={`${s.barra} ${barra ? s.barraVisible : ''}`} aria-hidden={!barra}>
+        <div>
+          <strong>{recomendado.name} · {cifra(precioMes(recomendado))} €/mes</strong>
+          <span>Sin permanencia</span>
+        </div>
+        <button
+          type="button"
+          className={`${s.cta} ${s.ctaPrincipal}`}
+          onClick={() => void elegir(recomendado.id)}
+          disabled={cargando !== null}
+          tabIndex={barra ? 0 : -1}
+        >
+          {cargando === recomendado.id ? <Loader2 size={16} className="spin" /> : 'Empezar'}
         </button>
-      </p>
+      </div>
 
-      <TipModal isOpen={showTipModal} onClose={() => setShowTipModal(false)} />
-
+      <TipModal isOpen={propina} onClose={() => setPropina(false)} />
       <SiteFooter />
     </div>
   );

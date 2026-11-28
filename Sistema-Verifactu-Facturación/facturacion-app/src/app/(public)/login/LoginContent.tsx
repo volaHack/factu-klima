@@ -29,7 +29,9 @@ export default function LoginContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLogin, setIsLogin] = useState(true);
+  // `?modo=registro` abre directamente en «Crear cuenta»: quien llega desde
+  // un botón de compra casi nunca tiene cuenta todavía.
+  const [isLogin, setIsLogin] = useState(searchParams.get('modo') !== 'registro');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   /**
