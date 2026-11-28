@@ -10,7 +10,7 @@ import TableEmpty from '@/components/ui/TableEmpty';
 import ChartCard from '@/components/charts/ChartCard';
 import { RevenueColumns, StatusDonut, ChartLegend, RankedBars, ComparisonBarChart } from '@/components/charts/Charts';
 import { INVOICE_STATUS_COLOR, useColoresGrafica } from '@/components/charts/theme';
-import { facturadoYCobrado, formasDePago } from '@/lib/analitica';
+import { facturadoYCobrado, formasDePago, pendienteYVencido, repartoPorEstado } from '@/lib/analitica';
 import {
   getInvoices, getClients, getCompanySettings, getProducts, getOnboardingStatus, completeOnboarding,
   getAlbaranes, getGastos, getObras, getOrdenesTrabajo, getLotes,
@@ -176,21 +176,17 @@ export default function DashboardPage() {
 
   // KPI calculations
   const kpis = useMemo(() => {
-    const pending = invoices.filter(inv =>
-      inv.status === InvoiceStatus.PENDIENTE || inv.status === InvoiceStatus.EMITIDA
-    );
-    const pendingTotal = pending.reduce((sum, inv) => sum + inv.total, 0);
-
-    const overdue = invoices.filter(inv => inv.status === InvoiceStatus.VENCIDA);
-    const overdueTotal = overdue.reduce((sum, inv) => sum + inv.total, 0);
+    // Por cobrar y vencido salen de la misma cuenta que «Próximos cobros»:
+    // por la fecha de vencimiento y por lo que falta, no por el estado.
+    const { enPlazo, vencido } = pendienteYVencido(invoices, new Date());
 
     const activeClients = clients.filter(c => c.active).length;
     const totalProducts = products.length;
     const activeProducts = products.filter(p => p.active).length;
 
     return {
-      pendingCount: pending.length, pendingTotal,
-      overdueCount: overdue.length, overdueTotal,
+      pendingCount: enPlazo.facturas, pendingTotal: enPlazo.importe,
+      overdueCount: vencido.facturas, overdueTotal: vencido.importe,
       activeClients, totalProducts, activeProducts,
     };
   }, [invoices, clients, products]);
@@ -219,23 +215,17 @@ export default function DashboardPage() {
     return data;
   }, [invoices]);
 
-  // Reparto por estado
-  const statusData = useMemo(() => {
-    const buckets: { name: string; status: InvoiceStatus }[] = [
-      { name: 'Pagadas', status: InvoiceStatus.PAGADA },
-      { name: 'Pendientes', status: InvoiceStatus.PENDIENTE },
-      { name: 'Emitidas', status: InvoiceStatus.EMITIDA },
-      { name: 'Vencidas', status: InvoiceStatus.VENCIDA },
-      { name: 'Borradores', status: InvoiceStatus.BORRADOR },
-    ];
-    return buckets
-      .map(b => ({
-        name: b.name,
-        value: invoices.filter(i => i.status === b.status).length,
-        color: INVOICE_STATUS_COLOR[b.status],
-      }))
-      .filter(s => s.value > 0);
-  }, [invoices]);
+  // Reparto por estado: cada factura en un solo grupo, y vencida con la
+  // misma regla que «Vencido sin cobrar» y «Para hoy».
+  const reparto = useMemo(() => repartoPorEstado(invoices, new Date()), [invoices]);
+  const statusData = useMemo(() => [
+    { name: 'Cobradas', value: reparto.cobradas, color: INVOICE_STATUS_COLOR.pagada },
+    { name: 'Cobradas a medias', value: reparto.aMedias, color: INVOICE_STATUS_COLOR.pendiente },
+    { name: 'En plazo', value: reparto.enPlazo, color: INVOICE_STATUS_COLOR.emitida },
+    { name: 'Vencidas', value: reparto.vencidas, color: INVOICE_STATUS_COLOR.vencida },
+    { name: 'Borradores', value: reparto.borradores, color: INVOICE_STATUS_COLOR.borrador },
+  ].filter(s => s.value > 0), [reparto]);
+  const totalReparto = statusData.reduce((sum, s) => sum + s.value, 0);
 
   // Recent invoices
   const recentInvoices = useMemo(() => {
@@ -377,7 +367,7 @@ export default function DashboardPage() {
         };
       }
       case 'pendiente_cobro':
-        return { id, etiqueta: 'Por cobrar', valor: formatCurrency(kpis.pendingTotal), detalle: facturas(kpis.pendingCount), href: '/tesoreria?tab=vencimientos' };
+        return { id, etiqueta: 'Por cobrar en plazo', valor: formatCurrency(kpis.pendingTotal), detalle: kpis.pendingCount ? `${facturas(kpis.pendingCount)} sin vencer` : 'Nada pendiente', href: '/tesoreria?tab=vencimientos' };
       case 'vencido':
         return {
           id, etiqueta: 'Vencido sin cobrar', valor: formatCurrency(kpis.overdueTotal),
@@ -460,8 +450,8 @@ export default function DashboardPage() {
         return (
           <ChartCard
             title="Reparto por estado"
-            subtitle={`${invoices.length} ${invoices.length === 1 ? 'factura' : 'facturas'} en total`}
-            height={300}
+            subtitle={`${totalReparto} ${totalReparto === 1 ? 'factura' : 'facturas'}${reparto.anuladas ? ` · sin contar ${reparto.anuladas} ${reparto.anuladas === 1 ? 'anulada' : 'anuladas'}` : ''}`}
+            height={260}
             isEmpty={statusData.length === 0}
             emptyLabel="Todavía no hay facturas que repartir"
             emptyHint={<>Aquí verás cuántas están pagadas, pendientes o vencidas.</>}
@@ -472,7 +462,7 @@ export default function DashboardPage() {
             tableRows={statusData}
             legend={<ChartLegend items={statusData.map(s => ({ name: s.name, value: String(s.value), color: s.color }))} />}
           >
-            <StatusDonut data={statusData} centerValue={String(statusData.reduce((sum, s) => sum + s.value, 0))} centerLabel="facturas" />
+            <StatusDonut data={statusData} centerValue={String(totalReparto)} centerLabel={totalReparto === 1 ? 'factura' : 'facturas'} />
           </ChartCard>
         );
       case 'facturado_cobrado':

@@ -7,7 +7,7 @@ import { titularActual } from '@/lib/legal/titular';
 export const metadata: Metadata = {
   title: 'Política de cookies',
   description:
-    'Qué se guarda en tu navegador al usar Klima Solutions: cookies técnicas de sesión y almacenamiento local. Sin analítica ni publicidad.',
+    'Qué se guarda en tu navegador al usar KlimaFacturas: cookies técnicas de sesión y almacenamiento local. Sin analítica ni publicidad.',
   alternates: { canonical: '/legal/cookies' },
 };
 

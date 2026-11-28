@@ -106,7 +106,7 @@ export default function InstalarContent() {
       <header className="instalar-hero">
         <div className="instalar-hero-copy">
           <h1 className="instalar-title">
-            Tu acceso a Klima, listo<br />para imprimir
+            Tu acceso a KlimaFacturas, listo<br />para imprimir
           </h1>
           <p className="instalar-lead">
             App para Android en un toque, y en iPhone y Windows desde el navegador.
@@ -217,7 +217,7 @@ export default function InstalarContent() {
               <li>Abre esta página en <b>Edge</b> o <b>Chrome</b>.</li>
               <li>Pulsa el icono de <b>instalar</b> que aparece a la derecha de la barra de direcciones.</li>
               <li>
-                Confirma <b>«Instalar»</b>: Klima se queda con su icono en el escritorio y se abre
+                Confirma <b>«Instalar»</b>: KlimaFacturas se queda con su icono en el escritorio y se abre
                 en su propia ventana, sin pestañas ni barra de direcciones.
               </li>
             </ol>
@@ -233,7 +233,7 @@ export default function InstalarContent() {
             <h3>Porque no hace falta esperar a nadie</h3>
             <p>
               La app de Android se descarga directamente de esta página, firmada por
-              Klima. En iPhone y en el ordenador se instala desde el navegador con su
+              KlimaFacturas. En iPhone y en el ordenador se instala desde el navegador con su
               icono, su pantalla completa y su base de datos local.
             </p>
           </div>
@@ -300,7 +300,7 @@ export default function InstalarContent() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={qrPrintUrl} alt="" className="instalar-print-qr" width={320} height={320} />
         )}
-        <p className="instalar-print-title">Klima Solutions</p>
+        <p className="instalar-print-title">KlimaFacturas</p>
         <p className="instalar-print-claim">Escanea para abrir la caja</p>
         <p className="instalar-print-url">{urlLimpia}</p>
         <p className="instalar-print-steps">

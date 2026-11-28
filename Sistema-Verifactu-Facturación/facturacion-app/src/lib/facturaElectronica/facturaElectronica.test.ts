@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { generarFacturae } from '@/lib/facturae/generar';
+import { calculateInvoiceTotals, calculateLineTax } from '@/lib/utils';
 import { CASOS } from './casos.fixture';
-import { generarUbl, modeloUbl, nifIva, paisIso2, problemasUbl } from './ubl';
+import { generarUbl, modeloUbl, nifIva, paisIso2, problemasSpfe, problemasUbl, PERSONALIZACION_SPFE, PERFIL_SPFE } from './ubl';
 import { leerFacturaElectronica, nifSinPais, partesPorTipo, pareceFacturaElectronica } from './leer';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -12,7 +13,7 @@ describe('UBL EN 16931: generación', () => {
     expect(problemasUbl(d)).toEqual([]);
     const m = modeloUbl(d);
     // Lo que se paga es exactamente el total de la factura emitida.
-    expect(m.aPagar * m.signo).toBe(Math.round(d.factura.total * 100));
+    expect(m.aPagar).toBe(Math.round(d.factura.total * 100));
     // Las sumas cuadran al céntimo (BR-CO-10, 13, 14 y 15).
     expect(m.sumaLineas).toBe(m.lineas.reduce((s, l) => s + l.neto, 0));
     expect(m.baseTotal).toBe(m.grupos.reduce((s, g) => s + g.base, 0));
@@ -20,21 +21,56 @@ describe('UBL EN 16931: generación', () => {
     expect(Math.abs(m.redondeo)).toBeLessThanOrEqual(2);
   });
 
-  it('una rectificativa en negativo sale como abono (CreditNote 381) con importes positivos', () => {
+  it('cabecera de la SPFE: EN 16931:2026, perfil B2B, sólo Invoice', () => {
+    const xml = generarUbl(CASOS.sencilla);
+    expect(xml).toContain(`<cbc:CustomizationID>${PERSONALIZACION_SPFE}</cbc:CustomizationID><cbc:ProfileID>${PERFIL_SPFE}</cbc:ProfileID>`);
+    expect(xml).toContain('<cbc:CopyIndicator>false</cbc:CopyIndicator>');
+    expect(xml).not.toContain('CreditNote');
+  });
+
+  it('el NIF español va como identificador nacional (LOC, FC) y también como identificador legal', () => {
+    const xml = generarUbl(CASOS.sencilla);
+    expect(xml).toContain('<cac:PartyTaxScheme><cbc:CompanyID schemeID="FC">B12345674</cbc:CompanyID><cac:TaxScheme><cbc:ID>LOC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>');
+    expect(xml).toContain('<cbc:RegistrationName>Ferretería Martín SL</cbc:RegistrationName><cbc:CompanyID>B12345674</cbc:CompanyID>');
+    expect(xml).toContain('<cbc:CompanyID schemeID="FC">B87654321</cbc:CompanyID>');
+  });
+
+  it('cada línea lleva su clave de régimen y su impuesto (REGI)', () => {
+    const iva = generarUbl(CASOS.sencilla);
+    expect(iva.match(/<cbc:Name>urn:aeat:names:specification:schema:lin:REGI<\/cbc:Name><cbc:Value>01<\/cbc:Value><cbc:ValueQualifier>IVA<\/cbc:ValueQualifier>/g)).toHaveLength(3);
+    expect(generarUbl(CASOS.igic)).toContain('<cbc:Value>01</cbc:Value><cbc:ValueQualifier>IGIC</cbc:ValueQualifier>');
+  });
+
+  it('las notas van en Annotation y el QR de Veri*Factu como documento justificativo', () => {
+    const d = CASOS.caracteresRaros;
+    const xml = generarUbl({ ...d, factura: { ...d.factura, verifactu: { chainedHash: 'h', qrCodeUrl: 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&numserie=F-2026-0011', timestamp: '', signatureStatus: 'PENDING' } } });
+    expect(xml).toContain('<cac:Annotation><cbc:AnnotationContent>Entrega en obra: «planta 2ª» &amp; portería</cbc:AnnotationContent></cac:Annotation>');
+    expect(xml).toContain('<cac:AdditionalDocumentReference><cbc:ID>urn:aeat:names:specification:schema:QR</cbc:ID><cbc:UUID>https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&amp;numserie=F-2026-0011</cbc:UUID><cbc:DocumentDescription>VERIFACTU</cbc:DocumentDescription></cac:AdditionalDocumentReference>');
+    expect(xml).not.toContain('<cbc:Note>');
+  });
+
+  it('una rectificativa en negativo es una factura 384 con importes negativos, su tipo y su modalidad', () => {
     const xml = generarUbl(CASOS.rectificativaNegativa);
-    expect(xml).toContain('<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"');
-    expect(xml).toContain('<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>');
-    expect(xml).toContain('<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>F-2026-0001</cbc:ID>');
-    expect(xml).not.toMatch(/currencyID="EUR">-/);
+    expect(xml).toContain('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"');
+    expect(xml).toContain('<cbc:InvoiceTypeCode>384</cbc:InvoiceTypeCode>');
+    expect(xml).toContain('<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>F-2026-0001</cbc:ID><cbc:IssueDate>2026-10-05</cbc:IssueDate>');
+    expect(xml).toContain('<cbc:ID>urn:aeat:names:specification:schema:RECT:TIPO</cbc:ID><cbc:DocumentTypeCode>R1</cbc:DocumentTypeCode>');
+    expect(xml).toContain('<cbc:ID>urn:aeat:names:specification:schema:RECT:MODALIDAD</cbc:ID><cbc:DocumentTypeCode>I</cbc:DocumentTypeCode>');
+    expect(xml).toMatch(/<cbc:PayableAmount currencyID="EUR">-/);
   });
 
   it('una rectificativa en positivo es una factura correctiva (384)', () => {
     expect(generarUbl(CASOS.rectificativaPositiva)).toContain('<cbc:InvoiceTypeCode>384</cbc:InvoiceTypeCode>');
   });
 
-  it('el IGIC va como categoría L, y la exenta, intracomunitaria e ISP con su motivo', () => {
-    expect(generarUbl(CASOS.igic)).toContain('<cbc:ID>L</cbc:ID><cbc:Percent>7</cbc:Percent>');
-    expect(generarUbl(CASOS.exenta)).toContain('<cbc:TaxExemptionReason>Operación exenta de IVA</cbc:TaxExemptionReason>');
+  it('el IGIC va como «L» y al 0 % como «Z»; la exenta, intracomunitaria e ISP con su código', () => {
+    const igic = generarUbl(CASOS.igic);
+    expect(igic).toContain('<cbc:ID>L</cbc:ID><cbc:Percent>7</cbc:Percent>');
+    expect(igic).toContain('<cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent>');
+    expect(igic).not.toContain('<cbc:ID>IGIC</cbc:ID>');
+    const exenta = generarUbl(CASOS.exenta);
+    expect(exenta).toContain('<cbc:TaxExemptionReasonCode>VATEX-ES-OTROS</cbc:TaxExemptionReasonCode>');
+    expect(exenta).toContain('<cbc:TaxExemptionReason>Operación exenta de IVA</cbc:TaxExemptionReason>');
     const ic = generarUbl(CASOS.intracomunitaria);
     expect(ic).toContain('<cbc:TaxExemptionReasonCode>VATEX-EU-IC</cbc:TaxExemptionReasonCode>');
     expect(ic).toContain('<cbc:IdentificationCode>FR</cbc:IdentificationCode>');
@@ -42,10 +78,12 @@ describe('UBL EN 16931: generación', () => {
     expect(generarUbl(CASOS.inversionSujetoPasivo)).toContain('<cbc:ID>AE</cbc:ID>');
   });
 
-  it('la retención no cambia el total: va aparte y en una nota con lo que se cobra', () => {
+  it('la retención no cambia el total: va en RETE y en WithholdingTaxTotal (WTH, concepto 01)', () => {
     const xml = generarUbl(CASOS.retencion);
     expect(xml).toContain('<cbc:PayableAmount currencyID="EUR">1815.00</cbc:PayableAmount>');
-    expect(xml).toContain('<cac:WithholdingTaxTotal><cbc:TaxAmount currencyID="EUR">225.00</cbc:TaxAmount>');
+    expect(xml).toContain('<cac:CollectionInvoiceLine><cbc:ID>RETE</cbc:ID><cbc:TaxInclusiveLineExtensionAmount currencyID="EUR">225.00</cbc:TaxInclusiveLineExtensionAmount>');
+    expect(xml).toContain('<cac:WithholdingTaxTotal><cbc:TaxAmount currencyID="EUR">225.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">1500.00</cbc:TaxableAmount>');
+    expect(xml).toContain('<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>15</cbc:Percent><cac:TaxScheme><cbc:ID>WTH</cbc:ID><cbc:TaxTypeCode>01</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory>');
     expect(xml).toContain('Importe a cobrar: 1590,00 €.');
   });
 
@@ -78,6 +116,23 @@ describe('UBL EN 16931: generación', () => {
     expect(problemasUbl({ ...d, factura: { ...d.factura, total: d.factura.total + 1 } }).join(' ')).toMatch(/no cuadran/);
   });
 
+  it('lo que la SPFE exige además: fecha, dirección completa, tipos admitidos, cliente en España', () => {
+    const d = CASOS.sencilla;
+    const desde = (x: typeof d) => ({ ...x, factura: { ...x.factura, issueDate: '2026-11-20' } });
+    expect(problemasSpfe(desde(d))).toEqual([]);
+    expect(problemasSpfe(d).join(' ')).toMatch(/6 de octubre de 2026/);
+    expect(problemasSpfe(desde({ ...d, cliente: { ...d.cliente!, province: '' } })).join(' ')).toMatch(/dirección del cliente/);
+    expect(problemasSpfe(desde({ ...d, empresa: { ...d.empresa, postalCode: '' } })).join(' ')).toMatch(/dirección de tu empresa/);
+    const lineas = d.factura.lineItems.map(l => ({ ...l, taxRate: 5, taxAmount: calculateLineTax(l.subtotal, 5), total: l.subtotal + calculateLineTax(l.subtotal, 5) }));
+    const t = calculateInvoiceTotals(lineas, [0, 0, 0]);
+    const raro = { ...d.factura, lineItems: lineas, taxBreakdown: t.taxBreakdown, totalTax: t.totalTax, total: t.total };
+    expect(problemasSpfe(desde({ ...d, factura: raro })).join(' ')).toMatch(/no admite el 5 % de IVA/);
+    expect(problemasSpfe(desde(CASOS.igic))).toEqual([]);
+    expect(problemasSpfe(desde(CASOS.intracomunitaria))).toEqual(['El cliente no está en España: la factura electrónica obligatoria no se le aplica.']);
+    expect(problemasSpfe(desde(CASOS.rectificativaPositiva)).join(' ')).toMatch(/fecha de la factura que se rectifica/);
+    expect(problemasSpfe(desde(CASOS.rectificativaNegativa))).toEqual([]);
+  });
+
   it('NIF-IVA y país', () => {
     expect(nifIva('B12345674')).toBe('ESB12345674');
     expect(nifIva('ESB12345674')).toBe('ESB12345674');
@@ -93,14 +148,14 @@ describe('Lectura de facturas recibidas', () => {
   it.each(Object.keys(CASOS))('%s: lo que se genera en UBL se vuelve a leer igual', (k) => {
     const d = CASOS[k];
     const [f] = leerFacturaElectronica(generarUbl(d));
-    const signo = d.factura.total < 0 ? -1 : 1;
     expect(f.formato).toBe('ubl');
-    expect(f.tipo).toBe(signo < 0 ? 'abono' : 'factura');
+    // La SPFE no usa CreditNote: una rectificativa en negativo es una factura con importes negativos.
+    expect(f.tipo).toBe('factura');
     expect(f.numero).toBe(d.factura.number);
     expect(f.fecha).toBe('2026-10-05');
     expect(f.emisor.nif).toBe('B12345674');
-    expect(f.total * signo).toBeCloseTo(d.factura.total, 2);
-    expect(r2(f.cuota * signo)).toBeCloseTo(d.factura.totalTax, 2);
+    expect(f.total).toBeCloseTo(d.factura.total, 2);
+    expect(r2(f.cuota)).toBeCloseTo(d.factura.totalTax, 2);
     expect(f.lineas).toHaveLength(d.factura.lineItems.length);
     expect(f.avisos).toEqual([]);
   });

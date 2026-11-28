@@ -17,6 +17,8 @@ import { VolverAOtraEmpresa } from '@/components/empresas/Empresas';
 interface OnboardingModalProps {
   settings: CompanySettings;
   onComplete: () => void;
+  /** Una gestoría que sólo viene a ver las empresas de sus clientes se salta el alta. */
+  onSoyGestoria?: () => void;
 }
 
 const STEPS = [
@@ -27,7 +29,7 @@ const STEPS = [
   { title: 'Resumen', icon: ClipboardCheck },
 ];
 
-export default function OnboardingModal({ settings: initialSettings, onComplete }: OnboardingModalProps) {
+export default function OnboardingModal({ settings: initialSettings, onComplete, onSoyGestoria }: OnboardingModalProps) {
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState<CompanySettings>({ ...initialSettings });
   const [displayName, setDisplayName] = useState('');
@@ -117,6 +119,14 @@ export default function OnboardingModal({ settings: initialSettings, onComplete 
                 <li><strong>Tu marca</strong><span>Logotipo y color del panel.</span></li>
                 <li><strong>Cómo facturas</strong><span>Serie, plazo y forma de pago.</span></li>
               </ol>
+              {onSoyGestoria && (
+                <p className="onboarding-gestoria">
+                  ¿Eres una gestoría y vienes a ver los libros de tus clientes?{' '}
+                  <button type="button" className="onboarding-gestoria-enlace" onClick={onSoyGestoria}>
+                    Ir a las empresas que llevo
+                  </button>
+                </p>
+              )}
             </div>
           )}
 

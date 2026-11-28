@@ -235,7 +235,7 @@ function ClientesPageContenido() {
   // Datos de la analítica
   const { accent } = useColoresGrafica();
 
-  // El top: de qué documento y de dónde (Klima o el programa anterior).
+  // El top: de qué documento y de dónde (KlimaFacturas o el programa anterior).
   const nombreDeFicha = useMemo(() => {
     const nombres = new Map(clients.map(c => [c.id, c.tradeName || c.businessName]));
     return (id: string) => nombres.get(id);
@@ -250,7 +250,7 @@ function ClientesPageContenido() {
   const tituloTop = esDeCompra(tipoTop) ? 'Top proveedores' : 'Top clientes';
   const nombreTipoTop = TIPOS_RANKING.find(t => t.id === tipoTop)?.nombre.toLowerCase() ?? '';
   const subtituloTop = origenTop === 'klima'
-    ? `Por importe en ${nombreTipoTop} de Klima`
+    ? `Por importe en ${nombreTipoTop} de KlimaFacturas`
     : `Por importe en ${nombreTipoTop} de ${NOMBRE_ORIGEN[origenTop] ?? origenTop}`;
 
   // Cómo pagan los de la pestaña que se mira: los clientes, los proveedores o todos.
@@ -706,7 +706,7 @@ function ClientesPageContenido() {
                 value={origenTop}
                 onChange={e => setOrigenTop(e.target.value)}
               >
-                <option value="klima">Klima</option>
+                <option value="klima">KlimaFacturas</option>
                 <option value={origenHistorico}>{NOMBRE_ORIGEN[origenHistorico] ?? origenHistorico}</option>
               </select>
             )}

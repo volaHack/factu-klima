@@ -10,14 +10,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Download, FileCode2, Loader2, RefreshCw, Send } from 'lucide-react';
+import { AlertTriangle, Download, FileCode2, Loader2, RefreshCw, Send, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/useToast';
 import { getClientById } from '@/lib/storage';
 import type { Invoice } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { alcanceDe, type Alcance } from '@/lib/facturaElectronica/ambito';
 import {
-  comunicarEstado, enviarFacturaElectronica, generarFacturaElectronica, getComunicaciones, getFeDeFactura,
+  comprobarConAeat, comunicarEstado, enviarFacturaElectronica, generarFacturaElectronica, getComunicaciones, getFeDeFactura,
   type FeComunicacion, type FeFactura,
 } from '@/lib/facturaElectronica/almacen';
 import { NOMBRE_COMUNICACION } from '@/lib/facturaElectronica/estados';
@@ -43,7 +43,8 @@ export default function TarjetaFacturaElectronica({ factura }: { factura: Invoic
   const [fe, setFe] = useState<FeFactura | null>(null);
   const [comunicaciones, setComunicaciones] = useState<FeComunicacion[]>([]);
   const [alcance, setAlcance] = useState<Alcance | null>(null);
-  const [ocupado, setOcupado] = useState<'' | 'generar' | 'enviar' | 'cobro' | 'impago' | 'bajar'>('');
+  const [ocupado, setOcupado] = useState<'' | 'generar' | 'enviar' | 'cobro' | 'impago' | 'bajar' | 'comprobar'>('');
+  const [comprobacion, setComprobacion] = useState<{ ok: boolean; mensaje: string } | null>(null);
 
   const aplicar = useCallback((d: Awaited<ReturnType<typeof leerEstado>>) => {
     setFe(d.fe);
@@ -79,6 +80,18 @@ export default function TarjetaFacturaElectronica({ factura }: { factura: Invoic
       await cargar();
     } catch (e) {
       toastError('No se ha podido generar', e instanceof Error ? e.message : '');
+    } finally { setOcupado(''); }
+  };
+
+  const comprobar = async () => {
+    if (!fe) return;
+    setOcupado('comprobar');
+    setComprobacion(null);
+    try {
+      const r = await comprobarConAeat(fe.id);
+      setComprobacion({ ok: r.ok, mensaje: r.ok ? 'La AEAT la admitiría tal como está.' : r.mensaje });
+    } catch (e) {
+      toastError('No se ha podido comprobar', e instanceof Error ? e.message : '');
     } finally { setOcupado(''); }
   };
 
@@ -157,6 +170,10 @@ export default function TarjetaFacturaElectronica({ factura }: { factura: Invoic
                 {fe.estado === 'error' ? 'Reintentar' : 'Enviar'}
               </button>
             )}
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!!ocupado} onClick={() => void comprobar()}
+              title="La pasa por el validador oficial de la AEAT, en su entorno de pruebas. No la registra ni la envía.">
+              {ocupado === 'comprobar' ? <Loader2 size={14} className="spin" /> : <ShieldCheck size={14} />} Comprobar con la AEAT
+            </button>
             {puedeCobro && cobrada && (
               <button type="button" className="btn btn-secondary btn-sm" disabled={!!ocupado} onClick={() => void comunicar('cobro')}>
                 {ocupado === 'cobro' && <Loader2 size={14} className="spin" />} Comunicar cobro
@@ -168,6 +185,12 @@ export default function TarjetaFacturaElectronica({ factura }: { factura: Invoic
               </button>
             )}
           </div>
+          {comprobacion && (
+            <p className={`fe-tarjeta-comprobacion ${comprobacion.ok ? 'fe-tarjeta-comprobacion--ok' : 'fe-tarjeta-comprobacion--error'}`} role="status">
+              {comprobacion.ok ? <ShieldCheck size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+              <span>{comprobacion.mensaje}</span>
+            </p>
+          )}
           {comunicaciones.length > 0 && (
             <ul className="fe-historial">
               {comunicaciones.map(c => (

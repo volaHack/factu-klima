@@ -14,6 +14,20 @@ function doc(over: Partial<Invoice>): Invoice {
 }
 
 describe('tareasDeHoy', () => {
+  it('una factura que pasa de su fecha sin cobrar es vencida aunque nadie la haya marcado', () => {
+    const t = tareasDeHoy({
+      documentos: [
+        doc({ status: InvoiceStatus.EMITIDA, dueDate: '2026-09-01', total: 200 }),
+        doc({ status: InvoiceStatus.PARCIAL, dueDate: '2026-09-20', total: 100, paidAmount: 60 }),
+        doc({ status: InvoiceStatus.EMITIDA, dueDate: '2026-10-20', total: 999 }),
+        doc({ status: InvoiceStatus.PAGADA, dueDate: '2026-08-01', total: 50 }),
+      ],
+      hoy: HOY,
+    });
+    // La cobrada a medias cuenta por lo que le falta; la que vence más tarde, no.
+    expect(t[0]).toMatchObject({ id: 'vencidas', titulo: '2 facturas vencidas sin cobrar', importe: 240 });
+  });
+
   it('sin nada pendiente no inventa tareas', () => {
     expect(tareasDeHoy({ documentos: [doc({ status: InvoiceStatus.PAGADA })], hoy: HOY })).toEqual([]);
   });

@@ -271,6 +271,69 @@ export function estaVencida(inv: Invoice, hoy: Date): boolean {
   return vence !== null && vence < inicioDelDia(hoy);
 }
 
+const COBRABLES_PANEL: readonly InvoiceStatus[] = [InvoiceStatus.EMITIDA, InvoiceStatus.PENDIENTE, InvoiceStatus.PARCIAL, InvoiceStatus.VENCIDA];
+
+/** Lo que falta por cobrar de una factura: lo que no se ha pagado todavía (0 si no se cobra). */
+export function quedaPorCobrar(inv: Invoice): number {
+  if (!COBRABLES_PANEL.includes(inv.status)) return 0;
+  return Math.max(0, Math.round((inv.total - (inv.paidAmount ?? 0)) * 100) / 100);
+}
+
+/**
+ * Lo pendiente de cobro, partido en lo que está en plazo y lo que ya va
+ * tarde. Vencida es la que pasa de su fecha sin cobrarse, la marque alguien
+ * o no: nada cambia el estado a «vencida» solo, y el panel decía «Nada
+ * fuera de plazo» con facturas de hace un año sin cobrar. Las cobradas a
+ * medias cuentan por lo que les falta.
+ */
+export function pendienteYVencido(invoices: readonly Invoice[], hoy: Date): {
+  enPlazo: { importe: number; facturas: number };
+  vencido: { importe: number; facturas: number };
+} {
+  const enPlazo = { importe: 0, facturas: 0 };
+  const vencido = { importe: 0, facturas: 0 };
+  for (const inv of invoices) {
+    const queda = quedaPorCobrar(inv);
+    if (queda <= 0.004) continue;
+    const grupo = estaVencida(inv, hoy) ? vencido : enPlazo;
+    grupo.importe += queda;
+    grupo.facturas += 1;
+  }
+  enPlazo.importe = Math.round(enPlazo.importe * 100) / 100;
+  vencido.importe = Math.round(vencido.importe * 100) / 100;
+  return { enPlazo, vencido };
+}
+
+export interface RepartoEstados {
+  cobradas: number;
+  aMedias: number;
+  enPlazo: number;
+  vencidas: number;
+  borradores: number;
+  /** Fuera del reparto: no cuentan como venta. */
+  anuladas: number;
+}
+
+/**
+ * Cuántas facturas hay en cada situación, cada una en un solo grupo y con
+ * la misma regla de vencida que el resto del panel. Antes salía de mirar
+ * el estado guardado: una factura vencida hace un año contaba como
+ * «Emitida», y el total del gráfico no coincidía con el de su título.
+ */
+export function repartoPorEstado(invoices: readonly Invoice[], hoy: Date): RepartoEstados {
+  const r: RepartoEstados = { cobradas: 0, aMedias: 0, enPlazo: 0, vencidas: 0, borradores: 0, anuladas: 0 };
+  for (const inv of invoices) {
+    if (inv.status === InvoiceStatus.ANULADA) r.anuladas += 1;
+    else if (inv.status === InvoiceStatus.BORRADOR) r.borradores += 1;
+    else if (inv.status === InvoiceStatus.PAGADA || (COBRABLES_PANEL.includes(inv.status) && quedaPorCobrar(inv) <= 0.004)) r.cobradas += 1;
+    else if (!COBRABLES_PANEL.includes(inv.status)) continue;
+    else if (estaVencida(inv, hoy)) r.vencidas += 1;
+    else if (inv.status === InvoiceStatus.PARCIAL) r.aMedias += 1;
+    else r.enPlazo += 1;
+  }
+  return r;
+}
+
 export function estadoCobro(invoices: Invoice[], hoy: Date, meses = 12): EstadoCobro {
   const desde = new Date(hoy.getFullYear(), hoy.getMonth() - meses + 1, 1);
   let cobrado = 0;

@@ -177,7 +177,7 @@ export default function TipModal({ isOpen, onClose }: TipModalProps) {
               marginBottom: '10px',
             }}
           >
-            <span>Apoyo a FactuKlima</span>
+            <span>Apoyo a KlimaFacturas</span>
           </div>
 
           <h2

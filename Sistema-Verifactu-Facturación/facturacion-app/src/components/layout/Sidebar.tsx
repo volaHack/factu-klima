@@ -54,11 +54,11 @@ export default function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }
     if (h.modulo && modulos && !modulos.includes(h.modulo)) return false;
     if (h.requiere === 'tpv' && !tpvActive) return false;
     if (h.requiere === 'historico' && !origenHistorico) return false;
-    if (h.requiere === 'gestoria' && !tieneGestoria) return false;
+    if (h.requiere === 'gestoria' && !tieneGestoria && !pathname.startsWith('/gestoria')) return false;
     // Con sus filtros: al vendedor la misma pantalla le sirve para sus
     // pedidos de venta y no para las compras (ver lib/perfiles.ts).
     return !perfilActivo || puedeEntrar(perfilActivo.rol, h.lista);
-  }, [modulos, tpvActive, origenHistorico, tieneGestoria, perfilActivo]);
+  }, [modulos, tpvActive, origenHistorico, tieneGestoria, perfilActivo, pathname]);
   // El «+» de cada hoja, sólo si el perfil puede crear eso.
   const puedeCrear = useCallback(
     (href: string) => !perfilActivo || puedeEntrar(perfilActivo.rol, href),

@@ -52,8 +52,8 @@ export default function ContabilidadDeEmpresa() {
       enlaces={false}
       titulo={empresa.nombre}
       antes={<Link href={`/gestoria/${empresaId}`} className="page-back"><ArrowLeft /> Libros de la empresa</Link>}
-      subtitulo={<>NIF {empresa.nif} · solo lectura. Los asientos salen de sus facturas, compras y gastos.
-        Los cobros parciales que apunte en su tesorería no llegan aquí: las facturas pagadas sí se cobran.</>}
+      subtitulo={<>NIF {empresa.nif} · solo lectura. Los asientos salen de sus facturas emitidas y recibidas,
+        sus gastos y los cobros y pagos que apunta en su tesorería: los mismos libros que ve ella.</>}
     />
   );
 }

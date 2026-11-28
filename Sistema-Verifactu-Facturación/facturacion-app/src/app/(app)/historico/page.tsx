@@ -143,7 +143,7 @@ export default function HistoricoPage() {
         <div className="page-header-left">
           <h1 className="page-title">Historial de {origen}</h1>
           <p className="page-subtitle">
-            Lo emitido allí antes de pasar a Klima. Solo para consultar: no cuenta en Veri*Factu,
+            Lo emitido allí antes de pasar a KlimaFacturas. Solo para consultar: no cuenta en Veri*Factu,
             ni en los modelos de IGIC, ni en la contabilidad.
           </p>
         </div>

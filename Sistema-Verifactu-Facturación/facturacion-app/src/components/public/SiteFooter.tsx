@@ -15,7 +15,7 @@ export default function SiteFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/klima-mark.svg" alt="" width={28} height={28} />
           <div>
-            <strong>Klima Solutions</strong>
+            <strong>KlimaFacturas</strong>
             <p>Facturación con registro encadenado para autónomos y pymes en España.</p>
           </div>
         </div>
@@ -64,7 +64,7 @@ export default function SiteFooter() {
             los datos legales, y mientras no estén puestos se queda el
             nombre comercial a secas en vez de una forma jurídica
             inventada. */}
-        <p>© {YEAR} {TITULAR.titular || 'Klima Solutions'}</p>
+        <p>© {YEAR} {TITULAR.titular || 'KlimaFacturas'}</p>
       </div>
     </footer>
   );

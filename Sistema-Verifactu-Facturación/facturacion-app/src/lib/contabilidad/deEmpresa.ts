@@ -1,31 +1,47 @@
 'use client';
 
 /**
- * La contabilidad de una empresa cliente, vista desde su gestoría.
+ * Los datos de una empresa cliente, vistos desde su gestoría.
  *
- * La base de datos deja a la gestoría LEER las facturas, clientes, gastos y
- * ajustes de las empresas que lleva (migración 045). Aquí se leen filtrando
- * por la cuenta de la empresa y se pasan por el mismo motor que usa ella.
+ * La base de datos deja a la gestoría LEER las facturas (de venta y de
+ * compra), su desglose, los clientes, los gastos, los cobros y pagos y los
+ * ajustes de las empresas que lleva (migraciones 045 y 081). Aquí se leen
+ * filtrando por la cuenta de la empresa: lo mismo sirve para la ficha de
+ * la empresa, el paquete del trimestre y la contabilidad, que pasa por el
+ * mismo motor que usa la propia empresa.
  *
- * Los cobros y pagos de tesorería no están entre lo que la gestoría puede
- * leer: las facturas marcadas como pagadas se contabilizan con su cobro
- * igual que en la cuenta de la empresa, pero los cobros parciales no.
+ * Si la empresa retira el acceso, todo vuelve vacío: no hay nada que
+ * comprobar aquí, lo decide la base de datos.
  */
 
 import { createClient } from '@/lib/supabase/client';
-import { mapClientFromDb, mapGastoFromDb, mapInvoiceFromDb, mapSettingsFromDb } from '../storage';
+import { mapClientFromDb, mapCobroPagoFromDb, mapGastoFromDb, mapInvoiceFromDb, mapSettingsFromDb } from '../storage';
 import { DEFAULT_COMPANY_SETTINGS } from '../constants';
 import { montarContabilidad, type Contabilidad } from './cargar';
 import { apunteDeFila } from './apuntesAlmacen';
 import { porTrozos, todasLasFilas } from '../porTandas';
+import type { Client, CobroPago, CompanySettings, Gasto, Invoice } from '../types';
+import type { ApunteContable } from './apuntes';
 
-export async function cargarContabilidadDeEmpresa(userId: string): Promise<Contabilidad> {
+export interface DatosDeEmpresa {
+  facturas: Invoice[];
+  clientes: Client[];
+  gastos: Gasto[];
+  cobrosPagos: CobroPago[];
+  apuntes: ApunteContable[];
+  empresa: CompanySettings;
+}
+
+export async function cargarDatosDeEmpresa(userId: string): Promise<DatosDeEmpresa> {
   const db = createClient();
-  const [fac, cli, gas, aj] = await Promise.all([
+  const [fac, cli, gas, cob, aj] = await Promise.all([
     todasLasFilas((desde, hasta) => db.from('invoices').select('*').eq('user_id', userId)
       .order('issue_date', { ascending: true }).order('id').range(desde, hasta)),
     todasLasFilas((desde, hasta) => db.from('clients').select('*').eq('user_id', userId).order('id').range(desde, hasta)),
     todasLasFilas((desde, hasta) => db.from('gastos').select('*').eq('user_id', userId).order('id').range(desde, hasta)),
+    // Sin la migración 081 la gestoría no ve los cobros: vuelve vacío, sin error.
+    todasLasFilas((desde, hasta) => db.from('cobros_pagos').select('*').eq('user_id', userId)
+      .order('fecha', { ascending: true }).order('id').range(desde, hasta)),
     db.from('company_settings').select('*').eq('user_id', userId).order('updated_at', { ascending: false }).limit(1),
   ]);
   const fallo = (fac.error ?? cli.error ?? gas.error) as { message: string } | null;
@@ -50,12 +66,16 @@ export async function cargarContabilidadDeEmpresa(userId: string): Promise<Conta
     db.from('apuntes_contables').select('*').eq('user_id', userId).order('id').range(desde, hasta));
 
   const ajustes = aj.data?.[0];
-  return montarContabilidad({
+  return {
     facturas: filas.map(f => mapInvoiceFromDb(f, [], desglose.get(f.id) ?? [])),
     clientes: (cli.data ?? []).map(mapClientFromDb),
     gastos: (gas.data ?? []).map(mapGastoFromDb),
-    cobrosPagos: [],
+    cobrosPagos: cob.error ? [] : (cob.data ?? []).map(mapCobroPagoFromDb),
     apuntes: ap.error ? [] : (ap.data ?? []).map(apunteDeFila),
     empresa: ajustes ? mapSettingsFromDb(ajustes) : { ...DEFAULT_COMPANY_SETTINGS },
-  });
+  };
+}
+
+export async function cargarContabilidadDeEmpresa(userId: string): Promise<Contabilidad> {
+  return montarContabilidad(await cargarDatosDeEmpresa(userId));
 }

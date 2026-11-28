@@ -80,7 +80,7 @@ const CON_ID: [string, string, string][] = [
   ['/albaranes/', '', 'Albarán'],
   ['/clientes/', '', 'Cliente'],
   ['/gestoria/', '/contabilidad', 'Contabilidad de la empresa'],
-  ['/gestoria/', '', 'Empresa'],
+  ['/gestoria/', '', 'Libros de la empresa'],
   ['/admin/cuentas/', '', 'Cuenta'],
 ];
 

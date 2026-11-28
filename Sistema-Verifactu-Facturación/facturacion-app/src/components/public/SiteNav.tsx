@@ -119,7 +119,7 @@ export default function SiteNav() {
         <Link href="/" className="site-nav-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/klima-mark.svg" alt="" className="site-nav-logo" width={30} height={30} />
-          <span>Klima Solutions</span>
+          <span>KlimaFacturas</span>
         </Link>
 
         <div className="site-nav-links">

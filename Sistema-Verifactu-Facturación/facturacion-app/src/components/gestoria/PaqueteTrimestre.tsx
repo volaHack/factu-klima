@@ -16,14 +16,33 @@ import { Package, Download, Loader2, FileSpreadsheet } from 'lucide-react';
 import { getCobrosPagos, getGastos, getInvoices } from '@/lib/storage';
 import { descargar, type FicheroExportado } from '@/lib/exportar';
 import { prepararPaquete, trimestrePropuesto, type ContenidoPaquete } from '@/lib/paqueteGestoria';
-import type { CompanySettings } from '@/lib/types';
+import type { CobroPago, CompanySettings, Gasto, Invoice } from '@/lib/types';
 import type { Trimestre } from '@/lib/fiscal/tipos';
 import { useToast } from '@/hooks/useToast';
 
 const TRIMESTRES: Trimestre[] = [1, 2, 3, 4];
 const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export default function PaqueteTrimestre({ empresa, ejercicios }: { empresa: CompanySettings; ejercicios: number[] }) {
+/** De dónde salen los documentos. Por defecto, los de la propia cuenta. */
+export type CargarDocumentos = () => Promise<{ facturas: Invoice[]; gastos: Gasto[]; cobros: CobroPago[] }>;
+
+const documentosPropios: CargarDocumentos = async () => {
+  const [facturas, gastos, cobros] = await Promise.all([getInvoices(), getGastos(), getCobrosPagos({ tipo: 'cobro' })]);
+  return { facturas, gastos, cobros };
+};
+
+/**
+ * `cargar` lo pasa la ficha de una empresa en el panel de la gestoría, que
+ * lee los documentos de OTRA cuenta (lib/contabilidad/deEmpresa). Con
+ * `titulo` se cambia el «Para tu gestoría», que allí no tiene sentido.
+ */
+export default function PaqueteTrimestre({ empresa, ejercicios, cargar = documentosPropios, titulo = 'Para tu gestoría', texto }: {
+  empresa: CompanySettings;
+  ejercicios: number[];
+  cargar?: CargarDocumentos;
+  titulo?: string;
+  texto?: string;
+}) {
   const { success, error: toastError } = useToast();
   const propuesto = trimestrePropuesto();
   const [ejercicio, setEjercicio] = useState(propuesto.ejercicio);
@@ -35,7 +54,7 @@ export default function PaqueteTrimestre({ empresa, ejercicios }: { empresa: Com
   const preparar = async () => {
     setPreparando(true);
     try {
-      const [facturas, gastos, cobros] = await Promise.all([getInvoices(), getGastos(), getCobrosPagos({ tipo: 'cobro' })]);
+      const { facturas, gastos, cobros } = await cargar();
       const p = prepararPaquete({ empresa, facturas, gastos, cobros }, { ejercicio, trimestre });
       setPaquete({ ...p, periodo: `${trimestre}T ${ejercicio}` });
       for (const f of p.ficheros) {
@@ -62,11 +81,13 @@ export default function PaqueteTrimestre({ empresa, ejercicios }: { empresa: Com
 
   return (
     <section className="lf-seccion paquete-gestoria" aria-labelledby="paquete-titulo">
-      <h2 id="paquete-titulo"><Package size={18} /> Para tu gestoría</h2>
+      <h2 id="paquete-titulo"><Package size={18} /> {titulo}</h2>
       <div className="paquete-gestoria-caja">
         <p className="paquete-gestoria-texto">
-          Facturas emitidas, recibidas, gastos, el resumen de {empresa.igicEnabled ? 'IGIC' : 'IVA'} y los cobros del
-          trimestre, en CSV que se abren con Excel. No es un fichero para la Sede: es lo que le mandas a tu gestoría.
+          {texto ?? <>
+            Facturas emitidas, recibidas, gastos, el resumen de {empresa.igicEnabled ? 'IGIC' : 'IVA'} y los cobros del
+            trimestre, en CSV que se abren con Excel. No es un fichero para la Sede: es lo que le mandas a tu gestoría.
+          </>}
         </p>
         <div className="paquete-gestoria-controles">
           <label>

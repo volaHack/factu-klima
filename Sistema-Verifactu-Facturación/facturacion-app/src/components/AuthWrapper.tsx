@@ -24,6 +24,7 @@ import { accionDeEventoDeTeclado, atajoDe, EVENTO_BUSCAR, EVENTO_REFRESCAR } fro
 import { prepararPendientes } from '@/lib/recurrentes';
 import Soporte from '@/components/soporte/Soporte';
 import { createClient } from '@/lib/supabase/client';
+import { empresasQueLlevo, invitacionesPendientes } from '@/lib/gestoria';
 import { borrarEquipoYSalir, comprobarSesion, faltaSegundoFactor } from '@/lib/seguridad/sesionCliente';
 
 /**
@@ -37,6 +38,10 @@ import { borrarEquipoYSalir, comprobarSesion, faltaSegundoFactor } from '@/lib/s
  * veía encajonado.
  */
 const FULLSCREEN_ROUTES = ['/tpv'];
+
+
+/** Esta sesión es de una gestoría que no viene a facturar: no se le pide el alta. */
+const SIN_ALTA_DE_GESTORIA = 'klima-gestoria-sin-alta';
 
 export default function AuthWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -153,12 +158,26 @@ export default function AuthWrapper({ children }: { children: React.ReactNode })
         }).catch(() => { /* se reintenta en la próxima entrada */ });
       }
 
-      // Check onboarding
-      isOnboardingCompleted().then(completed => {
-        if (!completed) {
-          setShowOnboarding(true);
+      // El alta de la empresa, salvo a una gestoría que viene a ver las de
+      // sus clientes: sin facturar nada, no tiene empresa que dar de alta
+      // para empezar, y el asistente le tapaba la invitación que venía a
+      // aceptar. Si viene al panel, se la lleva a sus empresas (una vez por
+      // sesión: si luego vuelve al panel, es porque quiere).
+      isOnboardingCompleted().then(async completed => {
+        if (completed) return;
+        if (sessionStorage.getItem(SIN_ALTA_DE_GESTORIA) === '1') return;
+        const enGestoria = window.location.pathname.startsWith('/gestoria');
+        const [invitaciones, empresas] = await Promise.all([
+          invitacionesPendientes().catch(() => []),
+          empresasQueLlevo().catch(() => []),
+        ]);
+        if (enGestoria || invitaciones.length > 0 || empresas.length > 0) {
+          sessionStorage.setItem(SIN_ALTA_DE_GESTORIA, '1');
+          if (window.location.pathname === '/dashboard') router.replace('/gestoria');
+          return;
         }
-      });
+        setShowOnboarding(true);
+      }).catch(() => { /* sin perfil todavía: se mira en la próxima entrada */ });
     }
 
     // Los atajos globales, todos por el mismo sitio. Qué tecla hace qué —y
@@ -256,6 +275,11 @@ export default function AuthWrapper({ children }: { children: React.ReactNode })
         <OnboardingModal
           settings={settingsForOnboarding}
           onComplete={() => setShowOnboarding(false)}
+          onSoyGestoria={() => {
+            sessionStorage.setItem(SIN_ALTA_DE_GESTORIA, '1');
+            setShowOnboarding(false);
+            router.push('/gestoria');
+          }}
         />
       )}
     </div>

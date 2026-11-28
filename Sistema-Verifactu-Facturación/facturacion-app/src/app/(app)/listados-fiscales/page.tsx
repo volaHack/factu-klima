@@ -39,7 +39,7 @@ import { calcularModelo425 } from '@/lib/fiscal/atc/modelo425';
 import { getHistorialFiscal } from '@/lib/fiscal/historial';
 import type { GeneracionFiscal } from '@/lib/fiscal/tipos';
 import { formatCurrency } from '@/lib/utils';
-import PaqueteTrimestre from './_componentes/PaqueteTrimestre';
+import PaqueteTrimestre from '@/components/gestoria/PaqueteTrimestre';
 
 function aplicaALaEmpresa(m: DefinicionModelo, regimen: 'IVA' | 'IGIC'): boolean {
   // El 303, su resumen (390) y el 349 son del IVA; el 420/415/425 son del

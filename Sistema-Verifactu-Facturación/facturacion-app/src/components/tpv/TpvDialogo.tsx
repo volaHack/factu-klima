@@ -58,6 +58,9 @@ export default function TpvDialogo({
     (primero ?? caja.current)?.focus({ preventScroll: true });
 
     const alTeclear = (e: KeyboardEvent) => {
+      // Con una ventana encima de otra, Esc cierra solo la de arriba.
+      const abiertas = document.querySelectorAll('.tpvd');
+      if (abiertas.length && abiertas[abiertas.length - 1] !== caja.current) return;
       if (e.key === 'Escape' && !bloqueadoRef.current && cerrarRef.current) {
         e.stopPropagation();
         cerrarRef.current();

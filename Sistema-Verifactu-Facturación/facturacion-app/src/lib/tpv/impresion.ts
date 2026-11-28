@@ -77,6 +77,16 @@ export function estilosTicket(papel: Papel): string {
     .tpv-ticket-totals > div { display: flex; justify-content: space-between; padding: 0.4mm 0; }
     .tpv-ticket-total-final { font-weight: 800; font-size: 1.2em; border-top: 1px dashed #000; margin-top: 1mm; padding-top: 1.5mm !important; }
     .tpv-ticket-footer { text-align: center; font-size: 0.85em; line-height: 1.4; margin: 0; }
+    .tpv-ticket-cliente { display: flex; flex-direction: column; gap: 0.3mm; margin-top: 2mm; font-size: 0.92em; }
+    .tpv-ticket-dto { display: block; font-size: 0.85em; }
+    .tpv-ticket-ahorro { font-weight: 800; }
+    .tpvco-cabecera { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 2mm; margin-bottom: 2mm; border-bottom: 1px dashed #000; }
+    .tpvco-cabecera strong { font-size: 1.5em; }
+    .tpvco-papel ul { list-style: none; margin: 0; padding: 0; }
+    .tpvco-papel li { display: flex; gap: 3mm; padding: 1mm 0; font-size: 1.2em; font-weight: 700; }
+    .tpvco-papel li b { min-width: 8mm; }
+    .tpvco-papel li em { display: block; font-style: normal; font-weight: 800; }
+    .tpvco-papel li.is-anulada { border: 1.5px solid #000; padding: 1mm; margin-top: 1mm; }
   `;
 }
 

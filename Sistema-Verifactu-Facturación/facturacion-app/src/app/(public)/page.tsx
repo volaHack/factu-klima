@@ -108,10 +108,10 @@ const CONTABILIDAD = [
 const FAQS = [
   {
     q: '¿Qué es la huella SHA-256 y por qué la exige la ley?',
-    a: 'SHA-256 convierte el contenido de una factura en 64 caracteres. Cambia un céntimo y salen 64 caracteres completamente distintos. Klima calcula la huella de cada factura incluyendo dentro la huella de la anterior, así que los registros quedan encadenados: alterar uno obliga a recalcular todos los que vinieron después, y eso es justo lo que una comprobación detecta.',
+    a: 'SHA-256 convierte el contenido de una factura en 64 caracteres. Cambia un céntimo y salen 64 caracteres completamente distintos. KlimaFacturas calcula la huella de cada factura incluyendo dentro la huella de la anterior, así que los registros quedan encadenados: alterar uno obliga a recalcular todos los que vinieron después, y eso es justo lo que una comprobación detecta.',
   },
   {
-    q: '¿Klima envía mis facturas a la AEAT?',
+    q: '¿KlimaFacturas envía mis facturas a la AEAT?',
     a: 'El envío directo a la AEAT por Verifactu forma parte del plan Sin límite y necesita tu certificado FNMT cargado en la cuenta. El sellado, el encadenamiento y el QR se generan desde la primera factura en cualquier plan, se envíe o no el registro.',
   },
   {
@@ -120,7 +120,7 @@ const FAQS = [
   },
   {
     q: '¿Y si me quedo sin conexión?',
-    a: 'Klima es una PWA con base de datos en el propio dispositivo. Sigues emitiendo y cobrando sin línea; las operaciones se encolan y suben solas, en orden y sin duplicar, en cuanto vuelve la conexión.',
+    a: 'KlimaFacturas es una PWA con base de datos en el propio dispositivo. Sigues emitiendo y cobrando sin línea; las operaciones se encolan y suben solas, en orden y sin duplicar, en cuanto vuelve la conexión.',
   },
   {
     q: '¿Lleva también la contabilidad?',
@@ -336,7 +336,7 @@ export default function HomePage() {
             El día que se cae la línea,<br />sigues cobrando
           </h2>
           <p>
-            Klima guarda las operaciones en el propio dispositivo. En un puesto de mercado,
+            KlimaFacturas guarda las operaciones en el propio dispositivo. En un puesto de mercado,
             en una furgoneta de reparto o en un sótano sin cobertura, la caja sigue abriendo,
             el ticket sigue saliendo y la cadena se sigue formando. Cuando vuelve la línea,
             todo sube solo y en orden.

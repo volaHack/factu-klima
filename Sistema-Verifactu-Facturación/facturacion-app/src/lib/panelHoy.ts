@@ -10,6 +10,7 @@
  * pinta lo que vuelve.
  */
 
+import { quedaPorCobrar } from './analitica';
 import { InvoiceStatus, type Invoice } from './types';
 import { diasEntre } from './panelDatos';
 import { tareasPendientes, type FeResumen } from './facturaElectronica/estados';
@@ -69,15 +70,18 @@ export function tareasDeHoy({ documentos, fe = [], presentacion, igic, banco, ho
   const tareas: TareaHoy[] = [];
   const ventas = documentos.filter(esVenta);
 
-  // Vencidas: dinero que ya debería estar en la cuenta.
-  const vencidas = ventas.filter(f => f.status === InvoiceStatus.VENCIDA && !f.cancelledAt);
+  // Vencidas: dinero que ya debería estar en la cuenta. Las que pasan de su
+  // fecha sin cobrarse, estén marcadas como vencidas o no (nada las marca
+  // solas), y por lo que les falta si se han cobrado a medias.
+  const vencidas = ventas.filter(f => !f.cancelledAt && quedaPorCobrar(f) > 0.004
+    && (f.status === InvoiceStatus.VENCIDA || (Boolean(f.dueDate) && f.dueDate < hoy)));
   if (vencidas.length) {
     const masAntigua = Math.max(...vencidas.map(f => diasEntre(f.dueDate || f.issueDate, hoy)));
     tareas.push({
       id: 'vencidas', tono: 'peligro',
       titulo: `${plural(vencidas.length, 'factura vencida', 'facturas vencidas')} sin cobrar`,
       detalle: `La más antigua venció ${hace(masAntigua)}`,
-      importe: r2(vencidas.reduce((s, f) => s + f.total, 0)),
+      importe: r2(vencidas.reduce((s, f) => s + quedaPorCobrar(f), 0)),
       href: '/recordatorios', accion: 'Reclamar',
     });
   }

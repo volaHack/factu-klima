@@ -1,11 +1,12 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { PLANS } from '@/lib/plans';
+import { urlDelSitio } from '@/lib/sitio';
 import PricingContent from './PricingContent';
 
 /**
  * La única página comercial del sitio no tenía metadatos propios: salía
- * con el título por defecto del layout raíz («Klima Solutions ·
+ * con el título por defecto del layout raíz («KlimaFacturas ·
  * Verifactu») y con la descripción genérica del producto. Quien buscaba
  * «precio facturación verifactu» encontraba un resultado que no hablaba
  * de precios.
@@ -15,21 +16,21 @@ import PricingContent from './PricingContent';
  * forzar el tema claro, y el objeto `metadata` sólo lo admiten los
  * componentes de servidor.
  *
- * El `title` sale como «Precios · Klima Solutions» por la plantilla
- * `%s · Klima Solutions` del layout raíz.
+ * El `title` sale como «Precios · KlimaFacturas» por la plantilla
+ * `%s · KlimaFacturas` del layout raíz.
  */
 export const metadata: Metadata = {
   title: 'Precios',
   description:
-    'Planes de facturación con sellado SHA-256 y QR de cotejo, desde ' +
-    `${PLANS[0].priceMonthly} €/mes. Sin permanencia, dos meses gratis al año y ` +
-    'el mismo programa completo en todos los planes: se paga por volumen de facturas y por soporte.',
+    'Facturación, cobros y TPV en un solo programa, desde ' +
+    `${PLANS[0].priceMonthly} €/mes. El programa completo en todos los planes —sellado Veri*Factu con QR, ` +
+    'envío a la AEAT, TPV, cobro online y modo sin conexión—. Sin permanencia y con dos meses gratis al año.',
   alternates: { canonical: '/precios' },
   openGraph: {
-    title: 'Precios · Klima Solutions',
+    title: 'Precios · KlimaFacturas',
     description:
-      'Planes de facturación conforme al RD 1007/2023, sin permanencia. ' +
-      'Se paga por volumen de facturas y por soporte, no por funciones recortadas.',
+      'Factura, cobra y vende desde un solo programa. Preparado para Veri*Factu (RD 1007/2023), ' +
+      'sin permanencia: se paga por volumen y por soporte, no por funciones recortadas.',
     url: '/precios',
     type: 'website',
   },
@@ -45,11 +46,11 @@ function datosEstructurados() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: 'Klima Solutions · Facturación Veri*Factu',
+    name: 'KlimaFacturas · Facturación, cobros y TPV',
     description:
-      'Programa de facturación con registro inalterable: huella SHA-256 encadenada ' +
-      'y QR de cotejo en cada factura, conforme al RD 1007/2023.',
-    brand: { '@type': 'Brand', name: 'Klima Solutions' },
+      'Programa de facturación, cobros y TPV con registro inalterable: huella SHA-256 encadenada ' +
+      'y QR de cotejo en cada factura, preparado para Veri*Factu (RD 1007/2023).',
+    brand: { '@type': 'Brand', name: 'KlimaFacturas' },
     offers: PLANS.map(plan => ({
       '@type': 'Offer',
       name: plan.name,
@@ -58,7 +59,7 @@ function datosEstructurados() {
       // Los precios de la página son sin IVA, y así se dice al pie.
       valueAddedTaxIncluded: false,
       availability: 'https://schema.org/InStock',
-      url: 'https://klimasolutions.es/precios',
+      url: `${urlDelSitio()}/precios`,
       priceSpecification: {
         '@type': 'UnitPriceSpecification',
         price: plan.priceMonthly,

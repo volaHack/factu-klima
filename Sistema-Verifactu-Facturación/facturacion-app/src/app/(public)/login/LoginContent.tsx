@@ -29,7 +29,9 @@ export default function LoginContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLogin, setIsLogin] = useState(true);
+  // `?modo=registro` abre directamente en «Crear cuenta»: quien llega desde
+  // un botón de compra casi nunca tiene cuenta todavía.
+  const [isLogin, setIsLogin] = useState(searchParams.get('modo') !== 'registro');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   /**
@@ -211,11 +213,11 @@ export default function LoginContent() {
       <div className="login-escena">
         {/* Lo primero que ve quien llega: qué es esto y por qué fiarse.
             En el teléfono se queda sólo la tarjeta, que es a lo que se viene. */}
-        <section className="login-heroe" aria-label="Klima Solutions">
+        <section className="login-heroe" aria-label="KlimaFacturas">
           <p className="login-heroe-marca">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/klima-mark.svg" alt="" width={28} height={28} />
-            Klima Solutions
+            KlimaFacturas
           </p>
           <p className="login-heroe-titulo">
             Factura en un minuto. <em>Sellada</em> para Hacienda.
@@ -237,7 +239,7 @@ export default function LoginContent() {
       <div className="login-card">
         <div className="login-header">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/klima-mark.svg" alt="Klima Solutions" className="login-logo" width={56} height={56} />
+          <img src="/klima-mark.svg" alt="KlimaFacturas" className="login-logo" width={56} height={56} />
           <h1 className="login-title">
             {isLogin ? (
               <>Entra en tu cuenta</>

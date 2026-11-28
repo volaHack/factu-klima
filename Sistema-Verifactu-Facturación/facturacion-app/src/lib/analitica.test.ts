@@ -3,7 +3,7 @@ import {
   acumuladoDelAnio, facturadoYCobrado, formasDePago,
   antiguedadDeuda, cifrasAnalisis, claveDia, estadoCobro, fechaLocal, mapaSemanal,
   puntualidadClientes, rankingClientes, ritmoDelMes, ventasPorCategoria, ventasPorDia,
-  MAX_CATEGORIAS,
+  MAX_CATEGORIAS, pendienteYVencido, quedaPorCobrar, repartoPorEstado,
 } from './analitica';
 import { InvoiceStatus, type Invoice, type Product } from './types';
 
@@ -265,5 +265,41 @@ describe('acumuladoDelAnio', () => {
     expect(r[5].actual).toBe(150);
     expect(r[6].actual).toBeNull();
     expect(r[11].anterior).toBe(100);
+  });
+});
+
+describe('pendienteYVencido', () => {
+  it('separa lo que está en plazo de lo que va tarde, por la fecha y por lo que falta', () => {
+    const r = pendienteYVencido([
+      factura({ dueDate: '2026-07-10', total: 121 }),
+      factura({ dueDate: '2026-06-01', total: 100 }),
+      factura({ status: InvoiceStatus.PARCIAL, dueDate: '2026-05-01', total: 100, paidAmount: 30 }),
+      factura({ status: InvoiceStatus.VENCIDA, dueDate: '2026-12-31', total: 10 }),
+      factura({ status: InvoiceStatus.PAGADA, dueDate: '2026-01-01', total: 500 }),
+      factura({ status: InvoiceStatus.ANULADA, dueDate: '2026-01-01', total: 500 }),
+      factura({ status: InvoiceStatus.BORRADOR, dueDate: '2026-01-01', total: 500 }),
+    ], HOY);
+    expect(r.enPlazo).toEqual({ importe: 121, facturas: 1 });
+    expect(r.vencido).toEqual({ importe: 180, facturas: 3 });
+  });
+
+  it('lo que queda por cobrar nunca es negativo', () => {
+    expect(quedaPorCobrar(factura({ status: InvoiceStatus.PARCIAL, total: 100, paidAmount: 120 }))).toBe(0);
+    expect(quedaPorCobrar(factura({ status: InvoiceStatus.PAGADA }))).toBe(0);
+  });
+});
+
+describe('repartoPorEstado', () => {
+  it('pone cada factura en un solo grupo, con las vencidas por su fecha', () => {
+    const r = repartoPorEstado([
+      factura({ status: InvoiceStatus.PAGADA }),
+      factura({ status: InvoiceStatus.EMITIDA, dueDate: '2026-07-10' }),
+      factura({ status: InvoiceStatus.EMITIDA, dueDate: '2026-06-01' }),
+      factura({ status: InvoiceStatus.PARCIAL, dueDate: '2026-07-30', total: 100, paidAmount: 40 }),
+      factura({ status: InvoiceStatus.PARCIAL, dueDate: '2026-05-30', total: 100, paidAmount: 40 }),
+      factura({ status: InvoiceStatus.BORRADOR }),
+      factura({ status: InvoiceStatus.ANULADA }),
+    ], HOY);
+    expect(r).toEqual({ cobradas: 1, aMedias: 1, enPlazo: 1, vencidas: 2, borradores: 1, anuladas: 1 });
   });
 });

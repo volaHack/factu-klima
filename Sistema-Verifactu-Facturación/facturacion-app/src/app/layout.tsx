@@ -23,18 +23,18 @@ import { GUION_ACENTO } from '@/lib/acento';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Klima Solutions · Verifactu',
-    template: '%s · Klima Solutions',
+    default: 'KlimaFacturas · Facturación, cobros y TPV',
+    template: '%s · KlimaFacturas',
   },
   description:
-    'Sistema de facturación con encadenamiento de huella SHA-256, registro de eventos inalterable y control de integridad.',
+    'KlimaFacturas: facturación, cobros y TPV en un solo programa, con huella SHA-256 encadenada y QR en cada factura, preparado para Veri*Factu.',
   // El manifiesto lo genera src/app/manifest.ts y se sirve en
   // /manifest.webmanifest. Aquí apuntaba a /manifest.json, que se borró.
   manifest: '/manifest.webmanifest',
   icons: { icon: '/favicon.ico' },
   appleWebApp: {
     capable: true,
-    title: 'Klima Solutions',
+    title: 'KlimaFacturas',
     statusBarStyle: 'black-translucent',
   },
 };

@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Printer, RotateCcw, CheckCircle, Clock, Banknote, CreditCard, Smartphone, ShieldCheck, CloudOff, FileText , Receipt } from 'lucide-react';
+import { Search, Printer, RotateCcw, Clock, Banknote, CreditCard, Smartphone, ShieldCheck, Receipt, Ban, CloudOff } from 'lucide-react';
+import TpvDevolucion from './TpvDevolucion';
+import { NOMBRE_METODO, pagosDe } from '@/lib/tpv/cobro';
 import TpvDialogo from './TpvDialogo';
 import { Invoice, InvoiceStatus, PaymentMethod } from '@/lib/types';
 import { getInvoices, cancelInvoice } from '@/lib/storage';
@@ -11,15 +13,26 @@ import { useToast } from '@/hooks/useToast';
 interface TpvTodaySalesModalProps {
   onReprint: (invoice: Invoice) => void;
   onClose: () => void;
+  /** La caja abierta: las devoluciones en efectivo salen de ella. */
+  sesionId?: string;
 }
 
-export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySalesModalProps) {
+/** La hora de un ticket; vacía si no se sabe (antes salía «Invalid Date»). */
+function hora(iso: string | undefined, segundos = false): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', ...(segundos ? { second: '2-digit' } : {}) })
+    : '';
+}
+
+export default function TpvTodaySalesModal({ onReprint, onClose, sesionId }: TpvTodaySalesModalProps) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] = useState('Devolución de cliente');
+  const [cancelReason, setCancelReason] = useState('Cobrado por error');
+  const [devolviendo, setDevolviendo] = useState<Invoice | null>(null);
   const { success, error: toastError } = useToast();
 
   const loadTodayInvoices = async () => {
@@ -28,7 +41,7 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
       const all = await getInvoices();
       const todayStr = getToday();
       const filtered = all
-        .filter(inv => inv.issueDate === todayStr || inv.createdAt.startsWith(todayStr))
+        .filter(inv => inv.issueDate === todayStr || (inv.createdAt ?? '').startsWith(todayStr))
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       setInvoices(filtered);
       if (filtered.length > 0 && !selectedId) {
@@ -42,7 +55,9 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
   };
 
   useEffect(() => {
-    loadTodayInvoices();
+    // Al montar, fuera del render: cargar las ventas pinta la lista.
+    queueMicrotask(() => { void loadTodayInvoices(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectedInvoice = useMemo(() => {
@@ -85,8 +100,25 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
     return <Smartphone size={15} style={{ color: 'var(--color-info)' }} />;
   };
 
+  // La devolución ocupa el sitio de la lista mientras se hace: una ventana
+  // encima de otra en un mostrador táctil es un toque en falso esperando.
+  if (devolviendo) {
+    return (
+      <TpvDevolucion
+        ticket={devolviendo}
+        sesionId={sesionId}
+        onHecha={rect => {
+          setDevolviendo(null);
+          success('Devolución hecha', `${rect.number} · ${formatCurrency(Math.abs(rect.total))} devueltos`);
+          onReprint(rect);
+        }}
+        onClose={() => setDevolviendo(null)}
+      />
+    );
+  }
+
   return (
-    <TpvDialogo titulo="Ventas de hoy" subtitulo={<>{invoices.length} {invoices.length === 1 ? 'ticket' : 'tickets'} · {formatCurrency(totalSalesToday)}</>} icono={<Receipt size={20} />} ancho="xl" onClose={onClose} className="tpvh">
+    <TpvDialogo titulo="Ventas de hoy" subtitulo={<>{invoices.length} {invoices.length === 1 ? 'ticket' : 'tickets'} · {formatCurrency(totalSalesToday)}{pendingSync > 0 && <> · <CloudOff size={12} style={{ verticalAlign: '-2px' }} /> {pendingSync} sin subir todavía</>}</>} icono={<Receipt size={20} />} ancho="xl" onClose={onClose} className="tpvh">
 
         {/* Content Body */}
         <div style={{
@@ -153,13 +185,19 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
                         {inv.status === InvoiceStatus.ANULADA && (
                           <span className="badge badge-danger" style={{ fontSize: '10px', padding: '1px 6px' }}>ANULADA</span>
                         )}
+                        {inv.numberTemporary && (
+                          <span title="Emitido sin conexión: se registra en Hacienda al volver la red" style={{ display: 'inline-flex', color: 'var(--color-warning)' }}><CloudOff size={12} /></span>
+                        )}
+                        {inv.tipo === 'rectificativa' && (
+                          <span className="badge badge-warning" style={{ fontSize: '10px', padding: '1px 6px' }}>DEVOLUCIÓN</span>
+                        )}
                       </div>
                       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
                         <Clock size={12} />
-                        {new Date(inv.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                        {hora(inv.createdAt)}
                         <span>·</span>
                         {getMethodIcon(inv.paymentMethod)}
-                        <span style={{ textTransform: 'capitalize' }}>{inv.paymentMethod}</span>
+                        <span>{pagosDe(inv).map(p => NOMBRE_METODO[p.metodo] ?? p.metodo).join(' + ')}</span>
                       </div>
                     </div>
                     <div style={{ fontWeight: 800, fontSize: 'var(--text-base)', color: inv.status === InvoiceStatus.ANULADA ? 'var(--text-muted)' : 'var(--accent-500)' }}>
@@ -188,7 +226,7 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
                       {selectedInvoice.number}
                     </h4>
                     <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
-                      Emitida a las {new Date(selectedInvoice.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {hora(selectedInvoice.createdAt, true) ? `Emitida a las ${hora(selectedInvoice.createdAt, true)}` : `Emitida el ${selectedInvoice.issueDate.split('-').reverse().join('/')}`}
                     </span>
                   </div>
                   <div style={{ textAlign: 'right' }}>
@@ -221,8 +259,11 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
                 {cancellingId === selectedInvoice.id ? (
                   <div style={{ background: 'var(--color-danger-bg)', border: '1px solid var(--color-danger)', borderRadius: 'var(--radius-md)', padding: 'var(--space-4)' }}>
                     <label className="form-label" style={{ color: 'var(--color-danger)', fontWeight: 700, marginBottom: 4 }}>
-                      Motivo de la anulación / devolución:
+                      Motivo de la anulación:
                     </label>
+                    <p style={{ margin: '0 0 8px', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
+                      Anular es para un ticket que no debió hacerse. Si el cliente devuelve algo, usa «Devolver»: sale una rectificativa por lo devuelto.
+                    </p>
                     <input
                       type="text"
                       className="form-input"
@@ -245,9 +286,14 @@ export default function TpvTodaySalesModal({ onReprint, onClose }: TpvTodaySales
                     <button className="btn btn-secondary" style={{ flex: 1, padding: '10px', justifyContent: 'center' }} onClick={() => onReprint(selectedInvoice)}>
                       <Printer size={16} /> Reimprimir
                     </button>
-                    {selectedInvoice.status !== InvoiceStatus.ANULADA && (
-                      <button className="btn btn-secondary" style={{ flex: 1, padding: '10px', justifyContent: 'center', color: 'var(--color-danger)' }} onClick={() => setCancellingId(selectedInvoice.id)}>
+                    {selectedInvoice.status !== InvoiceStatus.ANULADA && selectedInvoice.tipo !== 'rectificativa' && selectedInvoice.status !== InvoiceStatus.BORRADOR && (
+                      <button className="btn btn-secondary" style={{ flex: 1, padding: '10px', justifyContent: 'center' }} onClick={() => setDevolviendo(selectedInvoice)}>
                         <RotateCcw size={16} /> Devolver
+                      </button>
+                    )}
+                    {selectedInvoice.status !== InvoiceStatus.ANULADA && (
+                      <button className="btn btn-ghost" style={{ padding: '10px', justifyContent: 'center', color: 'var(--color-danger)' }} onClick={() => setCancellingId(selectedInvoice.id)} title="Solo para un ticket cobrado por error">
+                        <Ban size={16} /> Anular
                       </button>
                     )}
                   </div>
