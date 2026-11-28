@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   nextOfflineNumber, expectedCashForSession, pluToKg, pluKgToPrice,
-  sortByUnitsSold, daysUntilOutOfStock, serieDelDispositivo, numeroSinConexion,
+  sortByUnitsSold, daysUntilOutOfStock, serieDelDispositivo, numeroSinConexion, numeroDelTicket,
 } from './tpvOffline';
 
 describe('nextOfflineNumber', () => {
@@ -96,3 +96,19 @@ describe('serie propia del dispositivo, sin conexión', () => {
   });
 });
 
+describe('numeroDelTicket (con conexión)', () => {
+  it('usa el número que toca, sin saltarse ninguno', () => {
+    // Tras vender el 1, el contador guarda un 2: el siguiente es el 2, no el 3.
+    expect(numeroDelTicket(['TPV-2026-0001'], 'TPV', 2, 2026)).toBe('TPV-2026-0002');
+    expect(numeroDelTicket([], 'TPV', 1, 2026)).toBe('TPV-2026-0001');
+    expect(numeroDelTicket([], 'TPV', undefined, 2026)).toBe('TPV-2026-0001');
+  });
+
+  it('no retrocede si el contador va por delante de lo que ve este equipo', () => {
+    expect(numeroDelTicket(['TPV-2026-0003'], 'TPV', 9, 2026)).toBe('TPV-2026-0009');
+  });
+
+  it('ni repite un número que ya existe aunque el contador vaya atrasado', () => {
+    expect(numeroDelTicket(['TPV-2026-0004', 'TPV-2026-0005'], 'TPV', 3, 2026)).toBe('TPV-2026-0006');
+  });
+});

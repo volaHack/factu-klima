@@ -7,11 +7,14 @@ import { getTaxLabel } from '@/lib/constants';
 import { generarQrVerifactu, validarDatosQr } from '@/lib/verifactu/qr';
 import { LEYENDA_LARGA, ROTULO_QR } from '@/lib/verifactu/qrFactura';
 import { guardarAjustesImpresion, imprimirTicket, leerAjustesImpresion, type AjustesImpresion, type Papel } from '@/lib/tpv/impresion';
+import { NOMBRE_METODO, pagosDe } from '@/lib/tpv/cobro';
 
 interface TpvTicketProps {
   invoice: Invoice;
   settings: CompanySettings;
   cashGiven?: number;
+  /** El cambio que se ha dado. Sin él, lo entregado menos el total. */
+  cambio?: number;
   onNewSale: () => void;
   onClose?: () => void;
   /** Recién cobrada (no una reimpresión): si el equipo lo tiene puesto, se imprime sola. */
@@ -24,9 +27,19 @@ function horaDeVenta(creada?: string): string {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
 }
 
-export default function TpvTicket({ invoice, settings, cashGiven, onNewSale, onClose, recienCobrada }: TpvTicketProps) {
+export default function TpvTicket({ invoice, settings, cashGiven, cambio, onNewSale, onClose, recienCobrada }: TpvTicketProps) {
   // Redondeado a céntimos y sin negativos: 58,31 − 58,31 daba «-0,00 €» en el ticket.
-  const change = cashGiven != null ? Math.max(0, Math.round((cashGiven - invoice.total) * 100) / 100) : undefined;
+  const change = cambio != null ? Math.max(0, Math.round(cambio * 100) / 100)
+    : cashGiven != null ? Math.max(0, Math.round((cashGiven - invoice.total) * 100) / 100) : undefined;
+  const pagos = pagosDe(invoice);
+  const completa = invoice.tipoFacturaFiscal === 'F1';
+  const esDevolucion = invoice.tipo === 'rectificativa';
+  // Lo que se ha ahorrado con descuentos y ofertas, impuestos incluidos:
+  // es la línea del ticket que más se mira.
+  const ahorro = Math.round(invoice.lineItems.reduce((s, li) => {
+    const bruto = li.quantity * li.unitPrice;
+    return s + (bruto - li.subtotal) * (1 + (li.taxRate || 0) / 100);
+  }, 0) * 100) / 100;
   const ticketRef = useRef<HTMLDivElement>(null);
   // La impresora es de este equipo: se lee al montar (en el servidor no hay localStorage).
   const [impresion, setImpresion] = useState<AjustesImpresion | null>(null);
@@ -92,12 +105,12 @@ export default function TpvTicket({ invoice, settings, cashGiven, onNewSale, onC
     window.open(`mailto:?subject=${encodeURIComponent(`Ticket de compra ${invoice.number}`)}&body=${text}`, '_blank');
   };
 
-  const metodo = ({ efectivo: 'Efectivo', tarjeta: 'Tarjeta', bizum: 'Bizum' } as Record<string, string>)[String(invoice.paymentMethod)] ?? 'Cobrado';
+  const metodo = pagos.length > 1 ? pagos.map(p => NOMBRE_METODO[p.metodo] ?? p.metodo).join(' + ') : NOMBRE_METODO[String(invoice.paymentMethod)] ?? 'Cobrado';
   const hayCambio = change != null && change > 0.004;
 
   return (
     <TpvDialogo
-      titulo="Venta cobrada"
+      titulo={esDevolucion ? 'Devolución hecha' : 'Venta cobrada'}
       subtitulo={<>{invoice.number} · {metodo} · {formatCurrency(invoice.total)}</>}
       icono={<CheckCircle2 size={22} />}
       tono="exito"
@@ -131,7 +144,7 @@ export default function TpvTicket({ invoice, settings, cashGiven, onNewSale, onC
         <div className="tpvt-cambio" role="status">
           <span>Devuelve</span>
           <strong>{formatCurrency(change!)}</strong>
-          <small>Entregado {formatCurrency(cashGiven!)} · Total {formatCurrency(invoice.total)}</small>
+          <small>Entregado {formatCurrency(cashGiven ?? 0)}{pagos.length > 1 ? ` en efectivo · resto con ${pagos.filter(p => p.metodo !== 'efectivo').map(p => (NOMBRE_METODO[p.metodo] ?? p.metodo).toLowerCase()).join(' y ')}` : ` · Total ${formatCurrency(invoice.total)}`}</small>
         </div>
       )}
 
@@ -156,34 +169,57 @@ export default function TpvTicket({ invoice, settings, cashGiven, onNewSale, onC
               <span>{invoice.number}</span>
               <span>{formatDate(invoice.issueDate)} {horaDeVenta(invoice.createdAt)}</span>
             </div>
+            {/* La factura completa lleva a quién se le hace (art. 6 del RD 1619/2012). */}
+            {(completa || (esDevolucion && invoice.clientNif)) && (
+              <div className="tpv-ticket-cliente">
+                <strong>{invoice.clientName}</strong>
+                <span>NIF {invoice.clientNif}</span>
+                {invoice.clientAddress && <span>{invoice.clientAddress}</span>}
+              </div>
+            )}
+            {esDevolucion && invoice.documentoOrigenNumber && (
+              <div className="tpv-ticket-cliente"><span>Devolución del ticket {invoice.documentoOrigenNumber}</span></div>
+            )}
             <div className="tpv-ticket-divider" />
             <table className="tpv-ticket-lines">
               <tbody>
-                {invoice.lineItems.map(li => (
-                  <tr key={li.id}>
-                    <td>{li.quantity}× {li.productName}</td>
-                    <td>{formatCurrency(li.total)}</td>
-                  </tr>
-                ))}
+                {invoice.lineItems.map(li => {
+                  const dtos = [li.discountPercent, li.discountPercent2, li.discountPercent3].filter((d): d is number => Boolean(d && d > 0));
+                  return (
+                    <tr key={li.id}>
+                      <td>
+                        {li.quantity}× {li.productName}
+                        {dtos.length > 0 && <small className="tpv-ticket-dto">{dtos.map(d => `−${d}%`).join(' ')}</small>}
+                      </td>
+                      <td>{formatCurrency(li.total)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             <div className="tpv-ticket-divider" />
             <div className="tpv-ticket-totals">
               <div><span>Subtotal</span><span>{formatCurrency(invoice.subtotal)}</span></div>
-              {invoice.taxBreakdown.map(tb => (
-                <div key={tb.rate}><span>{getTaxLabel(settings)} {tb.rate}%</span><span>{formatCurrency(tb.amount)}</span></div>
+              {invoice.taxBreakdown.map((tb, i) => (
+                <div key={`${tb.rate}-${i}`}><span>{getTaxLabel(settings)} {tb.rate}%</span><span>{formatCurrency(tb.amount)}</span></div>
               ))}
               <div className="tpv-ticket-total-final"><span>TOTAL</span><span>{formatCurrency(invoice.total)}</span></div>
+              {pagos.length > 1 && pagos.map(p => (
+                <div key={p.metodo}><span>{NOMBRE_METODO[p.metodo] ?? p.metodo}</span><span>{formatCurrency(p.importe)}</span></div>
+              ))}
               {cashGiven != null && (
                 <>
                   <div><span>Entregado</span><span>{formatCurrency(cashGiven)}</span></div>
                   <div><span>Cambio</span><span>{formatCurrency(change ?? 0)}</span></div>
                 </>
               )}
+              {ahorro > 0.004 && !esDevolucion && (
+                <div className="tpv-ticket-ahorro"><span>Has ahorrado</span><span>{formatCurrency(ahorro)}</span></div>
+              )}
             </div>
             <div className="tpv-ticket-divider" />
             <p className="tpv-ticket-footer">
-              Factura simplificada · Sellada SHA-256
+              {esDevolucion ? 'Factura rectificativa' : completa ? 'Factura' : 'Factura simplificada'} · Sellada SHA-256
               {invoice.verifactu?.chainedHash ? ` · ${invoice.verifactu.chainedHash.slice(0, 16)}…` : ''}
             </p>
           </div>

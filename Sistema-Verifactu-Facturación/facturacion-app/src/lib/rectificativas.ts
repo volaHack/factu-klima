@@ -30,6 +30,7 @@ import { InvoiceStatus, type CompanySettings, type Invoice, type InvoiceLineItem
 import { generateInvoiceNumber } from './utils';
 import { serieDeTipo } from './storage';
 import { claveLinea, lineaRecalculada } from './compras';
+import { CLAVE_PAGOS } from './tpv/cobro';
 
 export type TipoRectificativa = Extract<TipoFacturaFiscal, 'R1' | 'R2' | 'R3' | 'R4' | 'R5'>;
 
@@ -70,7 +71,10 @@ const claveRectificada = (l: InvoiceLineItem) =>
 
 /** Es simplificada (ticket o F2): se rectifica con R5. */
 const esSimplificada = (f: Pick<Invoice, 'posSessionId' | 'tipoFacturaFiscal'>) =>
-  Boolean(f.posSessionId) || f.tipoFacturaFiscal === 'F2' || f.tipoFacturaFiscal === 'F3';
+  // Un ticket del TPV con los datos del cliente es una factura completa
+  // (F1): se rectifica como cualquier otra.
+  f.tipoFacturaFiscal === 'F1' ? false
+    : Boolean(f.posSessionId) || f.tipoFacturaFiscal === 'F2' || f.tipoFacturaFiscal === 'F3';
 
 /** Las rectificativas vivas (no anuladas) de una factura. */
 export function rectificativasDe(original: Pick<Invoice, 'id'>, docs: readonly Invoice[]): Invoice[] {
@@ -155,7 +159,9 @@ export function construirRectificativa(original: Invoice, settings: CompanySetti
     lineItems: lineas,
     notes: `Rectifica la factura ${original.number} del ${fechaCorta(original.issueDate)}.${porque ? ` Motivo: ${porque}.` : ''}`,
     datosExtras: {
-      ...(original.datosExtras ?? {}),
+      // Cómo se pagó la original no es cómo se devuelve: el reparto de
+      // pagos no se hereda.
+      ...Object.fromEntries(Object.entries(original.datosExtras ?? {}).filter(([k]) => k !== CLAVE_PAGOS)),
       [CLAVE_FECHA_RECTIFICADA]: original.issueDate,
       ...(porque ? { [CLAVE_MOTIVO_RECTIFICACION]: porque } : {}),
     },

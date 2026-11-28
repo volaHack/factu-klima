@@ -176,7 +176,7 @@ export default function PanelAnalisis({ invoices, products }: { invoices: Invoic
           <span>desde que se emite hasta que se cobra</span>
         </div>
         <div className="analisis-cifra">
-          <dt>Clientes activos</dt>
+          <dt>Clientes con compras</dt>
           <dd>{cifras.clientesActivos}</dd>
           <span>
             en 90 días{cifras.clientesNuevos > 0 && <>, {cifras.clientesNuevos} {cifras.clientesNuevos === 1 ? 'nuevo' : 'nuevos'}</>}

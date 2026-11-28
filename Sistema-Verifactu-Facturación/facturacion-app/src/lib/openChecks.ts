@@ -1,6 +1,7 @@
 import { getAll, getById, put, remove } from './offlineDb';
 import { generateId } from './utils';
 import { PosCartLine } from './types';
+import type { LineaComanda } from './tpv/cobro';
 
 /**
  * Cuentas abiertas de restaurante (modo mesas). Viven en IndexedDB
@@ -12,6 +13,10 @@ export interface OpenCheck {
   tableId: string;
   openedAt: string;
   lines: PosCartLine[];
+  /** Descuento a toda la cuenta, en %. */
+  descuentoTicket?: number;
+  /** Lo quitado de la cuenta después de mandarlo a cocina: va en la siguiente comanda. */
+  anuladas?: LineaComanda[];
 }
 
 export async function getOpenChecks(): Promise<OpenCheck[]> {

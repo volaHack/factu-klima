@@ -44,6 +44,7 @@ import { impuestoDeEmpresa } from './impuesto';
 import { DEFAULT_APPROVAL_EXPIRY_HOURS, DEFAULT_COMPANY_SETTINGS, DEFAULT_IGIC_RATES, DEFAULT_IVA_RATES, DEFAULT_SERIES_DOCUMENTOS, SECTOR_DEFAULT_CATEGORIES, defaultTpvModeForSector } from './constants';
 import { calculateInvoiceTotals, formatCurrency, generateId, generateInvoiceNumber, sequenceFromNumber } from './utils';
 import { expectedCashForSession } from './tpvOffline';
+import { efectivoDe } from './tpv/cobro';
 import { lineasConCustomCols } from './plantillas/datos';
 import { registrarActividad } from './perfilesCliente';
 import { totalAPagar } from './retenciones';
@@ -2111,14 +2112,14 @@ async function cerrarCaja(sessionId: string, countedCash: number): Promise<PosSe
   const cached = offlineAvail ? await getById<any>('pos_sessions', sessionId) : undefined;
   if (!cached) throw new Error('No se encuentra el turno de caja.');
 
-  // Arqueo desde las ventas en efectivo LOCALES del turno.
+  // Arqueo desde lo cobrado en efectivo LOCAL del turno: de un ticket
+  // pagado a medias con tarjeta solo cuenta la parte en efectivo, y una
+  // devolución en efectivo resta.
   const invoices = await getInvoices();
   const cashSales = invoices
-    .filter(i => i.posSessionId === sessionId
-      && i.paymentMethod === PaymentMethod.EFECTIVO
-      && i.status !== InvoiceStatus.ANULADA)
-    .reduce((sum, i) => sum + i.total, 0);
-  const expectedCash = expectedCashForSession(Number(cached.starting_cash), [cashSales]);
+    .filter(i => i.posSessionId === sessionId && i.status !== InvoiceStatus.ANULADA)
+    .map(efectivoDe);
+  const expectedCash = expectedCashForSession(Number(cached.starting_cash), cashSales);
 
   const session: PosSession = {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */

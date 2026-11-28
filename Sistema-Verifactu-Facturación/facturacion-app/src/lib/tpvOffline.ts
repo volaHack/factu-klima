@@ -25,6 +25,23 @@ export function nextOfflineNumber(
 }
 
 /**
+ * El número del siguiente ticket CON conexión, en la serie del TPV.
+ *
+ * `siguiente` es el contador guardado en Ajustes: el número que TOCA usar
+ * ahora (tras vender el 7 se guarda un 8). Se tenía en cuenta como si fuera
+ * el último usado y se le sumaba uno: cada venta se saltaba un número
+ * (0001, 0003, 0005…), y en una serie de facturas los huecos hay que
+ * poder explicarlos. Manda lo que ya existe en la serie; el contador solo
+ * sirve para no retroceder si alguna venta todavía no ha llegado a este
+ * equipo.
+ */
+export function numeroDelTicket(numerosDeLaSerie: string[], serie: string, siguiente: number | undefined, ano: number): string {
+  const semillas = [...numerosDeLaSerie];
+  if (siguiente && siguiente > 1) semillas.push(`${serie}-${ano}-${String(siguiente - 1).padStart(4, '0')}`);
+  return nextOfflineNumber(semillas, serie, ano);
+}
+
+/**
  * LA SERIE PROPIA DE CADA DISPOSITIVO, PARA VENDER SIN CONEXIÓN
  *
  * Sin conexión, el ticket salía con un número provisional

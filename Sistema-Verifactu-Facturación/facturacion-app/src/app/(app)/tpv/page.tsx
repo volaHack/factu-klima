@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Lock, Unlock, List, X, Store, Settings as SettingsIcon, Keyboard, PlusCircle, Receipt, ScanBarcode, TrendingUp, Armchair, CircleHelp, UsersRound } from 'lucide-react';
+import { ArrowLeft, Lock, Unlock, List, X, Store, Settings as SettingsIcon, Keyboard, PlusCircle, Receipt, ScanBarcode, TrendingUp, Armchair, CircleHelp, UsersRound, ChefHat, Split } from 'lucide-react';
 import TpvProductGrid from '@/components/tpv/TpvProductGrid';
 import TpvCart from '@/components/tpv/TpvCart';
-import TpvCheckout from '@/components/tpv/TpvCheckout';
+import TpvCheckout, { type CobroConfirmado } from '@/components/tpv/TpvCheckout';
+import { direccionDeCliente } from '@/components/tpv/TpvClienteVenta';
 import TpvCashSession, { type DatosTurno } from '@/components/tpv/TpvCashSession';
 import TpvTicket from '@/components/tpv/TpvTicket';
 import TpvCustomItemModal from '@/components/tpv/TpvCustomItemModal';
@@ -17,25 +18,28 @@ import TpvInsightsModal from '@/components/tpv/TpvInsightsModal';
 import TpvWeightModal from '@/components/tpv/TpvWeightModal';
 import TpvDialogo from '@/components/tpv/TpvDialogo';
 import TpvTables from '@/components/tpv/TpvTables';
+import TpvLineEditor from '@/components/tpv/TpvLineEditor';
+import TpvComanda from '@/components/tpv/TpvComanda';
+import TpvDividirCuenta from '@/components/tpv/TpvDividirCuenta';
 import {
   getProducts, getCompanySettings, saveCompanySettings, getCompanyCategories,
   getActivePosSession, openPosSession, closePosSession, ensureWalkInClient,
   issueInvoice, saveProduct, getOnboardingStatus, getInvoices, getOfertas, getLotes,
 } from '@/lib/storage';
 import {
-  getOpenChecks, createOpenCheck, saveOpenCheck, deleteOpenCheck, addLineToCheck, OpenCheck,
+  getOpenChecks, createOpenCheck, saveOpenCheck, deleteOpenCheck, OpenCheck,
 } from '@/lib/openChecks';
-import { generateId, generateInvoiceNumber, getToday, calculateInvoiceTotals, formatCurrency } from '@/lib/utils';
+import { generateId, getToday, calculateInvoiceTotals, formatCurrency } from '@/lib/utils';
 import type { PlanId } from '@/lib/plans';
 import { isTpvEnabled, defaultTpvModeForSector } from '@/lib/constants';
-import { nextOfflineNumber, numeroSinConexion } from '@/lib/tpvOffline';
-import { aplicarOfertas } from '@/lib/ofertas';
+import { numeroDelTicket, numeroSinConexion } from '@/lib/tpvOffline';
+import { anulacionDeCocina, cobradoPorMetodo, datosDePagos, marcarEnviado, metodoPrincipal, pendienteDeCocina, resumenDelCobro } from '@/lib/tpv/cobro';
 import { lotesFrenadosEnLineas } from '@/lib/lotes';
 import { getDeviceSuffix } from '@/lib/offlineDb';
 import { posAudio } from '@/lib/posAudio';
 import {
   Product, CompanySettings, PosSession, PosCartLine, PosHeldSale, Oferta, Lote,
-  Invoice, InvoiceLineItem, InvoiceStatus, PaymentMethod, UnitOfMeasure
+  Invoice, InvoiceStatus, PaymentMethod, UnitOfMeasure
 } from '@/lib/types';
 import { useToast } from '@/hooks/useToast';
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
@@ -83,7 +87,7 @@ export default function TpvPage() {
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [weightProduct, setWeightProduct] = useState<Product | null>(null);
   const [cashModalMode, setCashModalMode] = useState<'open' | 'close' | null>(null);
-  const [lastSale, setLastSale] = useState<{ invoice: Invoice; cashGiven?: number; recienCobrada?: boolean } | null>(null);
+  const [lastSale, setLastSale] = useState<{ invoice: Invoice; cashGiven?: number; cambio?: number; recienCobrada?: boolean } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // --- Mesas (modo restaurante) ---
@@ -93,6 +97,12 @@ export default function TpvPage() {
   const [activeCheck, setActiveCheck] = useState<OpenCheck | null>(null);
   // Cuenta que se está cobrando (abre TpvCheckout con sus líneas)
   const [checkoutCheck, setCheckoutCheck] = useState<OpenCheck | null>(null);
+  // Cobro de una parte de la mesa: lo que se cobra y lo que se queda.
+  const [parteMesa, setParteMesa] = useState<{ cobrar: PosCartLine[]; quedan: PosCartLine[] } | null>(null);
+  const [dividirOpen, setDividirOpen] = useState(false);
+  const [comandaOpen, setComandaOpen] = useState(false);
+  // Línea que se está cambiando (cantidad, precio, descuento, nota).
+  const [lineaEditada, setLineaEditada] = useState<string | null>(null);
   const { toasts, removeToast, success, error: toastError } = useToast();
   const [paywallState, setPaywallState] = useState<{ title: string; description: string; requiredPlan: PlanId } | null>(null);
 
@@ -153,8 +163,9 @@ export default function TpvPage() {
   // Atajos de teclado globales para el cajero
   const isAnyModalOpen = useMemo(
     () => checkoutOpen || customItemOpen || quickCreateOpen || shortcutsOpen ||
-      heldListOpen || cashModalMode !== null || lastSale !== null || todaySalesOpen || insightsOpen || weightProduct !== null || activeCheck !== null || ayudaOpen,
-    [checkoutOpen, customItemOpen, quickCreateOpen, shortcutsOpen, heldListOpen, cashModalMode, lastSale, todaySalesOpen, insightsOpen, weightProduct, activeCheck, ayudaOpen],
+      heldListOpen || cashModalMode !== null || lastSale !== null || todaySalesOpen || insightsOpen || weightProduct !== null || ayudaOpen ||
+      lineaEditada !== null || dividirOpen || comandaOpen,
+    [checkoutOpen, customItemOpen, quickCreateOpen, shortcutsOpen, heldListOpen, cashModalMode, lastSale, todaySalesOpen, insightsOpen, weightProduct, ayudaOpen, lineaEditada, dividirOpen, comandaOpen],
   );
 
   const holdSale = useCallback(() => {
@@ -181,14 +192,24 @@ export default function TpvPage() {
         return;
       }
       if (e.key === 'F2' || e.key === ' ') {
-        if (!isAnyModalOpen && cart.length > 0 && document.activeElement?.tagName !== 'INPUT') {
+        // La barra espaciadora escribe en el buscador; F2 cobra siempre. Antes
+        // F2 tampoco funcionaba con el cursor en el buscador, que es donde el
+        // TPV lo deja después de cada venta.
+        if (isAnyModalOpen || (e.key === ' ' && document.activeElement?.tagName === 'INPUT')) return;
+        // Con una mesa abierta, F2 cobra la mesa.
+        if (activeCheck && activeCheck.lines.length > 0) {
+          e.preventDefault();
+          setCheckoutCheck(activeCheck);
+          setParteMesa(null);
+          setCheckoutOpen(true);
+        } else if (!activeCheck && cart.length > 0) {
           e.preventDefault();
           setCheckoutOpen(true);
         }
         return;
       }
       if (e.key === 'F3') {
-        if (!isAnyModalOpen && cart.length > 0) {
+        if (!isAnyModalOpen && !activeCheck && cart.length > 0) {
           e.preventDefault();
           holdSale();
         }
@@ -224,58 +245,41 @@ export default function TpvPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, isAnyModalOpen, holdSale]);
+  }, [cart, isAnyModalOpen, holdSale, activeCheck]);
 
   /**
-   * LAS OFERTAS, SOBRE EL CARRITO Y EN VIVO
+   * LAS OFERTAS Y LOS DESCUENTOS, SOBRE EL CARRITO Y EN VIVO
    *
-   * Se recalculan en cada cambio del carrito con la MISMA función que usará
-   * la factura (`aplicarOfertas`): el 3x2 tiene que dar lo mismo en la caja
-   * que en el papel, y la única manera de garantizarlo es que sea el mismo
-   * código y no dos que se parecen.
+   * Se recalculan en cada cambio del carrito con la MISMA función que hace
+   * las líneas de la factura (`resumenDelCobro`): el 3x2 tiene que dar lo
+   * mismo en la caja que en el papel, y la única manera de garantizarlo es
+   * que sea el mismo código y no dos que se parecen.
    *
    * El descuento de la oferta NO pisa el que el cajero haya puesto a mano:
-   * viaja aparte y se acaba guardando en el segundo hueco de descuento de la
-   * línea, encadenado al primero.
+   * viaja aparte, en el segundo hueco de descuento de la línea, y el de
+   * todo el ticket en el tercero.
    */
-  const promociones = useMemo(
-    () => aplicarOfertas(
-      cart.map((l, i) => ({
-        id: `${l.productId}-${i}`,
-        productId: l.productId,
-        categoria: products.find(p => p.id === l.productId)?.category,
-        nombre: l.productName,
-        cantidad: l.quantity,
-        precioUnitario: l.unitPrice,
-        descuentoManual: l.discountPercent,
-      })),
-      ofertas,
-    ),
-    [cart, ofertas, products],
+  const [descuentoTicket, setDescuentoTicket] = useState(0);
+  const categoriaDe = useCallback((id: string) => products.find(p => p.id === id)?.category, [products]);
+  const resumenDe = useCallback(
+    (lineas: PosCartLine[], descuento = 0) => resumenDelCobro(lineas, { ofertas, categoriaDe, descuentoTicket: descuento }),
+    [ofertas, categoriaDe],
   );
-
-  /** Cuánto descuenta la oferta en cada línea, por su posición en el carrito. */
-  const descuentoOfertaPorLinea = useMemo(() => {
-    const mapa = new Map<number, number>();
-    promociones.lineas.forEach((l, i) => {
-      if (l.descuentoOferta > 0) mapa.set(i, l.descuentoOferta);
-    });
-    return mapa;
-  }, [promociones]);
+  const resumen = useMemo(() => resumenDe(cart, descuentoTicket), [resumenDe, cart, descuentoTicket]);
 
   /**
-   * Lo mismo pero para PINTARLO: los euros y la frase del cartel.
+   * Las ofertas para PINTARLAS: los euros y la frase del cartel.
    *
    * Cuando dos ofertas caen sobre la misma línea se enseña la que más
    * descuenta y se suman los euros de todas. Poner tres frases debajo de un
    * artículo en un carrito es ilegible, y la que más descuenta es la que el
    * cliente ha visto en el cartel.
    */
-  const ofertasParaElCarrito = useMemo(() => {
+  const ofertasDe = useCallback((r: typeof resumen) => {
     const mapa = new Map<number, { ahorro: number; detalle: string }>();
-    promociones.lineas.forEach((linea, i) => {
+    r.ofertas.lineas.forEach((linea, i) => {
       if (linea.ahorro <= 0) return;
-      const suyas = promociones.aplicadas.filter(a => a.lineaId === linea.id);
+      const suyas = r.ofertas.aplicadas.filter(a => a.lineaId === linea.id);
       const mayor = suyas.slice().sort((a, b) => b.ahorro - a.ahorro)[0];
       mapa.set(i, {
         ahorro: linea.ahorro,
@@ -283,15 +287,9 @@ export default function TpvPage() {
       });
     });
     return mapa;
-  }, [promociones]);
-
-  const total = cart.reduce((sum, l, i) => {
-    const gross = l.quantity * l.unitPrice;
-    const discount = gross * (l.discountPercent / 100);
-    const trasManual = gross - discount;
-    const subtotal = trasManual * (1 - (descuentoOfertaPorLinea.get(i) ?? 0) / 100);
-    return sum + subtotal + subtotal * (l.taxRate / 100);
-  }, 0);
+  }, []);
+  const ofertasParaElCarrito = useMemo(() => ofertasDe(resumen), [ofertasDe, resumen]);
+  const total = resumen.total;
 
   // --- Carrito ---
 
@@ -365,9 +363,15 @@ export default function TpvPage() {
       discountPercent: 0,
       stockQuantity: product.stockQuantity ?? 0,
     };
-    const updated = await addLineToCheck(activeCheck, base);
-    setActiveCheck(updated);
-    setChecks(prev => prev.map(c => c.id === updated.id ? updated : c));
+    await updateCheck(c => {
+      const existe = c.lines.some(l => l.productId === base.productId);
+      return {
+        ...c,
+        lines: existe
+          ? c.lines.map(l => l.productId === base.productId ? { ...l, quantity: Math.round((l.quantity + base.quantity) * 1000) / 1000 } : l)
+          : [...c.lines, base],
+      };
+    });
     posAudio.playScan();
   };
 
@@ -433,39 +437,82 @@ export default function TpvPage() {
       .map(l => l.productId === productId ? { ...l, quantity: l.quantity - 1 } : l)
       .filter(l => l.quantity > 0));
   const removeLine = (productId: string) => setCart(prev => prev.filter(l => l.productId !== productId));
-  const setLineDiscount = (productId: string, discountPercent: number) =>
-    setCart(prev => prev.map(l => l.productId === productId ? { ...l, discountPercent } : l));
-  const clearCart = () => setCart([]);
+  const updateLine = (productId: string, cambios: Partial<PosCartLine>) =>
+    setCart(prev => prev.map(l => l.productId === productId ? { ...l, ...cambios } : l));
+  const clearCart = () => { setCart([]); setDescuentoTicket(0); };
 
   // --- Operaciones sobre líneas de cuenta de mesa ---
-  const updateCheckLines = async (fn: (ls: PosCartLine[]) => PosCartLine[]) => {
-    if (!activeCheck) return;
-    const updated = { ...activeCheck, lines: fn(activeCheck.lines) };
-    await saveOpenCheck(updated);
+  // La cuenta abierta, al día también entre dos toques seguidos: con el
+  // estado de React, el segundo «+» partía de la cuenta de antes del primero.
+  const activeCheckRef = useRef<OpenCheck | null>(null);
+  useEffect(() => { activeCheckRef.current = activeCheck; }, [activeCheck]);
+  const updateCheck = async (fn: (c: OpenCheck) => OpenCheck) => {
+    const actual = activeCheckRef.current;
+    if (!actual) return;
+    const updated = fn(actual);
+    activeCheckRef.current = updated;
     setActiveCheck(updated);
     setChecks(prev => prev.map(c => c.id === updated.id ? updated : c));
+    await saveOpenCheck(updated);
   };
-  const incCheckLine = (productId: string) =>
-    updateCheckLines(ls => ls.map(l => l.productId === productId ? { ...l, quantity: l.quantity + 1 } : l));
-  const decCheckLine = (productId: string) =>
-    updateCheckLines(ls =>
-      ls.map(l => l.productId === productId ? { ...l, quantity: Math.max(0.001, l.quantity - 1) } : l)
-        .filter(l => l.quantity > 0.001));
-  const removeCheckLine = (productId: string) =>
-    updateCheckLines(ls => ls.filter(l => l.productId !== productId));
-  const setCheckDiscount = (productId: string, d: number) =>
-    updateCheckLines(ls => ls.map(l => l.productId === productId ? { ...l, discountPercent: d } : l));
-  const clearCheckLines = () => updateCheckLines(() => []);
+  /**
+   * Cambia las unidades de una línea de la mesa. Si baja de lo que ya está
+   * en cocina, lo que sobra se apunta para anularlo en la próxima comanda:
+   * la cocina tiene que enterarse de que esa ración ya no sale.
+   */
+  const conUnidades = (c: OpenCheck, productId: string, nuevas: (l: PosCartLine) => number, cambios: Partial<PosCartLine> = {}): OpenCheck => {
+    const anuladas = [...(c.anuladas ?? [])];
+    const lines = c.lines.flatMap(l => {
+      if (l.productId !== productId) return [l];
+      const q = Math.round(Math.max(0, nuevas(l)) * 1000) / 1000;
+      const anulada = anulacionDeCocina(l, q);
+      if (anulada) anuladas.push(anulada);
+      return q > 0 ? [{ ...l, ...cambios, quantity: q, enviadoCocina: Math.min(q, l.enviadoCocina ?? 0) }] : [];
+    });
+    return { ...c, lines, anuladas };
+  };
+  const cambiarUnidadesMesa = (productId: string, nuevas: (l: PosCartLine) => number) =>
+    updateCheck(c => conUnidades(c, productId, nuevas));
+  const incCheckLine = (productId: string) => cambiarUnidadesMesa(productId, l => l.quantity + 1);
+  const decCheckLine = (productId: string) => cambiarUnidadesMesa(productId, l => l.quantity - 1);
+  const removeCheckLine = (productId: string) => cambiarUnidadesMesa(productId, () => 0);
+  const clearCheckLines = () => updateCheck(c => ({
+    ...c,
+    lines: [],
+    anuladas: [...(c.anuladas ?? []), ...c.lines.map(l => anulacionDeCocina(l, 0)).filter(a => a !== null)],
+  }));
+  const updateCheckLine = (productId: string, cambios: Partial<PosCartLine>) =>
+    updateCheck(c => conUnidades(c, productId, l => cambios.quantity ?? l.quantity, cambios));
+
+  /** La comanda se ha mandado: lo que hay en la mesa ya está en cocina. */
+  const comandaEnviada = async (impresa: boolean) => {
+    await updateCheck(c => ({ ...c, lines: marcarEnviado(c.lines), anuladas: [] }));
+    setComandaOpen(false);
+    success(impresa ? 'Comanda impresa' : 'Comanda marcada', 'La siguiente comanda llevará solo lo nuevo.');
+  };
 
   // --- Handlers de mesas ---
+  // Abrir una mesa la pone en el panel de la derecha y enseña los
+  // productos: lo que se toque a partir de ahí va a su cuenta.
   const handleOpenTable = async (tableId: string) => {
     const check = await createOpenCheck(tableId);
     await loadChecks();
     setActiveCheck(check);
+    setTpvView('products');
   };
 
   const handleSelectCheck = (check: OpenCheck) => {
     setActiveCheck(check);
+    setTpvView('products');
+  };
+
+  /** Deja la mesa (sigue abierta) y vuelve al plano. Una mesa vacía se libera. */
+  const salirDeMesa = async () => {
+    const c = activeCheckRef.current;
+    setActiveCheck(null);
+    setTpvView('tables');
+    if (c && c.lines.length === 0) await deleteOpenCheck(c.id);
+    await loadChecks();
   };
 
   // --- Aparcar venta ---
@@ -511,12 +558,14 @@ export default function TpvPage() {
     if (!session || !settings) return undefined;
     try {
       const desde = new Date(session.openedAt).getTime();
-      const delTurno = (await getInvoices()).filter(i =>
-        i.series === settings.tpvSeries && new Date(i.createdAt).getTime() >= desde);
-
-      const porMetodo = (m: PaymentMethod) => delTurno
-        .filter(i => i.paymentMethod === m)
-        .reduce((suma, i) => suma + (i.total ?? 0), 0);
+      // Lo del turno: lo cobrado con esta caja abierta (también sin conexión,
+      // en la serie propia de la caja) y sin lo anulado. Un ticket pagado
+      // con dos cosas cuenta en las dos, cada una por su parte.
+      const delTurno = (await getInvoices()).filter(i => i.status !== InvoiceStatus.ANULADA && (
+        i.posSessionId === session.id
+        || (!i.posSessionId && i.series === settings.tpvSeries && new Date(i.createdAt).getTime() >= desde)));
+      const cobrado = cobradoPorMetodo(delTurno);
+      const porMetodo = (m: PaymentMethod) => cobrado.get(m) ?? 0;
 
       const unidades = new Map<string, number>();
       for (const factura of delTurno) {
@@ -529,7 +578,7 @@ export default function TpvPage() {
         ventasEfectivo: porMetodo(PaymentMethod.EFECTIVO),
         ventasTarjeta: porMetodo(PaymentMethod.TARJETA),
         ventasBizum: porMetodo(PaymentMethod.BIZUM),
-        numeroVentas: delTurno.length,
+        numeroVentas: delTurno.filter(i => i.tipo !== 'rectificativa').length,
         masVendidos: [...unidades.entries()]
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
@@ -568,8 +617,9 @@ export default function TpvPage() {
    * Emite una factura de TPV.
    * @param linesOverride - Si se pasa, se cobran esas líneas en lugar del carrito
    *                        (uso: cobro de cuenta de mesa). El carrito no se limpia.
+   * @param descuentoOverride - El descuento al ticket de esas líneas.
    */
-  const handleConfirmCheckout = async (method: PaymentMethod, cashGiven?: number, linesOverride?: PosCartLine[]) => {
+  const handleConfirmCheckout = async (cobro: CobroConfirmado, linesOverride?: PosCartLine[], descuentoOverride?: number) => {
     if (!settings) throw new Error('No se han cargado los datos de la empresa.');
 
     const existingInvoices = await getInvoices();
@@ -589,54 +639,14 @@ export default function TpvPage() {
       throw new Error(onboarding.message);
     }
 
-    const client = await ensureWalkInClient();
+    // Con los datos del cliente, factura completa (F1) a su nombre; sin
+    // ellos, el ticket de siempre a «Venta al público».
+    const client = cobro.cliente ?? await ensureWalkInClient();
     const now = new Date().toISOString();
 
     // Usar las líneas proporcionadas (mesa) o el carrito actual (venta normal)
     const lines = linesOverride ?? cart;
-
-    // Las ofertas se recalculan sobre las líneas que se van a cobrar, que no
-    // siempre son las del carrito: al cobrar la cuenta de una mesa vienen de
-    // otro sitio (`linesOverride`).
-    const promoDelCobro = aplicarOfertas(
-      lines.map((l, i) => ({
-        id: `${l.productId}-${i}`,
-        productId: l.productId,
-        categoria: products.find(p => p.id === l.productId)?.category,
-        nombre: l.productName,
-        cantidad: l.quantity,
-        precioUnitario: l.unitPrice,
-        descuentoManual: l.discountPercent,
-      })),
-      ofertas,
-    );
-
-    const lineItems: InvoiceLineItem[] = lines.map((l, i) => {
-      const gross = l.quantity * l.unitPrice;
-      const discount = gross * (l.discountPercent / 100);
-      // El descuento de la oferta va en el SEGUNDO hueco, encadenado: así el
-      // precio negociado a mano y la promoción conviven, y la factura
-      // impresa enseña los dos por separado en vez de un porcentaje raro
-      // que no se parece a ninguno de los dos.
-      const descuentoOferta = promoDelCobro.lineas[i]?.descuentoOferta ?? 0;
-      const subtotal = Number(((gross - discount) * (1 - descuentoOferta / 100)).toFixed(2));
-      const taxAmount = Number((subtotal * (l.taxRate / 100)).toFixed(2));
-      return {
-        id: generateId(),
-        productId: l.productId,
-        productName: l.productName,
-        productRef: l.productRef,
-        quantity: l.quantity,
-        unitPrice: l.unitPrice,
-        unit: l.unit,
-        taxRate: l.taxRate,
-        discountPercent: l.discountPercent,
-        discountPercent2: descuentoOferta > 0 ? descuentoOferta : undefined,
-        subtotal,
-        taxAmount,
-        total: Number((subtotal + taxAmount).toFixed(2)),
-      };
-    });
+    const { lineas: lineItems } = resumenDe(lines, linesOverride ? (descuentoOverride ?? 0) : descuentoTicket);
 
     /**
      * EL PORTERO DEL LOTE
@@ -672,11 +682,10 @@ export default function TpvPage() {
       series = propia.serie;
       number = propia.numero;
     } else {
-      const seedNumbers = todas.filter(i => i.series === settings.tpvSeries).map(i => i.number);
-      if (settings.nextTpvNumber && settings.nextTpvNumber > 1) {
-        seedNumbers.push(generateInvoiceNumber(settings.tpvSeries, settings.nextTpvNumber));
-      }
-      number = nextOfflineNumber(seedNumbers, settings.tpvSeries, ano);
+      number = numeroDelTicket(
+        todas.filter(i => i.series === settings.tpvSeries).map(i => i.number),
+        settings.tpvSeries, settings.nextTpvNumber, ano,
+      );
     }
     const nextTpvNum = parseInt(number.split('-')[2], 10);
 
@@ -687,13 +696,15 @@ export default function TpvPage() {
       clientId: client.id,
       clientName: client.businessName,
       clientNif: client.nif,
-      clientAddress: '',
+      clientAddress: cobro.cliente ? direccionDeCliente(cobro.cliente) : '',
+      ...(cobro.cliente ? { tipoFacturaFiscal: 'F1' as const } : {}),
       issueDate: getToday(),
       dueDate: getToday(),
       status: InvoiceStatus.BORRADOR,
       lineItems,
       ...totals,
-      paymentMethod: method,
+      paymentMethod: metodoPrincipal(cobro.pagos),
+      datosExtras: datosDePagos(cobro.pagos),
       notes: linesOverride ? `Cuenta mesa ${checkoutCheck?.tableId ?? ''}` : 'Venta de TPV',
       createdAt: now,
       updatedAt: now,
@@ -732,27 +743,52 @@ export default function TpvPage() {
       }
     }
 
-    setLastSale({ invoice: issued, cashGiven, recienCobrada: true });
+    setLastSale({ invoice: issued, cashGiven: cobro.entregado, cambio: cobro.cambio, recienCobrada: true });
     setCheckoutOpen(false);
 
     if (!linesOverride) {
       // Venta de carrito normal: limpiar el carrito
       setCart([]);
+      setDescuentoTicket(0);
     }
     // Si es cobro de mesa, el borrado del check lo hace handleChargeCheck
 
     loadProducts();
   };
 
-  /** Cobra la cuenta de una mesa: llama a handleConfirmCheckout con sus líneas y elimina el check. */
-  const handleChargeCheck = async (method: PaymentMethod, cashGiven?: number) => {
+  /**
+   * Cobra la cuenta de una mesa, entera o una parte. Entera, la mesa queda
+   * libre; una parte, se queda con lo que falta por cobrar.
+   */
+  const handleChargeCheck = async (cobro: CobroConfirmado) => {
     if (!checkoutCheck) return;
-    await handleConfirmCheckout(method, cashGiven, checkoutCheck.lines);
-    await deleteOpenCheck(checkoutCheck.id);
+    const lineas = parteMesa?.cobrar ?? checkoutCheck.lines;
+    await handleConfirmCheckout(cobro, lineas, checkoutCheck.descuentoTicket ?? 0);
+    if (parteMesa && parteMesa.quedan.length > 0) {
+      // Se queda lo que falta por pagar, y la mesa sigue a la vista.
+      const resto = { ...checkoutCheck, lines: parteMesa.quedan };
+      await saveOpenCheck(resto);
+      setActiveCheck(resto);
+    } else {
+      await deleteOpenCheck(checkoutCheck.id);
+      setActiveCheck(null);
+      setTpvView('tables');
+    }
     setCheckoutCheck(null);
-    setActiveCheck(null);
+    setParteMesa(null);
     await loadChecks();
   };
+
+  /** Lo que lleva una mesa, con el mismo cálculo que su factura. */
+  const totalMesa = useCallback((c: OpenCheck) => resumenDe(c.lines, c.descuentoTicket ?? 0).total, [resumenDe]);
+  const resumenMesa = useMemo(
+    () => (activeCheck ? resumenDe(activeCheck.lines, activeCheck.descuentoTicket ?? 0) : null),
+    [activeCheck, resumenDe],
+  );
+  const lineaEnEdicion = lineaEditada
+    ? (activeCheck ? activeCheck.lines : cart).find(l => l.productId === lineaEditada) ?? null
+    : null;
+  const totalesDe = (r: typeof resumen) => ({ porLinea: r.lineas.map(l => l.total), total: r.total, ahorroTicket: r.ahorroTicketTotal });
 
   const showSessionGate = sessionChecked && !session && !sessionDismissed;
 
@@ -910,15 +946,61 @@ export default function TpvPage() {
               checks={checks}
               onCreateCheck={handleOpenTable}
               onOpenCheck={handleSelectCheck}
+              totalDe={totalMesa}
             />
           )}
         </div>
+        {activeCheck && resumenMesa ? (
+          <TpvCart
+            tableMode
+            title={`Mesa ${activeCheck.tableId}`}
+            onSalirMesa={() => void salirDeMesa()}
+            lines={activeCheck.lines}
+            totales={totalesDe(resumenMesa)}
+            ofertas={ofertasDe(resumenMesa)}
+            onIncrement={pid => incCheckLine(pid)}
+            onDecrement={pid => decCheckLine(pid)}
+            onRemove={pid => removeCheckLine(pid)}
+            onEditLine={setLineaEditada}
+            descuentoTicket={activeCheck.descuentoTicket ?? 0}
+            onDescuentoTicket={d => updateCheck(c => ({ ...c, descuentoTicket: d }))}
+            onClear={clearCheckLines}
+            onHold={() => {}}
+            onCheckout={() => {
+              setCheckoutCheck(activeCheck);
+              setParteMesa(null);
+              setCheckoutOpen(true);
+            }}
+            heldCount={0}
+            onShowHeld={() => {}}
+            acciones={
+              <>
+                <button
+                  type="button"
+                  className={`btn btn-secondary ${pendienteDeCocina(activeCheck.lines, activeCheck.anuladas).length ? 'is-pendiente' : ''}`}
+                  onClick={() => setComandaOpen(true)}
+                >
+                  <ChefHat size={15} /> Comanda
+                  {pendienteDeCocina(activeCheck.lines, activeCheck.anuladas).length > 0 && (
+                    <b className="tpv-cart-contador">{pendienteDeCocina(activeCheck.lines, activeCheck.anuladas).length}</b>
+                  )}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setDividirOpen(true)} disabled={activeCheck.lines.length < 2 && (activeCheck.lines[0]?.quantity ?? 0) < 2}>
+                  <Split size={15} /> Cobrar una parte
+                </button>
+              </>
+            }
+          />
+        ) : (
         <TpvCart
           lines={cart}
+          totales={totalesDe(resumen)}
           onIncrement={incrementLine}
           onDecrement={decrementLine}
           onRemove={removeLine}
-          onSetDiscount={setLineDiscount}
+          onEditLine={setLineaEditada}
+          descuentoTicket={descuentoTicket}
+          onDescuentoTicket={setDescuentoTicket}
           onClear={clearCart}
           onHold={holdSale}
           onCheckout={() => setCheckoutOpen(true)}
@@ -926,10 +1008,12 @@ export default function TpvPage() {
           onShowHeld={() => setHeldListOpen(true)}
           ofertas={ofertasParaElCarrito}
         />
+        )}
       </div>
 
       {todaySalesOpen && (
         <TpvTodaySalesModal
+          sesionId={session?.id}
           onReprint={(inv) => {
             setTodaySalesOpen(false);
             setLastSale({ invoice: inv });
@@ -953,47 +1037,56 @@ export default function TpvPage() {
       {checkoutOpen && (
         checkoutCheck ? (
           <TpvCheckout
-            total={checkoutCheck.lines.reduce((sum, l) => {
-              const gross = l.quantity * l.unitPrice;
-              const disc = gross * (l.discountPercent / 100);
-              const sub = gross - disc;
-              return sum + sub + sub * (l.taxRate / 100);
-            }, 0)}
+            total={resumenDe(parteMesa?.cobrar ?? checkoutCheck.lines, checkoutCheck.descuentoTicket ?? 0).total}
+            concepto={`Mesa ${checkoutCheck.tableId}${parteMesa ? ' · una parte' : ''}`}
             onConfirm={handleChargeCheck}
-            onClose={() => { setCheckoutOpen(false); setCheckoutCheck(null); }}
+            onClose={() => { setCheckoutOpen(false); setCheckoutCheck(null); setParteMesa(null); }}
           />
         ) : (
-          <TpvCheckout total={total} onConfirm={handleConfirmCheckout} onClose={() => setCheckoutOpen(false)} />
+          <TpvCheckout total={total} onConfirm={c => handleConfirmCheckout(c)} onClose={() => setCheckoutOpen(false)} />
         )
       )}
 
-      {/* Panel de cuenta de mesa (modal) */}
-      {activeCheck && (
-        <div className="modal-overlay" onClick={() => setActiveCheck(null)}>
-          <div
-            className="modal tpv-check-modal"
-            onClick={e => e.stopPropagation()}
-          >
-            <TpvCart
-              tableMode
-              title={`Mesa ${activeCheck.tableId}`}
-              lines={activeCheck.lines}
-              onIncrement={pid => incCheckLine(pid)}
-              onDecrement={pid => decCheckLine(pid)}
-              onRemove={pid => removeCheckLine(pid)}
-              onSetDiscount={(pid, d) => setCheckDiscount(pid, d)}
-              onClear={clearCheckLines}
-              onHold={() => {}}
-              onCheckout={() => {
-                setCheckoutCheck(activeCheck);
-                setActiveCheck(null);
-                setCheckoutOpen(true);
-              }}
-              heldCount={0}
-              onShowHeld={() => {}}
-            />
-          </div>
-        </div>
+      {lineaEnEdicion && (
+        <TpvLineEditor
+          line={lineaEnEdicion}
+          notasRapidas={settings?.tpvMode === 'restaurante' ? ['Para llevar', 'Sin gluten', 'Poco hecho', 'Al punto', 'Sin cebolla', 'Primero', 'Segundo'] : []}
+          onSave={cambios => {
+            if (activeCheck) void updateCheckLine(lineaEnEdicion.productId, cambios);
+            else updateLine(lineaEnEdicion.productId, cambios);
+            setLineaEditada(null);
+          }}
+          onRemove={() => {
+            if (activeCheck) void removeCheckLine(lineaEnEdicion.productId);
+            else removeLine(lineaEnEdicion.productId);
+            setLineaEditada(null);
+          }}
+          onClose={() => setLineaEditada(null)}
+        />
+      )}
+
+      {comandaOpen && activeCheck && (
+        <TpvComanda
+          mesa={activeCheck.tableId}
+          lineas={pendienteDeCocina(activeCheck.lines, activeCheck.anuladas)}
+          onEnviada={impresa => void comandaEnviada(impresa)}
+          onClose={() => setComandaOpen(false)}
+        />
+      )}
+
+      {dividirOpen && activeCheck && (
+        <TpvDividirCuenta
+          mesa={activeCheck.tableId}
+          lineas={activeCheck.lines}
+          totalDe={ls => resumenDe(ls, activeCheck.descuentoTicket ?? 0).total}
+          onCobrar={(cobrar, quedan) => {
+            setParteMesa({ cobrar, quedan });
+            setCheckoutCheck(activeCheck);
+            setDividirOpen(false);
+            setCheckoutOpen(true);
+          }}
+          onClose={() => setDividirOpen(false)}
+        />
       )}
 
       {customItemOpen && (
@@ -1032,6 +1125,7 @@ export default function TpvPage() {
           invoice={lastSale.invoice}
           settings={settings}
           cashGiven={lastSale.cashGiven}
+          cambio={lastSale.cambio}
           recienCobrada={lastSale.recienCobrada}
           onNewSale={() => setLastSale(null)}
         />

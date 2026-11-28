@@ -888,6 +888,10 @@ export interface PosCartLine {
   quantity: number;
   discountPercent: number;
   stockQuantity: number;
+  /** «Sin cebolla», «poco hecha»: sale en la comanda, no en la factura. */
+  note?: string;
+  /** Unidades de esta línea que ya se han mandado a cocina (mesas). */
+  enviadoCocina?: number;
 }
 
 export interface PosHeldSale {
