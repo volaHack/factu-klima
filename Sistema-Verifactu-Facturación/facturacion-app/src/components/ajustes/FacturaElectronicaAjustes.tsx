@@ -64,7 +64,9 @@ export default function FacturaElectronicaAjustes({ valor, onChange }: {
         </select>
         <p className="form-hint" style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
           <Info size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-          Nada sale del programa en modo de pruebas. El envío a la AEAT se activará cuando publique el servicio y se haya probado en su entorno de pruebas.
+          Nada sale del programa en modo de pruebas. La conexión con la AEAT ya sigue su formato oficial (UBL 2.5, EN 16931:2026);
+          puedes comprobar cada factura con su validador desde la propia factura («Comprobar con la AEAT»). El envío se activará
+          cuando la AEAT publique las direcciones definitivas.
         </p>
       </div>
 

@@ -60,8 +60,33 @@ export function enviarSobreSoap(
   sobre: string,
   credencial: CredencialCertificado,
 ): Promise<RespuestaHttp> {
+  return peticionConCertificado(destino, sobre, credencial, {
+    'Content-Type': 'text/xml; charset=utf-8',
+    // El WSDL declara soapAction vacío, pero la cabecera tiene que
+    // ir: hay pilas SOAP que rechazan la petición si falta.
+    SOAPAction: '""',
+  });
+}
+
+export interface RespuestaHttpConTipo extends RespuestaHttp {
+  /** El Content-Type de la respuesta (la SPFE contesta en multipart). */
+  tipo: string;
+}
+
+/**
+ * Un POST a la AEAT presentando el certificado en el saludo TLS. Lo usan
+ * Veri*Factu (un sobre SOAP 1.1) y la factura electrónica (SOAP 1.2 con
+ * adjuntos MIME). Mismas garantías en los dos: el certificado sólo en
+ * memoria y la verificación del servidor siempre activada.
+ */
+export function peticionConCertificado(
+  destino: string,
+  contenido: string,
+  credencial: CredencialCertificado,
+  cabeceras: Record<string, string>,
+): Promise<RespuestaHttpConTipo> {
   const url = new URL(destino);
-  const cuerpo = Buffer.from(sobre, 'utf8');
+  const cuerpo = Buffer.from(contenido, 'utf8');
 
   return new Promise((resolver, rechazar) => {
     const peticion = https.request(
@@ -78,13 +103,7 @@ export function enviarSobreSoap(
         // interceptar la conexión ve y modifica las facturas.
         rejectUnauthorized: true,
         minVersion: 'TLSv1.2',
-        headers: {
-          'Content-Type': 'text/xml; charset=utf-8',
-          'Content-Length': cuerpo.length,
-          // El WSDL declara soapAction vacío, pero la cabecera tiene que
-          // ir: hay pilas SOAP que rechazan la petición si falta.
-          SOAPAction: '""',
-        },
+        headers: { ...cabeceras, 'Content-Length': cuerpo.length },
         timeout: TIEMPO_MAXIMO_MS,
       },
       respuesta => {
@@ -93,6 +112,7 @@ export function enviarSobreSoap(
         respuesta.on('end', () => resolver({
           estado: respuesta.statusCode ?? 0,
           cuerpo: Buffer.concat(trozos).toString('utf8'),
+          tipo: String(respuesta.headers['content-type'] ?? ''),
         }));
       },
     );

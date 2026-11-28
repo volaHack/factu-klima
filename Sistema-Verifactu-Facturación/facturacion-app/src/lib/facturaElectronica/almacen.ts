@@ -15,7 +15,7 @@ import type { Invoice } from '@/lib/types';
 import { alcanceDe, leerConfigFe } from './ambito';
 import { ESTADO_TRAS, plazoComunicacion, type EstadoFe, type SentidoFe, type TipoComunicacion } from './estados';
 import type { FacturaLeida, FormatoFactura } from './leer';
-import { generarUbl, limpiarNif, problemasUbl } from './ubl';
+import { generarUbl, limpiarNif, problemasSpfe, problemasUbl } from './ubl';
 
 const db = () => createClient();
 
@@ -150,6 +150,16 @@ async function entregar(accion: 'enviar' | 'comunicar', id: string): Promise<Res
 export const enviarFacturaElectronica = (id: string) => entregar('enviar', id);
 export const reintentarComunicacion = (id: string) => entregar('comunicar', id);
 
+/** Que el validador de la AEAT (entorno de pruebas) diga si la admitiría. No registra ni cambia nada. */
+export async function comprobarConAeat(id: string): Promise<{ ok: boolean; pendiente?: boolean; mensaje: string }> {
+  const r = await fetch('/api/factura-electronica', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'validar', id }),
+  });
+  const cuerpo = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(cuerpo?.error || 'No se ha podido comprobar.');
+  return cuerpo;
+}
+
 // ------------------------------------------------------------ emitidas
 
 export interface ResultadoGenerar { fe?: FeFactura; problemas?: string[]; entrega?: ResultadoEntrega }
@@ -176,7 +186,9 @@ export async function generarFacturaElectronica(factura: Invoice, opciones: { fo
     fechaRectificada = data?.issue_date ?? undefined;
   }
   const datos = { factura, empresa, cliente, fechaRectificada };
-  const problemas = problemasUbl(datos);
+  // Con el canal de la AEAT, además lo que exige la SPFE (dirección completa,
+  // tipos admitidos, fecha…): mejor saberlo aquí que en un rechazo.
+  const problemas = leerConfigFe(empresa.facturaElectronica).canal === 'spfe' ? problemasSpfe(datos) : problemasUbl(datos);
   if (problemas.length) return { problemas };
 
   const contenido = generarUbl(datos);

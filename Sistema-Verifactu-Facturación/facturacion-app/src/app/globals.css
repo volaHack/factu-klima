@@ -15769,6 +15769,19 @@ body {
 .fe-tarjeta-datos dt { color: var(--text-tertiary); }
 .fe-tarjeta-datos dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .fe-tarjeta-motivo { margin: 0; font-size: var(--text-sm); color: var(--color-danger); }
+.fe-tarjeta-comprobacion {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.fe-tarjeta-comprobacion svg { flex-shrink: 0; margin-top: 2px; }
+.fe-tarjeta-comprobacion--ok { background: var(--color-success-bg); color: var(--color-success); }
+.fe-tarjeta-comprobacion--error { background: var(--color-danger-bg, var(--bg-tertiary)); color: var(--color-danger); word-break: break-word; }
 .fe-tarjeta-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fe-tarjeta-enlace { font-size: var(--text-xs); color: var(--accent-400); }
 .fe-historial { list-style: none; margin: 0; padding: var(--space-2) 0 0; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 6px; }
