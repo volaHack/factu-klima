@@ -113,7 +113,7 @@ export default async function AdminHacienda() {
             Hacienda y Modelos Fiscales
           </h1>
           <p style={{ margin: '0.25rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-            Liquidación fiscal de la plataforma FactuKlima · Periodo actual: <strong>{etiqueta}</strong>
+            Liquidación fiscal de la plataforma KlimaFacturas · Periodo actual: <strong>{etiqueta}</strong>
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export default async function AdminHacienda() {
             </p>
             <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.8125rem', color: 'var(--text-tertiary)' }}>
               El modelo 420 se presenta telemáticamente en la sede de la <strong>Agencia Tributaria Canaria (ATC)</strong>; el modelo 130,
-              importando el fichero en la sede de la <strong>AEAT</strong>. FactuKlima genera el desglose oficial exacto pero no realiza la firma final en las sedes.
+              importando el fichero en la sede de la <strong>AEAT</strong>. KlimaFacturas genera el desglose oficial exacto pero no realiza la firma final en las sedes.
             </p>
           </div>
         </div>

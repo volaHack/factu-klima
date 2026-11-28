@@ -7,7 +7,7 @@ import { titularActual } from '@/lib/legal/titular';
 export const metadata: Metadata = {
   title: 'Términos y condiciones',
   description:
-    'Condiciones de uso y de contratación de Klima Solutions: planes, cobros, cancelación y responsabilidades.',
+    'Condiciones de uso y de contratación de KlimaFacturas: planes, cobros, cancelación y responsabilidades.',
   alternates: { canonical: '/legal/terminos' },
 };
 
@@ -33,7 +33,7 @@ export default async function Terminos() {
       </section>
 
       <section className="legal-seccion">
-        <h2>Qué es Klima</h2>
+        <h2>Qué es KlimaFacturas</h2>
         <p>
           Un programa de facturación por suscripción que emite facturas con
           registro encadenado conforme al Real Decreto 1007/2023 (Veri*Factu),

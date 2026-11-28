@@ -801,7 +801,7 @@ export default function TpvPage() {
         <h2 className="empty-state-title">Módulo TPV no activado</h2>
         {isTpvKiosk ? (
           <p className="empty-state-subtitle" style={{ maxWidth: 480, textAlign: 'center' }}>
-            El Terminal Punto de Venta está desactivado para esta cuenta. Actívalo desde el panel de Klima Facturación en otro equipo.
+            El Terminal Punto de Venta está desactivado para esta cuenta. Actívalo desde el panel de KlimaFacturas en otro equipo.
           </p>
         ) : (
           <>

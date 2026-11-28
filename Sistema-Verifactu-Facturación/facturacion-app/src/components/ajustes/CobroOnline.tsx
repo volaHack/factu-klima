@@ -55,7 +55,7 @@ export default function CobroOnline() {
         <p className="equipo-nota" style={{ marginTop: 0 }}>
           Tus clientes pagan la factura con tarjeta, Apple Pay o Google Pay desde el enlace que les mandas, y la factura se marca cobrada sola.
           El dinero llega a tu cuenta bancaria. Stripe cobra su comisión por cada pago (con tarjetas europeas, desde el 1,5 % + 0,25 €);
-          FactuKlima no se queda nada.
+          KlimaFacturas no se queda nada.
         </p>
       )}
 

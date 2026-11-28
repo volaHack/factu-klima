@@ -6,7 +6,7 @@ import { titularActual } from '@/lib/legal/titular';
 
 export const metadata: Metadata = {
   title: 'Aviso legal',
-  description: 'Datos identificativos del titular de Klima Solutions y condiciones de uso del sitio.',
+  description: 'Datos identificativos del titular de KlimaFacturas y condiciones de uso del sitio.',
   alternates: { canonical: '/legal/aviso-legal' },
 };
 

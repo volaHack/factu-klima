@@ -125,16 +125,16 @@ const IGUAL_EN_LOS_TRES = [
  */
 const FAQ: { q: string; a: string }[] = [
   {
-    q: '¿Puedo probar Klima antes de pagar?',
+    q: '¿Puedo probar KlimaFacturas antes de pagar?',
     a: 'Sí. Crear la cuenta es gratis y no pide tarjeta: configuras tu empresa, importas tus clientes y productos, eliges el diseño de tu factura y preparas borradores. Para emitir facturas selladas hay que activar un plan; con el código Lanzamiento50 el primer mes cuesta la mitad y no hay permanencia. Si ya tienes certificado digital, puedes probar el envío en el entorno de pruebas de la AEAT, donde nada de lo que mandes cuenta.',
   },
   {
     q: '¿Puedo traer mis datos de otro programa?',
-    a: 'Tus clientes y tus productos, sí. Se importan desde un CSV o un Excel exportado de Holded, Contasimple, Factusol, ISECAN, Quipu, Sage, Anfix, Billin o tu propia hoja de cálculo: Klima propone qué columna es cada dato y te enseña fila a fila qué entra antes de crear nada. El archivo se lee en tu navegador, no se sube a ningún servidor. Las facturas que ya emitiste en otro programa no se importan: siguen siendo el registro de ese programa.',
+    a: 'Tus clientes y tus productos, sí. Se importan desde un CSV o un Excel exportado de Holded, Contasimple, Factusol, ISECAN, Quipu, Sage, Anfix, Billin o tu propia hoja de cálculo: KlimaFacturas propone qué columna es cada dato y te enseña fila a fila qué entra antes de crear nada. El archivo se lee en tu navegador, no se sube a ningún servidor. Las facturas que ya emitiste en otro programa no se importan: siguen siendo el registro de ese programa.',
   },
   {
     q: '¿Funciona sin conexión?',
-    a: 'Sí. Klima se instala como una app en el ordenador, la tablet o el móvil y se abre sin internet: consultas tus datos y preparas presupuestos y facturas. El TPV sigue vendiendo con una serie propia de cada caja, así que cada ticket sale con su número y su QR definitivos. Las demás facturas se quedan preparadas y se emiten al volver la conexión, porque el registro con su huella se hace en el servidor en el momento de emitir. Todo se sincroniza solo.',
+    a: 'Sí. KlimaFacturas se instala como una app en el ordenador, la tablet o el móvil y se abre sin internet: consultas tus datos y preparas presupuestos y facturas. El TPV sigue vendiendo con una serie propia de cada caja, así que cada ticket sale con su número y su QR definitivos. Las demás facturas se quedan preparadas y se emiten al volver la conexión, porque el registro con su huella se hace en el servidor en el momento de emitir. Todo se sincroniza solo.',
   },
   {
     q: '¿Qué pasa con mis facturas si dejo de pagar?',
@@ -164,7 +164,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: '¿Está preparado para los cambios fiscales?',
-    a: 'Para Veri*Factu, sí y desde hoy: cada factura y cada ticket se sellan con la huella SHA-256 encadenada a la anterior, llevan el QR de cotejo de la AEAT y se pueden enviar a Hacienda con tu certificado digital, anulaciones incluidas. Para la factura electrónica entre empresas, Klima ya genera el formato oficial publicado por la AEAT; el envío se activará cuando abra su servicio definitivo. Si la normativa cambia algún detalle, adaptamos el programa y la actualización va incluida en tu plan.',
+    a: 'Para Veri*Factu, sí y desde hoy: cada factura y cada ticket se sellan con la huella SHA-256 encadenada a la anterior, llevan el QR de cotejo de la AEAT y se pueden enviar a Hacienda con tu certificado digital, anulaciones incluidas. Para la factura electrónica entre empresas, KlimaFacturas ya genera el formato oficial publicado por la AEAT; el envío se activará cuando abra su servicio definitivo. Si la normativa cambia algún detalle, adaptamos el programa y la actualización va incluida en tu plan.',
   },
   {
     q: '¿Puedo usarlo para varias empresas?',
@@ -295,7 +295,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           Factura, cobra y vende desde un <em className="accent-serif">solo</em> programa
         </h1>
         <p className={s.heroSub}>
-          Klima junta lo que hoy tienes repartido entre el programa de facturas, la hoja de cobros
+          KlimaFacturas junta lo que hoy tienes repartido entre el programa de facturas, la hoja de cobros
           y la caja del mostrador. Todos los planes llevan el programa entero: solo eliges cuánto
           facturas al mes y qué soporte quieres.
         </p>
@@ -490,7 +490,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
         <p className={s.eyebrow}>Lo que de verdad pagas</p>
         <h2 className={s.h2}>No pagas por facturas. Pagas por <em className="accent-serif">tiempo</em>.</h2>
         <p className={s.lead}>
-          Un programa de facturas solo hace facturas. Klima junta en un sitio todo lo que pasa entre que vendes
+          Un programa de facturas solo hace facturas. KlimaFacturas junta en un sitio todo lo que pasa entre que vendes
           y cobras: lo apuntas una vez y no vuelves a copiarlo en otro lado.
         </p>
         <div className={s.valor}>
@@ -518,7 +518,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
             </ul>
           </div>
           <div className={s.antesCol}>
-            <h3>Con Klima</h3>
+            <h3>Con KlimaFacturas</h3>
             <ul>
               {['En el navegador, el móvil y el ordenador, también sin conexión', 'Copia completa de tus datos en un clic, cuando quieras', 'Cobro con tarjeta desde la factura y avisos de lo vencido', 'TPV incluido, con tickets sellados y su QR', 'Tu gestoría entra a ver tus libros con tu permiso'].map(t => (
                 <li key={t} className={s.antesSi}><Check size={16} aria-hidden="true" /><span>{t}</span></li>

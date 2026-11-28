@@ -59,10 +59,10 @@ export async function GET(request: NextRequest) {
   if (isDesktop && state && code) {
     const stored = await storeDesktopCode(state, code);
     return new NextResponse(
-      `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Klima</title></head>
+      `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>KlimaFacturas</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;text-align:center;padding-top:15vh;background:#f2e7e0;color:#1a1216;">
   <p>Sesión iniciada${stored ? '' : ' en el navegador'}.</p>
-  <p><strong>Ya puedes cerrar esta ventana: la aplicación Klima entrará sola.</strong></p>
+  <p><strong>Ya puedes cerrar esta ventana: la aplicación KlimaFacturas entrará sola.</strong></p>
 </body></html>`,
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );

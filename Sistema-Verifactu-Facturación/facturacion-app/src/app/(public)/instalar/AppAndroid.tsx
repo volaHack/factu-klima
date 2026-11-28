@@ -83,7 +83,7 @@ export default function AppAndroid() {
             Vende con o sin cobertura
           </h2>
           <p className="apk-lead">
-            La app de Klima para móviles y tablets Android. Guarda todo en el teléfono,
+            La app de KlimaFacturas para móviles y tablets Android. Guarda todo en el teléfono,
             sigue cobrando si se va la línea y lo sube a tu cuenta en cuanto vuelve.
           </p>
 
@@ -121,7 +121,7 @@ export default function AppAndroid() {
 
           <p className="apk-letra">
             <ShieldCheck size={13} /> Android {APP_ANDROID.androidMinimo} o superior, con Chrome (viene de serie).
-            Firmada por Klima Solutions · SHA-256 <code title={APP_ANDROID.sha256}>{APP_ANDROID.sha256.slice(0, 16)}…</code>
+            Archivo oficial de KlimaFacturas · SHA-256 <code title={APP_ANDROID.sha256}>{APP_ANDROID.sha256.slice(0, 16)}…</code>
           </p>
         </div>
       </div>

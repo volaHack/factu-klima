@@ -166,7 +166,7 @@ export default function InvitacionContenido() {
             )}
           </div>
         </div>
-        <p className="invitacion-marca">Klima Solutions · facturación Veri*Factu</p>
+        <p className="invitacion-marca">KlimaFacturas · facturación Veri*Factu</p>
       </main>
     </div>
   );

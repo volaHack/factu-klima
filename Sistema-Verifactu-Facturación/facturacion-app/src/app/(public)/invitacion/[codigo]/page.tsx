@@ -1,7 +1,7 @@
 import InvitacionContenido from './InvitacionContenido';
 
 export const metadata = {
-  title: 'Te han invitado · Klima Solutions',
+  title: 'Te han invitado · KlimaFacturas',
   robots: { index: false, follow: false },
 };
 

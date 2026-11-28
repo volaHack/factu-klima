@@ -7,7 +7,7 @@ import { titularActual } from '@/lib/legal/titular';
 export const metadata: Metadata = {
   title: 'Política de privacidad',
   description:
-    'Qué datos trata Klima Solutions, para qué, durante cuánto tiempo y cómo ejercer tus derechos.',
+    'Qué datos trata KlimaFacturas, para qué, durante cuánto tiempo y cómo ejercer tus derechos.',
   alternates: { canonical: '/legal/privacidad' },
 };
 

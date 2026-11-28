@@ -277,7 +277,7 @@ export function operativaEnPalabras(e: {
       if (f.anio == null) continue;
       porAnio.set(f.anio, [...(porAnio.get(f.anio) ?? []), f]);
     }
-    lineas.push('', `=== HISTORIAL DE ${nombre} (documentos de antes de usar Klima; solo consulta, no cuentan en los totales de arriba) ===`);
+    lineas.push('', `=== HISTORIAL DE ${nombre} (documentos de antes de usar KlimaFacturas; solo consulta, no cuentan en los totales de arriba) ===`);
     [...porAnio.entries()].sort((a, b) => b[0] - a[0]).forEach(([anio, filas]) => {
       lineas.push(`- ${anio}: ${filas.map(f => `${f.documentos} ${NOMBRE_HISTORICO[f.tipo] ?? f.tipo} por ${euros(r2(f.total))}${f.pendientes ? ` (${f.pendientes} sin pasar a otro documento)` : ''}`).join('; ')}.`);
     });

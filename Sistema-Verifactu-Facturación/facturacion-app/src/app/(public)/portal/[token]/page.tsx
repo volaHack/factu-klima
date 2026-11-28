@@ -129,7 +129,7 @@ export default async function PortalPage({ params, searchParams }: {
         {empresa.email && <a href={`mailto:${empresa.email}`}><Mail size={14} /> {empresa.email}</a>}
         {empresa.telefono && <a href={`tel:${empresa.telefono.replace(/\s/g, '')}`}><Phone size={14} /> {empresa.telefono}</a>}
         <span>{empresa.direccion}</span>
-        <span className="portal-marca">Facturas emitidas con FactuKlima · Veri*Factu</span>
+        <span className="portal-marca">Facturas emitidas con KlimaFacturas · Veri*Factu</span>
       </footer>
     </main>
   );

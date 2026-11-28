@@ -47,7 +47,7 @@ export default function HistorialAnterior({ docs, esProveedor, desde, hasta }: P
         <div>
           <h3 className="card-title"><History size={16} aria-hidden /> Historial en {origen}</h3>
           <p className="card-subtitle">
-            Lo emitido allí antes de pasar a Klima. Solo para consultar: no cuenta en Veri*Factu,
+            Lo emitido allí antes de pasar a KlimaFacturas. Solo para consultar: no cuenta en Veri*Factu,
             ni en los modelos de IGIC, ni en la contabilidad.
           </p>
         </div>

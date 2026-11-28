@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Invoice, OrderApproval, CompanySettings } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
+import { TITULAR } from '@/lib/legal/datos';
 
 interface LineDecision {
   lineItemId: string;
@@ -303,16 +304,16 @@ export default function ApprovalContent() {
 
   return (
     <div className="approval-portal">
-      {/* Klima Solutions Top Navbar */}
+      {/* Barra superior de KlimaFacturas */}
       <nav className="pricing-nav" style={{ margin: '-16px -16px 24px -16px', borderRadius: 0 }}>
         <div className="pricing-nav-inner">
           <div className="pricing-nav-brand">
-            <img src="/klima-mark.svg" alt="Klima Solutions" className="pricing-nav-logo" width={32} height={32} />
-            <span>Klima Solutions</span>
+            <img src="/klima-mark.svg" alt="" className="pricing-nav-logo" width={32} height={32} />
+            <span>KlimaFacturas</span>
           </div>
           <div className="approval-header-badge">
             <ShieldCheck size={14} />
-            Portal Verifactu Certificado
+            Aprobación segura
           </div>
         </div>
       </nav>
@@ -562,18 +563,18 @@ export default function ApprovalContent() {
         </button>
       </div>
 
-      {/* Klima Solutions Footer */}
+      {/* Pie de KlimaFacturas */}
       <footer style={{ marginTop: 'var(--space-12)', borderTop: '1px solid var(--border-color, #e2e8f0)', paddingTop: 'var(--space-6)', textAlign: 'center' }}>
         <div style={{ maxWidth: 680, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-            <img src="/klima-mark.svg" alt="Klima Solutions" width={20} height={20} />
-            <span style={{ fontWeight: 700, fontSize: 'var(--text-sm)', color: 'var(--text-primary)' }}>Klima Solutions · Verifactu</span>
+            <img src="/klima-mark.svg" alt="" width={20} height={20} />
+            <span style={{ fontWeight: 700, fontSize: 'var(--text-sm)', color: 'var(--text-primary)' }}>KlimaFacturas · Veri*Factu</span>
           </div>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginBottom: 'var(--space-2)', lineHeight: 1.5 }}>
             Portal oficial de revisión de pedidos emitidos por <strong>{company?.tradeName || company?.businessName}</strong> ({company?.email || ''}).
           </p>
           <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            © 2026 Klima Solutions S.L. · Sistema de Facturación Certificado RD 1007/2023.
+            © {new Date().getFullYear()} {TITULAR.titular || 'KlimaFacturas'} · Facturación preparada para Veri*Factu (RD 1007/2023).
           </p>
         </div>
       </footer>

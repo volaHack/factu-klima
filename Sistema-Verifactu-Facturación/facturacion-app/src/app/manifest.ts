@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Klima Solutions - Sistema de Facturación',
-    short_name: 'Klima',
+    name: 'KlimaFacturas · Facturación, cobros y TPV',
+    short_name: 'KlimaFacturas',
     description:
       'Sistema de facturación profesional multitarea para empresas de distribución y comercio con Verifactu Ready',
     start_url: '/dashboard',
