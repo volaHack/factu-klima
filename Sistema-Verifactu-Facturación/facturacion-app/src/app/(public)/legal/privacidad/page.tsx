@@ -76,6 +76,16 @@ export default async function Privacidad() {
             servidor): para que el servicio funcione y sea seguro. Base:
             interés legítimo.
           </li>
+          <li>
+            <strong>Solicitudes de información</strong> (nombre, negocio,
+            correo, teléfono si lo das y cómo facturas): para mandarte la
+            información que pides en klimafacturas.com/info y, como mucho, dos
+            correos más para ayudarte a empezar. Base: tu consentimiento, que
+            retiras con el enlace «Dejar de recibir estos correos» de
+            cualquiera de ellos. De tu conexión sólo guardamos una huella
+            cifrada, para frenar abusos. Se borran a los doce meses, o antes
+            si lo pides.
+          </li>
         </ul>
       </section>
 

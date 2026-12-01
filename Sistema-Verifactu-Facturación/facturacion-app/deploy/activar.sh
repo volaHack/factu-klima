@@ -123,6 +123,7 @@ if [ "$CRON" = "on" ]; then
       "*/5 * * * * $T verifactu" \
       "30 8 * * * $T recordatorios" \
       "5 7 * * * $T correos" \
+      "20 9 * * * $T ventas" \
       "15 3 * * * $APP_DIR/current/deploy/copia-diaria.sh >> $HOME/logs/copia.log 2>&1" \
       "$FIN"
   } | crontab -
