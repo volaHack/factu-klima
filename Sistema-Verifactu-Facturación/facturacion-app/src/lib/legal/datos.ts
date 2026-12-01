@@ -70,7 +70,7 @@ export const ENCARGADOS = [
   },
   {
     nombre: 'Resend, Inc.',
-    papel: 'Envío de correos: recordatorios de cobro a clientes y avisos de soporte, sólo si se usan',
+    papel: 'Envío de correos: recordatorios de cobro a clientes, avisos de soporte y la información que se pide desde klimafacturas.com/info',
     ubicacion: 'EE. UU., con cláusulas contractuales tipo',
   },
   {
@@ -86,4 +86,4 @@ export const ENCARGADOS = [
 ] as const;
 
 /** La última vez que se revisaron estos textos. */
-export const ULTIMA_REVISION = '25 de septiembre de 2026';
+export const ULTIMA_REVISION = '1 de diciembre de 2026';
