@@ -86,7 +86,7 @@ const PREGUNTAS = [
   },
   {
     p: '¿Cuándo tienen que pasar mis clientes a VeriFactu?',
-    r: 'Las sociedades (las que pagan el Impuesto sobre Sociedades), el 1 de enero de 2027. Los autónomos y el resto, el 1 de julio de 2027.',
+    r: 'El 6 de octubre de 2028, sociedades y autónomos por igual: el Real Decreto-ley 43/2026 lo aplazó para que coincida con la factura electrónica obligatoria entre empresas. Quien facture más de 8 millones al año tendrá la factura electrónica un año antes, el 6 de octubre de 2027.',
   },
 ];
 
@@ -102,8 +102,8 @@ export default function ParaGestorias() {
             Tus clientes facturan. Tú ves sus libros <em className="accent-serif">sin pedírselos.</em>
           </h1>
           <p className={s.lead}>
-            En enero tus clientes S.L. tienen que facturar con VeriFactu y te van a preguntar qué programa usar.
-            Con KlimaFacturas, cada uno te invita con tu correo y tú consultas sus libros desde tu panel.
+            Antes de octubre de 2028 tus clientes tendrán que facturar con VeriFactu y te preguntarán qué programa
+            usar. Con KlimaFacturas, cada uno te invita con tu correo y tú consultas sus libros desde tu panel, desde hoy.
           </p>
           <div className={s.acciones}>
             <Link className={s.botonPri} href={ALTA}>
@@ -115,14 +115,17 @@ export default function ParaGestorias() {
           </div>
           <p className={s.notaHero}>Sin coste para la gestoría durante el lanzamiento.</p>
 
+          {/* Real Decreto-ley 43/2026: VeriFactu pasa a la fecha de la factura
+              electrónica obligatoria entre empresas (RD 238/2026), que
+              llega un año antes a quien factura más de 8 millones. */}
           <dl className={s.fechas}>
             <div>
-              <dt>1 ene 2027</dt>
-              <dd>Sociedades</dd>
+              <dt>6 oct 2028</dt>
+              <dd>VeriFactu y factura electrónica</dd>
             </div>
             <div>
-              <dt>1 jul 2027</dt>
-              <dd>Autónomos y el resto</dd>
+              <dt>6 oct 2027</dt>
+              <dd>Factura electrónica, más de 8 M€</dd>
             </div>
           </dl>
         </section>
@@ -189,7 +192,7 @@ export default function ParaGestorias() {
         </section>
 
         <section className={s.cierre}>
-          <h2 className={s.cierreTitulo}>Que enero no te pille pidiendo archivos.</h2>
+          <h2 className={s.cierreTitulo}>Deja de pedir archivos cada trimestre.</h2>
           <div className={s.acciones}>
             <Link className={s.botonPri} href={ALTA}>
               Crear mi cuenta de gestoría <ArrowRight size={16} aria-hidden="true" />

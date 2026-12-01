@@ -17,13 +17,13 @@ const ctx = {
 };
 
 describe('correo con la información (paso 0)', () => {
-  it('lleva la fecha de su caso y los días que quedan', () => {
+  it('lleva la fecha de Veri*Factu del RDL 43/2026, la misma para sociedades y autónomos', () => {
     const { asunto, datos } = correoInformacion(sociedad, ctx);
     expect(asunto).toBe('Lucía, aquí tienes la información de KlimaFacturas');
-    expect(datos.entradilla).toContain('1 de enero de 2027');
-    expect(datos.entradilla).toContain('31 días');
+    expect(datos.entradilla).toContain('6 de octubre de 2028');
+    expect(datos.entradilla).not.toContain('2027');
     const auto = correoInformacion({ ...sociedad, tipo: 'autonomo' }, ctx);
-    expect(auto.datos.entradilla).toContain('1 de julio de 2027');
+    expect(auto.datos.entradilla).toBe(datos.entradilla);
   });
 
   it('cambia el mensaje según cómo factura hoy, y no le dice a quien factura a mano que está obligado', () => {
@@ -67,11 +67,11 @@ describe('seguimientos', () => {
 
   it('el último pone la fecha en el asunto y avisa de que no habrá más', () => {
     const soc = correoUltimo(sociedad, { ...ctx, hoy: new Date('2026-12-07T10:00:00Z') });
-    expect(soc.asunto).toBe('Quedan 25 días para el 1 de enero de 2027');
+    expect(soc.asunto).toBe('Veri*Factu: tienes hasta el 6 de octubre de 2028');
     expect(soc.datos.parrafos[0]).toContain('último correo');
     const aut = correoUltimo({ ...sociedad, tipo: 'autonomo' }, ctx);
-    expect(aut.asunto).toBe('Tu fecha de Veri*Factu es el 1 de julio de 2027');
-    const tarde = correoUltimo(sociedad, { ...ctx, hoy: new Date('2027-01-15T10:00:00Z') });
+    expect(aut.asunto).toBe(soc.asunto);
+    const tarde = correoUltimo(sociedad, { ...ctx, hoy: new Date('2028-10-15T10:00:00Z') });
     expect(tarde.asunto).toContain('ya es obligatorio');
   });
 });

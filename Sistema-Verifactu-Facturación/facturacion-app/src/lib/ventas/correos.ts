@@ -3,14 +3,15 @@
  *
  * Tres como mucho, y cada uno con una sola cosa que hacer:
  *
- *   0 · al momento   La información que pidió, hecha para su caso: su
- *                    fecha de Veri*Factu según sea sociedad o autónomo,
- *                    qué cambia según cómo factura hoy, los planes y la
- *                    oferta. Botón: crear la cuenta (gratis, sin tarjeta).
+ *   0 · al momento   La información que pidió, hecha para su caso: la
+ *                    fecha de Veri*Factu (la misma para todos desde el
+ *                    RDL 43/2026), qué cambia según cómo factura hoy, los
+ *                    planes y la oferta. Botón: crear la cuenta (gratis,
+ *                    sin tarjeta).
  *   1 · a los 2 días Cómo se empieza, paso a paso. Los tres primeros pasos
  *                    no cuestan nada.
- *   2 · a los 6 días El último: la fecha que tiene encima y el aviso de
- *                    que no habrá más correos.
+ *   2 · a los 6 días El último: la fecha de Veri*Factu y el aviso de que
+ *                    no habrá más correos.
  *
  * Y uno para quien vende, con los datos de la solicitud y un botón para
  * escribirle.
@@ -24,7 +25,7 @@ import type { DatosCorreo } from '../correo/plantilla';
 import { PLANS, PLAN_MOSTRADOR } from '../plans';
 import { TITULAR } from '../legal/datos';
 import {
-  FACTURA_CON, FECHA_AUTONOMOS, FECHA_SOCIEDADES, TIPOS,
+  FACTURA_CON, FECHA_VERIFACTU, FECHA_VERIFACTU_TEXTO, TIPOS,
   diasHasta, fechaLarga, movilEspanol, type Solicitud,
 } from './solicitudes';
 
@@ -43,8 +44,6 @@ export interface Contexto {
   tpvDisponible: boolean;
 }
 
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-
 function enlaceAlta(sitio: string, paso: number): string {
   return `${sitio}/login?modo=registro&origen=correo-info-${paso}`;
 }
@@ -54,23 +53,15 @@ function pie(c: Contexto): string {
     `Responsable: ${TITULAR.titular} (NIF ${TITULAR.nif}).`;
 }
 
-/** «Como sociedad, tu fecha es el 1 de enero de 2027: quedan 31 días.» */
-function frasePlazo(s: Solicitud, hoy: Date): string {
-  const dS = diasHasta(FECHA_SOCIEDADES, hoy);
-  const dA = diasHasta(FECHA_AUTONOMOS, hoy);
-  const quedan = (d: number) => (d > 0 ? `: quedan **${plural(d, 'día', 'días')}**` : '');
-  if (s.tipo === 'sociedad') {
-    return dS > 0
-      ? `Como sociedad, tu fecha es el **1 de enero de 2027**${quedan(dS)}.`
-      : 'Como sociedad, desde el **1 de enero de 2027** ya tienes que facturar con un programa Veri*Factu.';
-  }
-  if (s.tipo === 'autonomo') {
-    return dA > 0
-      ? `Como autónomo, tu fecha es el **1 de julio de 2027**${quedan(dA)}.`
-      : 'Como autónomo, desde el **1 de julio de 2027** ya tienes que facturar con un programa Veri*Factu.';
-  }
-  return 'Las sociedades, desde el **1 de enero de 2027**; los autónomos, desde el **1 de julio de 2027**. ' +
-    'Tu gestoría te confirma cuál es la tuya.';
+/**
+ * La fecha de Veri*Factu, igual para sociedades y autónomos. Sin cuenta
+ * atrás: a casi dos años vista, «quedan 675 días» no ayuda a nadie.
+ */
+function frasePlazo(hoy: Date): string {
+  return diasHasta(FECHA_VERIFACTU, hoy) > 0
+    ? `Veri*Factu será obligatorio el **${FECHA_VERIFACTU_TEXTO}**, para sociedades y autónomos: el Real ` +
+      'Decreto-ley 43/2026 lo aplazó para que coincida con la factura electrónica obligatoria entre empresas.'
+    : `Desde el **${FECHA_VERIFACTU_TEXTO}** hay que facturar con un programa Veri*Factu, seas sociedad o autónomo.`;
 }
 
 /** Lo que cambia para esta persona según cómo factura hoy. */
@@ -113,8 +104,8 @@ export function correoInformacion(s: Solicitud, c: Contexto): CorreoListo {
     asunto: `${s.nombre}, aquí tienes la información de KlimaFacturas`,
     datos: {
       titulo: 'Tu información de KlimaFacturas',
-      preheader: 'Tu fecha de Veri*Factu, los precios y cómo empezar. Se lee en un minuto.',
-      entradilla: frasePlazo(s, c.hoy),
+      preheader: 'La fecha de Veri*Factu, los precios y cómo empezar. Se lee en un minuto.',
+      entradilla: frasePlazo(c.hoy),
       saludo: `Hola, ${s.nombre}:`,
       parrafos: [
         `Gracias por pedir información para **${s.negocio}**. Te lo resumo para que lo leas en un minuto.`,
@@ -175,21 +166,16 @@ export function correoComoEmpezar(s: Solicitud, c: Contexto): CorreoListo {
 // ---------------------------------------------------------------- paso 2
 
 export function correoUltimo(s: Solicitud, c: Contexto): CorreoListo {
-  const esAutonomo = s.tipo === 'autonomo';
-  const fecha = esAutonomo ? FECHA_AUTONOMOS : FECHA_SOCIEDADES;
-  const dias = diasHasta(fecha, c.hoy);
-  const fechaTexto = esAutonomo ? '1 de julio de 2027' : '1 de enero de 2027';
+  const antes = diasHasta(FECHA_VERIFACTU, c.hoy) > 0;
 
-  const asunto = dias > 0
-    ? (esAutonomo ? `Tu fecha de Veri*Factu es el ${fechaTexto}` : `Quedan ${plural(dias, 'día', 'días')} para el ${fechaTexto}`)
-    : `Veri*Factu ya es obligatorio desde el ${fechaTexto}`;
+  const asunto = antes
+    ? `Veri*Factu: tienes hasta el ${FECHA_VERIFACTU_TEXTO}`
+    : `Veri*Factu ya es obligatorio desde el ${FECHA_VERIFACTU_TEXTO}`;
 
-  const contexto = esAutonomo
-    ? `Para los autónomos la fecha es el **${fechaTexto}**. Hay tiempo, y por eso es buen momento: lo dejas listo sin prisas.`
-    : dias > 0
-      ? `Las sociedades tienen que facturar con un programa Veri*Factu desde el **${fechaTexto}**. ` +
-        'Hacerlo la última semana sale peor: con prisas y sin tiempo para probar.'
-      : `Desde el **${fechaTexto}** las sociedades ya tienen que facturar con un programa Veri*Factu.`;
+  const contexto = antes
+    ? `Veri*Factu se aplazó al **${FECHA_VERIFACTU_TEXTO}**, para sociedades y autónomos. Hay tiempo, y por eso ` +
+      'es buen momento: lo dejas listo sin prisas y, mientras, ya facturas, cobras y llevas el mostrador en un solo programa.'
+    : `Desde el **${FECHA_VERIFACTU_TEXTO}** hay que facturar con un programa Veri*Factu, seas sociedad o autónomo.`;
 
   return {
     asunto,

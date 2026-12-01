@@ -162,9 +162,17 @@ export function pasoQueToca(s: EstadoSolicitud, ahora: Date): 1 | 2 | null {
 
 // ---------------------------------------------------------------- las fechas
 
-/** Real Decreto-ley 15/2025: las dos fechas de Veri*Factu. */
-export const FECHA_SOCIEDADES = '2027-01-01';
-export const FECHA_AUTONOMOS = '2027-07-01';
+/**
+ * La fecha de Veri*Factu: la misma para sociedades y autónomos.
+ *
+ * El Real Decreto-ley 43/2026 (BOE del 25 de noviembre de 2026) reescribió
+ * la disposición final cuarta del RD 1007/2023 para que coincida con el
+ * último plazo de la factura electrónica obligatoria entre empresas
+ * (RD 238/2026). Sustituye a las dos fechas del Real Decreto-ley 15/2025
+ * (1 de enero de 2027 las sociedades, 1 de julio de 2027 el resto).
+ */
+export const FECHA_VERIFACTU = '2028-10-06';
+export const FECHA_VERIFACTU_TEXTO = '6 de octubre de 2028';
 
 /** Días enteros que faltan, contados en la hora de Canarias (= Londres). */
 export function diasHasta(fechaIso: string, hoy: Date): number {
