@@ -16,9 +16,10 @@ const PUBLIC_PREFIXES = ['/login', '/auth', '/aprobar', '/invitacion', '/portal'
 /**
  * Páginas públicas que se comparan por segmento entero, no por prefijo:
  * '/info' como prefijo dejaría pública también '/informes', que es de la
- * aplicación y tiene que pedir sesión.
+ * aplicación y tiene que pedir sesión. '/para-gestorias' va aquí por lo
+ * mismo: el panel '/gestoria' es de la aplicación y no debe abrirse.
  */
-const PUBLIC_SEGMENTS = ['/info'];
+const PUBLIC_SEGMENTS = ['/info', '/para-gestorias'];
 
 export function isPublicRoute(pathname: string): boolean {
   // La landing se compara exacta: metida entre los prefijos, CUALQUIER ruta
