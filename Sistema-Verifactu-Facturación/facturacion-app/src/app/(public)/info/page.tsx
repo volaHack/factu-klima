@@ -15,12 +15,12 @@ import InfoContent from './InfoContent';
 export const metadata: Metadata = {
   title: 'Pide información',
   description:
-    'Recibe en tu correo tu fecha de Veri*Factu, los precios de KlimaFacturas y cómo empezar gratis. ' +
+    'Recibe en tu correo la fecha de Veri*Factu, los precios de KlimaFacturas y cómo empezar gratis. ' +
     'Te llega en un minuto y sin llamadas.',
   alternates: { canonical: '/info' },
   openGraph: {
     title: 'Pide información · KlimaFacturas',
-    description: 'Tu fecha de Veri*Factu, los precios y cómo empezar, en tu correo en un minuto.',
+    description: 'La fecha de Veri*Factu, los precios y cómo empezar, en tu correo en un minuto.',
     url: '/info',
     type: 'website',
   },

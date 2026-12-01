@@ -110,7 +110,7 @@ describe('POST /api/info', () => {
       [TITULAR.email, 'venta-aviso'],
     ]);
     expect(e.enviados[0].bajaUrl).toContain(`/api/info/baja?t=${f.token_baja}`);
-    expect(e.enviados[0].texto).toContain('1 de enero de 2027');
+    expect(e.enviados[0].texto).toContain('6 de octubre de 2028');
     expect(e.enviados[1].bajaUrl).toBeUndefined();
   });
 

@@ -121,22 +121,20 @@ export default function InfoContent({ origen }: { origen: string | null }) {
               Recibe en tu correo cómo cumplir <em className="accent-serif">VeriFactu</em>
             </h1>
             <p className={s.lead}>
-              Tu fecha, los precios y cómo empezar. Te llega en un minuto, y sin llamadas.
+              La fecha, los precios y cómo empezar. Te llega en un minuto, y sin llamadas.
             </p>
 
+            {/* Real Decreto-ley 43/2026: una sola fecha para todos, la de la
+                factura electrónica obligatoria entre empresas. */}
             <dl className={s.fechas}>
               <div>
-                <dt>1 ene 2027</dt>
-                <dd>Sociedades</dd>
-              </div>
-              <div>
-                <dt>1 jul 2027</dt>
-                <dd>Autónomos</dd>
+                <dt>6 oct 2028</dt>
+                <dd>Veri*Factu, para sociedades y autónomos</dd>
               </div>
             </dl>
 
             <ul className={s.recibes}>
-              <li>La fecha que te toca y qué cambia según cómo facturas hoy.</li>
+              <li>La fecha de Veri*Factu y qué cambia según cómo facturas hoy.</li>
               <li>Los planes, desde {DESDE} € al mes, con el programa completo en todos.</li>
               <li>Cómo empezar gratis, y el código Lanzamiento50: −50 % el primer mes.</li>
             </ul>
