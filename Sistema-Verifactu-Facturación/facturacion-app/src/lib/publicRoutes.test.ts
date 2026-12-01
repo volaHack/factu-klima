@@ -13,6 +13,12 @@ describe('isPublicRoute', () => {
     expect(isPublicRoute('/info/gracias')).toBe(true);
   });
 
+  it('la página para gestorías es pública, el panel de la gestoría no', () => {
+    expect(isPublicRoute('/para-gestorias')).toBe(true);
+    expect(isPublicRoute('/gestoria')).toBe(false);
+    expect(isPublicRoute('/gestoria/abc/contabilidad')).toBe(false);
+  });
+
   it('pero /informes sigue siendo de la aplicación', () => {
     expect(isPublicRoute('/informes')).toBe(false);
     expect(isPublicRoute('/informes/trimestre')).toBe(false);

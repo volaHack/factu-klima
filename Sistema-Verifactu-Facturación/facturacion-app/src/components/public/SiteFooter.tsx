@@ -26,6 +26,7 @@ export default function SiteFooter() {
             <Link href="/">Cómo funciona</Link>
             <Link href="/precios">Planes y precios</Link>
             <Link href="/instalar">Instalar la app</Link>
+            <Link href="/para-gestorias">Para gestorías</Link>
           </div>
           <div>
             <h3>Cuenta</h3>
