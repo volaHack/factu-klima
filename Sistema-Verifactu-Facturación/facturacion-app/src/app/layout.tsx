@@ -18,6 +18,7 @@ import AuthWrapper from '@/components/AuthWrapper';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { ToastProvider } from '@/hooks/useToast';
 import Script from 'next/script';
+import { headers } from 'next/headers';
 import { GUION_ANTI_FOGONAZO } from '@/lib/tema';
 import { GUION_ACENTO } from '@/lib/acento';
 
@@ -46,11 +47,15 @@ export const viewport: Viewport = {
   themeColor: '#ffffff',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // El nonce del CSP lo pone proxy.ts en cada petición. Firma los dos
+  // guiones de tema de abajo (si no, un script-src estricto los
+  // bloquearía). Leer headers() hace que el render sea dinámico.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     // suppressHydrationWarning por el `data-theme` de abajo, y sólo por eso.
     //
@@ -70,6 +75,7 @@ export default function RootLayout({
         <Script
           id="anti-fogonazo"
           strategy="beforeInteractive"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: GUION_ANTI_FOGONAZO }}
         />
       </head>
@@ -78,7 +84,7 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         {/* El acento de la empresa antes del primer pintado: sin esto cada
             carga salía en rosa y saltaba a su color medio segundo después. */}
-        <script dangerouslySetInnerHTML={{ __html: GUION_ACENTO }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: GUION_ACENTO }} />
         <ToastProvider>
           <AuthWrapper>{children}</AuthWrapper>
         </ToastProvider>
