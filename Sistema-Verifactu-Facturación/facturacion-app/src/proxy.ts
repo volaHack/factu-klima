@@ -30,10 +30,15 @@ function cspConNonce(nonce: string, esAprobar: boolean): string {
     "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "img-src 'self' data: blob: https://*.supabase.co",
+    // https: abierto sólo para imágenes: los logos de empresa y las fotos
+    // en facturas/plantillas pueden venir de cualquier URL. Una imagen no
+    // ejecuta código, así que el riesgo es mínimo y evita romper vistas.
+    "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com",
-    "frame-src 'self' https://checkout.stripe.com https://js.stripe.com https://hooks.stripe.com",
+    // blob: para las vistas previas de PDF en un <iframe> (plantillas,
+    // facturas), que se cargan desde una URL de objeto en memoria.
+    "frame-src 'self' blob: https://checkout.stripe.com https://js.stripe.com https://hooks.stripe.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     'upgrade-insecure-requests',
