@@ -183,6 +183,63 @@ export interface ColumnaDetectada {
   x: number;
   ancho: number;
   alineacion: Alineacion;
+  /**
+   * Cómo se presenta el dato de esta columna: sin «€» y con dos decimales
+   * donde el impreso escribe «1,10», el IGIC como «3,0» y no «3%»… (ver
+   * `presentacion.ts`). Ausente = tal cual llega.
+   */
+  presentacion?: Presentacion;
+  /**
+   * Cómo coloca el impreso el texto dentro de la casilla de esta columna
+   * (mm), medido sobre el papel. Un relleno general no sirve: el texto
+   * sangra sólo por el lado al que se alinea, las centradas pueden no estar
+   * exactamente en medio y a veces una columna va más alta que el resto de
+   * su fila (el código, en algunos programas).
+   *
+   * `desvioY` es cuánto más abajo (+) o más arriba (−) que el resto de la
+   * fila cae el texto de esta columna.
+   */
+  relleno?: { izquierda: number; derecha: number; desvioY: number };
+}
+
+/**
+ * Lo que se ha medido sobre el PAPEL del marco de la tabla.
+ *
+ * Hay impresos —los de casi todo programa de gestión— que traen la tabla
+ * pintada de antemano: la caja de la cabecera, un marco para el cuerpo y las
+ * rayas que separan las columnas están ahí aunque la factura tenga tres
+ * líneas o treinta. Eso es diseño, no datos de muestra, y hay que conservarlo
+ * en el calco en vez de volver a dibujarlo (mal) con pdfme.
+ */
+export interface MarcoTabla {
+  /**
+   * Rayas verticales del cuerpo, de izquierda a derecha, en mm (el centro de
+   * cada una; el borde izquierdo en la sombra gruesa del final). Entre dos
+   * seguidas hay una columna.
+   */
+  divisores: number[];
+  /** Dónde cae la primera línea de datos: la fila empieza aquí (mm desde arriba). */
+  cuerpoY: number;
+  /** Hasta dónde llega el cuerpo: lo que se pasa de aquí sale en otra hoja. */
+  cuerpoYFin: number;
+  /**
+   * Huella de la geometría de las columnas en el momento de medir. Si el
+   * usuario las mueve después, el marco pintado en el calco deja de coincidir
+   * y la tabla vuelve a dibujarse entera (ver `plantilla.ts`).
+   */
+  huella: string;
+}
+
+/** Medidas de las filas del cuerpo, tomadas del PDF de muestra. */
+export interface MedidasFilas {
+  /** Lo que mide una fila de una sola línea (mm). */
+  alto: number;
+  /** Lo que mide una fila que envuelve a dos líneas, si la muestra traía alguna. */
+  altoDosLineas?: number;
+  /** Dónde cae el texto de la primera fila respecto a su borde superior (mm). */
+  sangriaTexto: number;
+  /** Lo que mide la caja de un texto de las filas (mm). */
+  altoTexto: number;
 }
 
 export interface EstiloTabla {
@@ -218,6 +275,17 @@ export interface TablaDetectada {
   estilo: EstiloTabla;
   /** Cuántas filas de datos traía el PDF de muestra. */
   filasOriginales: number;
+  /**
+   * El diseño de la tabla —cabecera, marco y rayas entre columnas— se queda
+   * en el calco tal cual; pdfme sólo pinta las filas de datos, sin bordes ni
+   * cabecera propios. Ausente (lo de siempre): se borra la tabla entera y la
+   * vuelve a dibujar pdfme.
+   */
+  conservarDiseno?: boolean;
+  /** Lo medido sobre el papel. Sólo con `conservarDiseno`. */
+  marco?: MarcoTabla;
+  /** Alto de fila medido en la muestra. Sin él, el de siempre (`altoFila`). */
+  filas?: MedidasFilas;
 }
 
 // ============================================================
@@ -249,6 +317,18 @@ export interface ColumnaRejilla {
   x: number;
   ancho: number;
   alineacion: 'left' | 'center' | 'right';
+  /**
+   * Lo que separa el impreso el texto de las rayas de esta columna (mm),
+   * medido sobre el papel. Sin él se usa el respiro de siempre, que es
+   * proporcional a la letra y no a lo que trae cada impreso.
+   */
+  relleno?: { izquierda: number; derecha: number };
+  /**
+   * Cómo escribe el impreso el dato de esta columna: «109,03» sin el euro,
+   * el tipo como «3,0» y no «3%»… Se deduce de la muestra (ver
+   * `presentacionDeColumna`). Ausente: tal cual llega.
+   */
+  presentacion?: Presentacion;
 }
 
 /**

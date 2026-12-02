@@ -12,7 +12,7 @@ import type { Schema, Template } from '@pdfme/common';
 import { TABLA_LINEAS } from './contrato';
 import type { DatosDocumento } from './datos';
 import { cargarFuentes } from './fuentes';
-import { columnasDePlantilla, materializarRejillas, normalizarPlantilla, presentacionesDePlantilla } from './plantilla';
+import { columnasDePlantilla, familiaSansDePlantilla, materializarRejillas, normalizarPlantilla, presentacionesDeColumnas, presentacionesDePlantilla } from './plantilla';
 import { presentar } from './presentacion';
 import { estamparBloqueQr } from '@/lib/verifactu/estamparQr';
 import { generarQrVerifactu, validarDatosQr, type DatosQrVerifactu } from '@/lib/verifactu/qr';
@@ -29,8 +29,15 @@ export class ErrorGeneracion extends Error {}
  */
 export function construirEntrada(plantilla: Template, datos: DatosDocumento): Record<string, string> {
   const columnas = columnasDePlantilla(plantilla);
+  // Hay columnas que el impreso escribe de otra manera que el programa: sin
+  // «€» y con dos decimales, el IGIC como «3,0»… Se rehace aquí, celda a celda.
+  const presentacionesColumnas = presentacionesDeColumnas(plantilla);
   const filas = datos.lineas.map(linea =>
-    columnas.map(columna => (columna ? (linea[columna] ?? '') : '')),
+    columnas.map((columna, i) => {
+      const valor = columna ? (linea[columna] ?? '') : '';
+      const presentacion = presentacionesColumnas[i];
+      return presentacion ? presentar(valor, presentacion) : valor;
+    }),
   );
 
   const entrada: Record<string, string> = { ...datos.campos };
@@ -304,7 +311,7 @@ export async function generarPdf(
   const [{ generate }, esquemas, fuentes] = await Promise.all([
     import('@pdfme/generator'),
     import('@pdfme/schemas'),
-    cargarFuentes(),
+    cargarFuentes(familiaSansDePlantilla(plantillaBruta)),
   ]);
 
   // Los tipos de elemento hay que declararlos: `generate()` sólo trae de

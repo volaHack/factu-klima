@@ -16,7 +16,10 @@ import {
   agruparEnLineas, extraerPagina, lineasHorizontales, muestrearColor,
   rehidratarLienzo, type PaginaConLienzo,
 } from './extraccion';
-import { construirCalco, type Zona } from './limpieza';
+import { textosProtegidos } from './borradoFino';
+import { construirCalcoConPlan, type PlanBorrado, type Zona } from './limpieza';
+import { afinarRejilla } from './rejillaFiel';
+import { afinarTabla, medirMarcoTabla, tablaConservada } from './tablaFiel';
 import { compilarPlantilla, type ResultadoCompilacion } from './plantilla';
 import type { AnalisisPdf, OrigenPlantilla, PlantillaDocumento } from './tipos';
 
@@ -62,6 +65,16 @@ export async function analizarPdf(
         y * pxPorMm, (y + alto) * pxPorMm,
       ).map(pxY => pxY / pxPorMm),
   });
+
+  // Con la tabla ya detectada, se mide sobre el papel lo que la detección no
+  // ve: el marco pintado, las rayas de columna, cómo alinea cada columna y el
+  // paso de las filas. Si el impreso no trae marco, queda como estaba.
+  if (analisis.tabla) {
+    const marco = medirMarcoTabla(pagina.pixeles, pxPorMm, analisis.tabla, pagina.items);
+    analisis.tabla = afinarTabla({ pagina, campos: analisis.campos }, marco, analisis.tabla);
+  }
+  // Y lo mismo con los cuadros de desglose: columnas a las rayas impresas.
+  analisis.rejillas = analisis.rejillas.map(r => afinarRejilla(r, pagina.pixeles, pxPorMm, pagina.items));
 
   return { analisis, pagina, nombreArchivo: archivo.name };
 }
@@ -159,7 +172,7 @@ export async function abrirPlantillaGuardada(
  * recalcula en cada compilación porque el usuario puede haber marcado
  * campos como fijos, movido cajas o añadido campos nuevos desde el revisor.
  */
-export function zonasABorrar(analisis: AnalisisPdf): Zona[] {
+function zonasClasificadas(analisis: AnalisisPdf): ZonaClasificada[] {
   // Se borra TODO campo que no esté marcado como fijo, tenga clave asignada o
   // no.
   //
@@ -175,21 +188,33 @@ export function zonasABorrar(analisis: AnalisisPdf): Zona[] {
   // vuelve a salir impreso tal cual estaba.
   const camposABorrar = analisis.campos.filter(c => !c.fijo);
   const deCampos = camposABorrar.length;
-  const zonas: Zona[] = camposABorrar
-    .map(c => ({ x: c.x, y: c.y, ancho: c.ancho, alto: c.alto }));
+  const zonas: ZonaClasificada[] = camposABorrar.map(c => ({
+    zona: { x: c.x, y: c.y, ancho: c.ancho, alto: c.alto },
+    // Un logotipo o un QR es una mancha entera, no un texto: se tapa de un golpe.
+    clase: c.tipo === 'imagen' ? 'imagen' as const : 'campo' as const,
+  }));
 
-  if (analisis.tabla) {
+  if (analisis.tabla && tablaConservada(analisis.tabla)) {
+    // El diseño de la tabla —la caja de la cabecera, el marco del cuerpo, las
+    // rayas entre columnas y la sombra— viene pintado en el papel y se queda
+    // tal cual. Sólo desaparece el TEXTO de las filas de muestra, caja a caja.
+    for (const zona of zonasDelTextoDelCuerpo(analisis, analisis.tabla)) {
+      zonas.push({ zona, clase: 'tablaTexto' });
+    }
+  } else if (analisis.tabla) {
     // La tabla se borra entera, cabecera incluida: la vuelve a pintar pdfme
     // para que los títulos de columna se repitan en las páginas siguientes.
     // Se deja un pequeño margen bajo la última fila para llevarse la última
     // línea partida de una descripción que envuelve a dos líneas.
     zonas.push({
-      x: analisis.tabla.x,
-      y: analisis.tabla.y,
-      ancho: analisis.tabla.ancho,
-      alto: analisis.tabla.altoTotal + analisis.tabla.altoFila * 0.6,
+      zona: {
+        x: analisis.tabla.x,
+        y: analisis.tabla.y,
+        ancho: analisis.tabla.ancho,
+        alto: analisis.tabla.altoTotal + analisis.tabla.altoFila * 0.6,
+      },
+      clase: 'tabla',
     });
-
   }
 
   // Las cifras que el cuadro de desglose traía escritas, UNA A UNA.
@@ -208,10 +233,16 @@ export function zonasABorrar(analisis: AnalisisPdf): Zona[] {
   // Tapando cifra a cifra, el impreso queda intacto y sólo desaparece lo que
   // había escrito, que es exactamente lo que hace falta.
   for (const rejilla of analisis.rejillas) {
-    zonas.push(...rejilla.celdasMuestra.map(c => ({ x: c.x, y: c.y, ancho: c.ancho, alto: c.alto })));
+    zonas.push(...rejilla.celdasMuestra.map(c => ({
+      zona: { x: c.x, y: c.y, ancho: c.ancho, alto: c.alto },
+      clase: 'celda' as const,
+    })));
   }
 
-  zonas.push(...analisis.zonasExtra.map(z => ({ x: z.x, y: z.y, ancho: z.ancho, alto: z.alto })));
+  zonas.push(...analisis.zonasExtra.map(z => ({
+    zona: { x: z.x, y: z.y, ancho: z.ancho, alto: z.alto },
+    clase: 'extra' as const,
+  })));
 
   // Un poco de holgura alrededor de cada campo, y AL FINAL.
   //
@@ -237,18 +268,71 @@ export function zonasABorrar(analisis: AnalisisPdf): Zona[] {
   //
   // Con la letra de 9 puntos que llevan casi todos los impresos sale medio
   // milímetro, que es lo que asoma el trazo, y no dos.
-  return ajustarAlTexto(zonas, analisis).map((zona, indice) => {
-    if (indice >= deCampos) return zona;
+  const ajustadas = ajustarAlTexto(
+    zonas.map(z => z.zona), analisis,
+    // El texto de una tabla conservada ya viene medido a la caja de cada
+    // dato: estirarlo sólo lo acercaría a lo que hay en la fila de al lado.
+    zonas.map(z => z.clase !== 'tablaTexto'),
+  );
+  return zonas.map((z, indice) => {
+    const zona = ajustadas[indice];
+    if (indice >= deCampos) return { zona, clase: z.clase };
     const cuerpo = (camposABorrar[indice].tamano || 9) * PT_A_MM;
     const lateral = Math.max(0.35, cuerpo * 0.15);
     const vertical = Math.max(0.15, cuerpo * 0.06);
     return {
-      x: zona.x - lateral,
-      y: zona.y - vertical,
-      ancho: zona.ancho + lateral * 2,
-      alto: zona.alto + vertical * 2,
+      zona: {
+        x: zona.x - lateral,
+        y: zona.y - vertical,
+        ancho: zona.ancho + lateral * 2,
+        alto: zona.alto + vertical * 2,
+      },
+      clase: z.clase,
     };
   });
+}
+
+type ClaseZona = 'campo' | 'imagen' | 'tabla' | 'tablaTexto' | 'celda' | 'extra';
+interface ZonaClasificada { zona: Zona; clase: ClaseZona }
+
+/**
+ * Los textos de las filas de muestra de una tabla cuyo diseño se conserva.
+ *
+ * Se toman del propio PDF —cada texto con su caja— y no de un rectángulo del
+ * tamaño de la tabla: así sobreviven el marco, los divisores y la sombra, que
+ * es justo lo que el rectángulo se llevaba por delante.
+ */
+function zonasDelTextoDelCuerpo(analisis: AnalisisPdf, tabla: NonNullable<AnalisisPdf['tabla']>): Zona[] {
+  const marco = tabla.marco;
+  if (!marco) return [];
+  return analisis.pagina.items
+    .filter(i =>
+      i.texto.trim() !== ''
+      && i.y >= marco.cuerpoY - 0.5
+      && i.y + i.alto <= marco.cuerpoYFin + 0.5
+      && i.x >= tabla.x - 1
+      && i.x + i.ancho <= tabla.x + tabla.ancho + 3)
+    .map(i => ({ x: i.x - 0.25, y: i.y - 0.12, ancho: i.ancho + 0.5, alto: i.alto + 0.24 }));
+}
+
+/**
+ * Qué se borra del calco y de qué manera. `zonasABorrar` es lo mismo en plano.
+ *
+ * Los campos, el texto de una tabla conservada y las cifras de las rejillas se
+ * borran «finos»: sólo su trazo, respetando las rayas que los cruzan y los
+ * textos de alrededor. Lo que el usuario tapa a mano, una imagen y la tabla
+ * que se rehace entera se tapan de un golpe, como siempre.
+ */
+export function planDeBorrado(analisis: AnalisisPdf): PlanBorrado {
+  const clasificadas = zonasClasificadas(analisis);
+  const enteras = clasificadas.filter(c => c.clase === 'tabla' || c.clase === 'extra' || c.clase === 'imagen').map(c => c.zona);
+  const finas = clasificadas.filter(c => c.clase === 'campo' || c.clase === 'tablaTexto' || c.clase === 'celda').map(c => c.zona);
+  const textos = analisis.pagina.items.map(i => ({ x: i.x, y: i.y, ancho: i.ancho, alto: i.alto }));
+  return { enteras, finas, protegidas: textosProtegidos(textos, clasificadas.map(c => c.zona)) };
+}
+
+export function zonasABorrar(analisis: AnalisisPdf): Zona[] {
+  return zonasClasificadas(analisis).map(c => c.zona);
 }
 
 /** Un punto tipográfico en milímetros. */
@@ -263,10 +347,11 @@ const PT_A_MM = 25.4 / 72;
  * una fila de desglose, queda la mitad superior borrada y la inferior
  * impresa. Es el defecto que más delata que la factura está «parcheada».
  */
-function ajustarAlTexto(zonas: Zona[], analisis: AnalisisPdf): Zona[] {
+function ajustarAlTexto(zonas: Zona[], analisis: AnalisisPdf, ajustar?: boolean[]): Zona[] {
   const segmentos = analisis.pagina.lineas.flatMap(l => l.segmentos);
 
-  return zonas.map(zona => {
+  return zonas.map((zona, indiceZona) => {
+    if (ajustar && !ajustar[indiceZona]) return zona;
     const { x } = zona;
     let { y } = zona;
     const derecha = zona.x + zona.ancho;
@@ -292,6 +377,6 @@ function ajustarAlTexto(zonas: Zona[], analisis: AnalisisPdf): Zona[] {
 }
 
 export function compilar(sesion: SesionAnalisis): ResultadoCompilacion {
-  const fondo = construirCalco(sesion.pagina, zonasABorrar(sesion.analisis));
+  const fondo = construirCalcoConPlan(sesion.pagina, planDeBorrado(sesion.analisis));
   return compilarPlantilla(sesion.analisis, { fondo, archivoOrigen: sesion.nombreArchivo, oficio: sesion.oficio });
 }

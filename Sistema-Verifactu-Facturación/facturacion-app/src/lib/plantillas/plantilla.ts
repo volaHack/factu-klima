@@ -54,7 +54,9 @@ import { COLUMNAS_LINEAS, esColumnaPersonalizada, TABLA_LINEAS } from './contrat
 import { columnasPorDefecto } from './deteccion';
 import { recuentosReparados, repararColumnas } from './columnasCajas';
 import { formatoVigente } from './rotuloTipo';
-import { limpiarPresentacion, type Presentacion } from './presentacion';
+import type { FamiliaSans } from './fuentes';
+import { estiloDeFilas, tablaConservada } from './tablaFiel';
+import { limpiarPresentacion, presentar, type Presentacion } from './presentacion';
 import { contenidoParaPdfme, marcadoresDesconocidos } from './textoConDatos';
 import type {
   AnalisisPdf,
@@ -109,6 +111,34 @@ function nombreDeFuente(campo: { serif: boolean; negrita: boolean; cursiva: bool
   if (campo.negrita) return FUENTES.sansNegrita;
   if (campo.cursiva) return FUENTES.sansCursiva;
   return FUENTES.sans;
+}
+
+/** Arial y sus gemelas métricas: lo que dice el PDF cuando el impreso va en Arial/Helvetica. */
+const RE_FUENTE_ARIAL = /(arial|helvetica|liberation\s?sans|arimo|nimbus\s?sans|swiss)/i;
+
+/**
+ * Qué tipografía de palo seco lleva un documento: la de siempre (Roboto) o
+ * Liberation Sans, que mide igual que Arial/Helvetica.
+ *
+ * Casi todos los programas de gestión imprimen en Arial o Helvetica. Con una
+ * letra más ancha cada texto ocupa más que en el original, y se nota donde
+ * más duele: una descripción salta de renglón donde no saltaba y la tabla se
+ * sale de su recuadro. Si la mayoría del texto de palo seco del PDF va en una
+ * de esas dos, se usa la que tiene sus mismas medidas.
+ *
+ * Una factura hecha desde cero (sin PDF) no tiene textos que mirar y se queda
+ * con Roboto, que es como se diseñó.
+ */
+export function familiaSansDeItems(items: { fuente: string; serif: boolean }[]): FamiliaSans {
+  const sans = items.filter(i => !i.serif);
+  if (sans.length === 0) return 'roboto';
+  const arial = sans.filter(i => RE_FUENTE_ARIAL.test(i.fuente)).length;
+  return arial / sans.length >= 0.6 ? 'arial' : 'roboto';
+}
+
+/** La familia de palo seco que pide una plantilla ya compilada. */
+export function familiaSansDePlantilla(plantilla: Template): FamiliaSans {
+  return (plantilla as unknown as { __familiaSans?: unknown }).__familiaSans === 'arial' ? 'arial' : 'roboto';
 }
 
 /** Nombre único y legible para cada campo dentro de la plantilla. */
@@ -403,6 +433,11 @@ function redondear(n: number): number {
  * siguiente. Lo que nunca ocurre es que algo se desplace.
  */
 function alturaHuecoTabla(analisis: AnalisisPdf, tabla: TablaDetectada): number {
+  // Con el diseño conservado el hueco es exactamente el del marco pintado en
+  // el calco: de la primera fila a la raya de abajo.
+  if (tablaConservada(tabla) && tabla.marco) {
+    return redondear(Math.max(tabla.marco.cuerpoYFin - tabla.marco.cuerpoY, 0.1));
+  }
   const { pagina } = analisis;
   const finDeLaMuestra = tabla.y + tabla.altoTotal;
   const debajo = [
@@ -440,9 +475,12 @@ function esquemaDeTabla(tabla: TablaDetectada, familia: 'sans' | 'serif', altura
   const masAncha = porcentajes.indexOf(Math.max(...porcentajes));
   porcentajes[masAncha] += 100 - suma;
 
-  const stylesColumna: Record<number, { alignment: string }> = {};
+  // El formato que lee pdfme 6: UN MAPA POR PROPIEDAD, `{ alignment: { 2: 'right' } }`.
+  // Antes se escribía `{ 2: { alignment: 'right' } }`, que pdfme no mira: las
+  // columnas de importes salían todas pegadas a la izquierda.
+  const stylesColumna: ColumnStylesPdfme = { alignment: {} };
   columnas.forEach((col, idx) => {
-    stylesColumna[idx] = { alignment: col.alineacion };
+    stylesColumna.alignment[idx] = col.alineacion;
   });
 
   const fuenteBase = familia === 'serif' ? FUENTES.serif : FUENTES.sans;
@@ -450,17 +488,56 @@ function esquemaDeTabla(tabla: TablaDetectada, familia: 'sans' | 'serif', altura
     ? (familia === 'serif' ? FUENTES.serifNegrita : FUENTES.sansNegrita)
     : fuenteBase;
 
+  // CON EL DISEÑO CONSERVADO la tabla no pinta nada suyo: ni cabecera ni
+  // bordes. La caja de la cabecera, el marco y las rayas entre columnas ya
+  // están en el calco, y volver a dibujarlos los doblaría.
+  const conservada = tablaConservada(tabla);
+
   const bordeCelda = {
     top: 0,
     right: 0,
-    bottom: tabla.estilo.bordeFilas,
+    bottom: conservada ? 0 : tabla.estilo.bordeFilas,
     left: 0,
   };
+
+  // El ritmo de las filas, si se midió sobre el papel: interlineado y relleno
+  // vertical que dan el mismo alto de fila que el impreso.
+  const ritmo = tabla.filas ? estiloDeFilas(tabla.filas, tabla.estilo.tamanoCuerpo) : null;
+  const rellenoCuerpo = ritmo
+    ? { top: ritmo.arriba, right: tabla.estilo.relleno[1], bottom: ritmo.abajo, left: tabla.estilo.relleno[3] }
+    : rellenoComoCaja(tabla.estilo.relleno);
+
+  const presentaciones = columnas.map(c => limpiarPresentacion(c.presentacion) ?? null);
+
+  // Con el diseño conservado, el relleno de cada columna es el que mide el
+  // impreso: sangrado por el lado al que se alinea, nada por el otro. Un
+  // relleno general obliga a quedarse con el menor, que es el que deja caber
+  // el código más largo, y el resto del texto sale corrido. (Lo lee pdfme
+  // gracias a `scripts/parchear-pdfme-tabla.mjs`; sin el parche se ignora y
+  // vale el relleno general de arriba.)
+  if (conservada && columnas.some(c => c.relleno !== undefined)) {
+    stylesColumna.padding = {};
+    const topBase = rellenoCuerpo.top;
+    const sumaVertical = rellenoCuerpo.top + rellenoCuerpo.bottom;
+    columnas.forEach((col, idx) => {
+      const r = col.relleno;
+      // Sin medir: el relleno general de la tabla.
+      const arriba = Math.max(0, topBase + (r?.desvioY ?? 0));
+      stylesColumna.padding![idx] = {
+        top: redondear(arriba),
+        // El alto de la fila no cambia: lo que sube el texto lo pierde por debajo.
+        bottom: redondear(Math.max(0, sumaVertical - arriba)),
+        right: r ? r.derecha : tabla.estilo.relleno[1],
+        left: r ? r.izquierda : tabla.estilo.relleno[3],
+      };
+    });
+  }
 
   return {
     name: TABLA_LINEAS,
     type: 'table',
-    position: { x: redondear(tabla.x), y: redondear(tabla.y) },
+    // Con el diseño conservado las filas arrancan en la primera línea del marco.
+    position: { x: redondear(tabla.x), y: redondear(conservada && tabla.marco ? tabla.marco.cuerpoY : tabla.y) },
     width: redondear(tabla.ancho),
     // La altura es de reserva, no la real: la ocupa cada factura según sus
     // líneas. Es la real de la tabla de muestra (ver `alturaReservaTabla`),
@@ -469,13 +546,14 @@ function esquemaDeTabla(tabla: TablaDetectada, familia: 'sans' | 'serif', altura
     // diseño, y sólo una tabla más larga que la de la muestra los empuja.
     height: alturaReserva,
     content: '[]',
-    showHead: tabla.estilo.mostrarCabecera !== false,
+    showHead: conservada ? false : tabla.estilo.mostrarCabecera !== false,
     // La cabecera se repite en cada página nueva: una factura de tres hojas
-    // sin títulos de columna en la segunda no hay quien la lea.
-    repeatHead: true,
+    // sin títulos de columna en la segunda no hay quien la lea. (Con el
+    // diseño conservado la cabecera está en el calco, que se repite sola.)
+    repeatHead: !conservada,
     head: columnas.map(c => c.cabecera || ''),
     headWidthPercentages: porcentajes.map(p => redondear(p)),
-    tableStyles: { borderColor: tabla.estilo.bordeColor, borderWidth: tabla.estilo.bordeAncho },
+    tableStyles: { borderColor: tabla.estilo.bordeColor, borderWidth: conservada ? 0 : tabla.estilo.bordeAncho },
     headStyles: {
       fontName: fuenteCabecera,
       alignment: 'left',
@@ -494,24 +572,83 @@ function esquemaDeTabla(tabla: TablaDetectada, familia: 'sans' | 'serif', altura
       alignment: 'left',
       verticalAlignment: 'top',
       fontSize: redondear(tabla.estilo.tamanoCuerpo),
-      lineHeight: 1.15,
+      lineHeight: ritmo ? ritmo.lineHeight : 1.15,
       characterSpacing: 0,
       fontColor: tabla.estilo.cuerpoTexto,
       backgroundColor: (!tabla.estilo.cuerpoFondo || tabla.estilo.cuerpoFondo === 'transparent' || tabla.estilo.cuerpoFondo === '#ffffff') ? '' : tabla.estilo.cuerpoFondo,
       borderColor: tabla.estilo.bordeColor,
       borderWidth: { ...bordeCelda },
-      padding: rellenoComoCaja(tabla.estilo.relleno),
+      padding: rellenoCuerpo,
       alternateBackgroundColor: (tabla.estilo.filaAlterna && tabla.estilo.filaAlterna !== 'transparent') ? tabla.estilo.filaAlterna : '',
     },
     columnStyles: stylesColumna,
     // Extensión propia: qué dato de la factura va en cada columna. pdfme
     // ignora lo que no conoce, y el generador lo usa para ordenar las celdas.
     __columnas: columnas.map(c => c.clave),
+    // Y cómo se presenta cada una (sin «€», con tantos decimales…). Sólo si
+    // alguna lleva formato propio.
+    ...(presentaciones.some(p => p !== null) ? { __presentacionesColumnas: presentaciones } : {}),
   } as unknown as Schema;
 }
 
 function rellenoComoCaja(relleno: [number, number, number, number]) {
   return { top: relleno[0], right: relleno[1], bottom: relleno[2], left: relleno[3] };
+}
+
+/** Lo que pdfme 6 lee en `columnStyles`: un mapa por propiedad y columna. */
+export interface ColumnStylesPdfme {
+  alignment: Record<number, string>;
+  /** Relleno propio de cada columna (lo lee pdfme con `parchear-pdfme-tabla.mjs`). */
+  padding?: Record<number, { top: number; right: number; bottom: number; left: number }>;
+}
+
+const ALINEACIONES_VALIDAS = new Set(['left', 'center', 'right']);
+
+type RellenoColumna = NonNullable<ColumnStylesPdfme['padding']>[number];
+
+/**
+ * El relleno propio de cada una de las `numCols` columnas, o `undefined` si la
+ * plantilla no lo trae. Sólo pasan las entradas de columnas que existen y con
+ * cuatro medidas finitas y no negativas: un valor roto no puede llegar a
+ * pdfme, que lo usaría tal cual para colocar el texto.
+ */
+export function rellenosDeColumnas(columnStyles: unknown, numCols: number): ColumnStylesPdfme['padding'] | undefined {
+  const entrada = (columnStyles && typeof columnStyles === 'object' ? columnStyles : {}) as Record<string, unknown>;
+  const mapa = entrada.padding;
+  if (!mapa || typeof mapa !== 'object' || Array.isArray(mapa)) return undefined;
+  const limpio: Record<number, RellenoColumna> = {};
+  for (const [clave, valor] of Object.entries(mapa as Record<string, unknown>)) {
+    const indice = Number(clave);
+    if (!Number.isInteger(indice) || indice < 0 || indice >= numCols) continue;
+    const caja = valor as Partial<Record<'top' | 'right' | 'bottom' | 'left', unknown>> | null;
+    if (!caja || typeof caja !== 'object') continue;
+    const lados = [caja.top, caja.right, caja.bottom, caja.left];
+    if (!lados.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0)) continue;
+    limpio[indice] = { top: caja.top as number, right: caja.right as number, bottom: caja.bottom as number, left: caja.left as number };
+  }
+  return Object.keys(limpio).length > 0 ? limpio : undefined;
+}
+
+/**
+ * La alineación de cada una de las `numCols` columnas, venga `columnStyles`
+ * como venga:
+ *   - `{ alignment: { 2: 'right' } }`  (pdfme 6, el que se escribe ahora)
+ *   - `{ alignment: ['left', 'right'] }`
+ *   - `{ 2: { alignment: 'right' } }`  (el de las plantillas guardadas antes)
+ * Lo que falte o no sea una alineación conocida queda a la izquierda.
+ */
+export function alineacionesDeColumnas(columnStyles: unknown, numCols: number): Record<number, string> {
+  const entrada = (columnStyles && typeof columnStyles === 'object' ? columnStyles : {}) as Record<string, unknown>;
+  const porPropiedad = entrada.alignment;
+  const salida: Record<number, string> = {};
+  for (let i = 0; i < numCols; i++) {
+    let valor: unknown;
+    if (Array.isArray(porPropiedad)) valor = porPropiedad[i];
+    else if (porPropiedad && typeof porPropiedad === 'object') valor = (porPropiedad as Record<string, unknown>)[i];
+    if (valor === undefined) valor = (entrada[i] as { alignment?: unknown } | undefined)?.alignment;
+    salida[i] = typeof valor === 'string' && ALINEACIONES_VALIDAS.has(valor) ? valor : 'left';
+  }
+  return salida;
 }
 
 /** Tabla de reserva cuando el PDF no traía ninguna reconocible. */
@@ -639,7 +776,9 @@ export function compilarPlantilla(
     .filter(l => !campos.some(c => solapan(c, l)))
     .map(l => ({ x: l.x, y: l.y, ancho: l.ancho, alto: l.alto }));
 
-  const limiteTabla = tabla.y;
+  // Dónde arranca el hueco de la tabla: su cabecera, o la primera fila si la
+  // cabecera y el marco se conservan en el calco.
+  const limiteTabla = tablaConservada(tabla) && tabla.marco ? tabla.marco.cuerpoY : tabla.y;
   const alturaHueco = alturaHuecoTabla(analisis, tabla);
 
   const estaticos: Schema[] = [];
@@ -711,6 +850,9 @@ export function compilarPlantilla(
     // Cómo se presenta cada campo con formato propio. Se resuelve al
     // imprimir (`construirEntrada`), con el dato de cada factura.
     __presentaciones: presentaciones,
+    // La tipografía de palo seco, sólo cuando no es la de siempre: las
+    // plantillas en Roboto no llevan marca y siguen igual.
+    ...(familiaSansDeItems(pagina.items) === 'arial' ? { __familiaSans: 'arial' } : {}),
   } as Template;
 
   const avisos = [...analisis.avisos, ...avisosDelQr(campos, analisis, tabla)];
@@ -768,6 +910,21 @@ export function calcoDePlantilla(plantilla: Template): string | null {
   if (!base || typeof base !== 'object' || !('staticSchema' in base)) return null;
   const calco = (base.staticSchema ?? []).find(e => e.name === '__calco');
   return calco?.content ?? null;
+}
+
+/**
+ * Cómo se presenta cada columna de la tabla de líneas (sin «€», con tantos
+ * decimales…), en el orden de las columnas. `null` = tal cual llega.
+ */
+export function presentacionesDeColumnas(plantilla: Template): (Presentacion | null)[] {
+  for (const pagina of plantilla.schemas ?? []) {
+    for (const esquema of pagina) {
+      if (esquema.name !== TABLA_LINEAS) continue;
+      const guardadas = (esquema as unknown as { __presentacionesColumnas?: unknown }).__presentacionesColumnas;
+      if (Array.isArray(guardadas)) return guardadas.map(p => (p && typeof p === 'object' ? p as Presentacion : null));
+    }
+  }
+  return [];
 }
 
 /** Columnas de la tabla de una plantilla ya compilada. */
@@ -977,20 +1134,18 @@ export function normalizarPlantilla(plantilla: Template): Template {
       esq.head = headArray;
       const numCols = Math.max(1, headArray.length);
 
-      // 1. Corregir columnStyles si viene como array { alignment: [...] } o desestructurado
-      let colStyles = (esq.columnStyles as Record<string, unknown>) ?? {};
-      if (Array.isArray((colStyles as { alignment?: unknown }).alignment)) {
-        const arr = (colStyles as { alignment: string[] }).alignment;
-        const map: Record<number, { alignment: string }> = {};
-        arr.forEach((a, i) => { map[i] = { alignment: a || 'left' }; });
-        colStyles = map;
-      }
-      const finalColStyles: Record<number, { alignment: string }> = {};
-      for (let i = 0; i < numCols; i++) {
-        const item = colStyles[i] as { alignment?: string } | undefined;
-        finalColStyles[i] = { alignment: item?.alignment || 'left' };
-      }
-      esq.columnStyles = finalColStyles;
+      // 1. La alineación de cada columna, en el formato que lee pdfme 6
+      //    (`{ alignment: { 2: 'right' } }`). Se aceptan los tres que ha
+      //    habido: el bueno, el de array, y el viejo `{ 2: { alignment } }`
+      //    con el que se guardaron las plantillas anteriores. Ese último
+      //    pdfme no lo mira, así que sus columnas salían todas a la izquierda;
+      //    al leerlo aquí quedan corregidas sin que nadie rehaga nada.
+      //    Y el relleno propio de cada columna, si lo trae (ver `rellenosDeColumnas`).
+      const rellenos = rellenosDeColumnas(esq.columnStyles, numCols);
+      esq.columnStyles = {
+        alignment: alineacionesDeColumnas(esq.columnStyles, numCols),
+        ...(rellenos ? { padding: rellenos } : {}),
+      };
 
       // 2. Garantizar headWidthPercentages
       if (!Array.isArray(esq.headWidthPercentages) || (esq.headWidthPercentages as number[]).length !== numCols) {
@@ -1244,7 +1399,8 @@ export function materializarRejillas(
         // Una columna sin asignar —las retenciones, un dato del negocio que
         // no es nuestro— se queda en blanco a propósito.
         if (!columna.clave) continue;
-        const valor = filas[i][columna.clave] ?? '';
+        // Con el formato del impreso: «109,03» y no «109,03 €», «3,0» y no «3%».
+        const valor = presentar(filas[i][columna.clave] ?? '', columna.presentacion);
         if (!valor) continue;
         estaticos.push(casillaDeRejilla(
           `${PREFIJO_REJILLA}${rejilla.id}_${i}_${columna.clave}`,
@@ -1297,12 +1453,19 @@ function casillaDeRejilla(
   // comería la mitad de la altura disponible.
   const aireV = Math.min(tamano * PT_A_MM * 0.22, alto / 4);
 
+  // Con el relleno medido sobre el papel (ver `rejillaFiel.ts`) la casilla
+  // arranca donde arranca el texto del impreso; los títulos no lo usan, van
+  // centrados en su casilla.
+  const medido = !esTitulo ? columna.relleno : undefined;
+  const aireIzquierdo = medido ? medido.izquierda : aire;
+  const aireDerecho = medido ? medido.derecha : aire;
+
   return {
     name: nombre,
     type: 'text',
     content: valor,
-    position: { x: redondear(columna.x + aire), y: redondear(y + aireV) },
-    width: redondear(Math.max(1, columna.ancho - aire * 2)),
+    position: { x: redondear(columna.x + aireIzquierdo), y: redondear(y + aireV) },
+    width: redondear(Math.max(1, columna.ancho - aireIzquierdo - aireDerecho)),
     height: redondear(Math.max(1, alto - aireV * 2)),
     fontName: nombreDeFuente({ ...rejilla, negrita: esTitulo || rejilla.negrita }),
     fontSize: redondear(tamano),

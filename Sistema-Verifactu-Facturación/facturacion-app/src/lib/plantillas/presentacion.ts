@@ -114,6 +114,17 @@ export function leerImporte(valor: string): Importe | null {
   return { valor: m[1] ? -numero : numero, moneda: Boolean(m[4]), decimales: decimales.length };
 }
 
+/** «3%», «5,0 %», «-2,5%»: el valor y cuántos decimales traía. */
+const RE_PORCENTAJE = /^(-?)\s*(\d+)(?:,(\d+))?\s*%$/;
+
+export function leerPorcentaje(valor: string): { valor: number; decimales: number } | null {
+  const m = RE_PORCENTAJE.exec(valor.replace(/ /g, ' ').trim());
+  if (!m) return null;
+  const numero = Number(`${m[2]}.${m[3] || '0'}`);
+  if (!Number.isFinite(numero)) return null;
+  return { valor: m[1] ? -numero : numero, decimales: (m[3] ?? '').length };
+}
+
 export function claseDe(valor: string): ClaseDato {
   if (!valor.trim()) return 'vacio';
   if (leerFecha(valor)) return 'fecha';
@@ -182,6 +193,27 @@ export function presentar(valor: string | undefined | null, p: Presentacion | un
   if (!presentacionActiva(p)) return original;
 
   if (!original) return p.siVacio ?? '';
+
+  // El «—» o el «-» solos son el «sin dato» con el que el programa rellena una
+  // casilla que no aplica (un descuento que no hay): cuenta como cero.
+  if (p.ocultarSiCero && (original === '—' || original === '-')) return p.siVacio ?? '';
+
+  // Un porcentaje: se puede escribir con otros decimales y sin el «%», que es
+  // como lo imprimen los impresos que ya lo traen en la cabecera de columna
+  // («IGIC»: 3,0).
+  const porcentaje = leerPorcentaje(original);
+  if (porcentaje) {
+    if (p.ocultarSiCero && porcentaje.valor === 0) return p.siVacio ?? '';
+    const toca = p.decimales !== undefined || p.simbolo === 'sin';
+    let cifra = original;
+    if (toca) {
+      const decimales = p.decimales ?? porcentaje.decimales;
+      const numero = escribirNumero(porcentaje.valor, decimales, false);
+      cifra = `${porcentaje.valor < 0 ? '-' : ''}${numero}${p.simbolo === 'sin' ? '' : '%'}`;
+    }
+    const conLetras = p.letras && p.letras !== 'tal' ? letrasDe(cifra, p.letras) : cifra;
+    return `${p.prefijo ?? ''}${conLetras}${p.sufijo ?? ''}`;
+  }
 
   let texto = original;
   const fecha = p.fecha ? leerFecha(original) : null;
