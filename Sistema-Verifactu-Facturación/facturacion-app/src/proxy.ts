@@ -5,6 +5,41 @@ import { parametrosDeError } from '@/lib/erroresDeAcceso';
 import { detectarAtaque } from '@/lib/seguridad/firmas';
 import { ipDe, ipsBloqueadas, registrarEvento } from '@/lib/seguridad/eventos';
 
+// CONTENT-SECURITY-POLICY CON NONCE (auditoría de seguridad, dic 2026)
+//
+// El nonce —nuevo en cada petición— firma los scripts legítimos (los de
+// Next y los dos guiones de tema de app/layout.tsx). Cualquier <script>
+// inyectado que no lo lleve queda bloqueado: es la defensa de verdad
+// contra XSS. 'strict-dynamic' deja que un script ya firmado cargue los
+// suyos sin tener que listar cada dominio. En desarrollo hace falta
+// 'unsafe-eval' porque React lo usa para depurar; en producción no.
+//
+// style-src mantiene 'unsafe-inline': React escribe estilos en el
+// atributo style y el nonce no cubre eso; aun así, bloquear scripts es
+// lo que corta el XSS. form-action, object-src, base-uri y
+// frame-ancestors cierran el resto.
+function cspConNonce(nonce: string, esAprobar: boolean): string {
+  const isDev = process.env.NODE_ENV === 'development';
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    // El portal /aprobar se puede incrustar en su propio dominio (casa
+    // con X-Frame-Options SAMEORIGIN); el resto, en ninguno.
+    `frame-ancestors ${esAprobar ? "'self'" : "'none'"}`,
+    "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.supabase.co",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com",
+    "frame-src 'self' https://checkout.stripe.com https://js.stripe.com https://hooks.stripe.com",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // DETECCIÓN DE ATAQUES (migración 061, /admin/seguridad)
   // Una IP bloqueada no pasa de aquí. Un escaneo (/.env, /wp-admin…) se
@@ -35,7 +70,27 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(canonicalUrl, { status: 308 });
   }
 
-  let response = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+
+  // El CSP con nonce sólo tiene sentido en páginas (HTML): las rutas /api
+  // devuelven JSON. El nonce viaja en las cabeceras de la PETICIÓN para
+  // que el render del servidor (app/layout.tsx) lo lea y Next lo aplique
+  // a sus propios scripts; y en la cabecera CSP de la petición, de donde
+  // Next lo extrae. En la RESPUESTA va al final, para que el navegador lo
+  // haga cumplir.
+  const esPagina = !pathname.startsWith('/api');
+  const nonce = esPagina
+    ? btoa(Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => String.fromCharCode(b)).join(''))
+    : '';
+  const csp = esPagina ? cspConNonce(nonce, pathname.startsWith('/aprobar')) : '';
+
+  const requestHeaders = new Headers(request.headers);
+  if (esPagina) {
+    requestHeaders.set('x-nonce', nonce);
+    requestHeaders.set('content-security-policy', csp);
+  }
+
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -47,7 +102,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
         },
         setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = NextResponse.next({ request: { headers: requestHeaders } });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -61,8 +116,6 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   const { data: claimsData } = await supabase.auth.getClaims();
   const isAuthenticated = !!claimsData?.claims?.sub;
-
-  const pathname = request.nextUrl.pathname;
 
   // Páginas públicas por diseño — la lista está en src/lib/publicRoutes.ts
   // porque AuthWrapper necesita exactamente la misma y se desincronizaron.
@@ -134,6 +187,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     const dashboardUrl = new URL('/dashboard', request.url);
     return NextResponse.redirect(dashboardUrl);
   }
+
+  // El navegador hace cumplir el CSP por esta cabecera de respuesta; el
+  // nonce casa con el que Next ha estampado en los scripts al renderizar.
+  if (esPagina) response.headers.set('content-security-policy', csp);
 
   return response;
 }
