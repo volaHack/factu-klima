@@ -654,7 +654,7 @@
    atajos, la barra pegada, el aviso del plan y la luz del marco; las
    tarjetas no se parten entre hojas y cada título viaja con lo suyo. */
 @media print {
-  .panel-secciones, .panel-cabeza-cta, .plan-aviso, .panel-cuerpo > .accesos,
+  .panel-secciones, .panel-cabeza-cta, .plan-aviso, .panel-cuerpo > .accesos, .panel-cuerpo > .accesos-estado,
   .resumen-correo, .chart-actions, .chart-enlace, .para-hoy-accion,
   .deudores-hoy .btn, .deudores-hoy-mas, .clientes-frios-acciones, .objetivo-editar,
   .objetivo-propuesta-acciones, .analisis-pestanas, .ultimas-movil,
@@ -943,7 +943,7 @@
 }
 /* Del esqueleto al panel: los bloques de «Hoy» llegan encadenados, en
    el orden en que se leen (cifras, Para hoy, atajos, objetivo). */
-.panel-cuerpo > :is(.cuentas-marco, .para-hoy, .accesos, .asesor-pareja) {
+.panel-cuerpo > :is(.cuentas-marco, .accesos-estado, .para-hoy, .accesos, .asesor-pareja) {
   animation: notifFilaLlega 520ms var(--ease-settle) backwards;
 }
 .panel-cuerpo > .para-hoy { animation-delay: 60ms; }
@@ -998,4 +998,121 @@
 
 @media print {
   .panel-secciones::after, .cuentas-destello, .objetivo-barra-hecho::after { display: none !important; }
+}
+
+/* ============================================================
+   CUADRÍCULAS ALINEADAS
+   ============================================================
+   Lo que va en dos columnas se pintaba como dos pilas independientes (o
+   como cajas pegadas arriba): cada una acababa donde acababa su contenido,
+   al lado de una tarjeta alta quedaba un hueco en blanco y los bordes de
+   abajo no coincidían. Ahora cada par de tarjetas es una FILA de una
+   rejilla: las dos miden lo mismo (manda la más alta) y lo que sobra dentro
+   de la más baja se reparte entre su contenido en vez de acabar como un
+   hueco al pie.
+
+   Al estirar una tarjeta se respeta esto:
+   · La gráfica NO crece. Nivo mide su caja y una caja flexible colapsa
+     (ver `.chart-plot` en globals.css): se centra en el espacio libre con
+     márgenes automáticos, entre la cabecera y la leyenda.
+   · Las listas regladas SÍ crecen: cada fila se reparte lo que sobra y su
+     contenido queda centrado entre sus dos filetes.
+   ============================================================ */
+
+/* --- Primera fila: las cifras y la AEAT, a la misma altura ---
+   La AEAT (ver `AccesosPanel`) tiene su propia celda a la derecha de las
+   cifras; los atajos empiezan una fila más abajo, a la altura de «Para hoy». */
+.panel-cuerpo > .accesos-estado {
+  grid-column: 2; grid-row: 1;
+  display: flex; flex-direction: column; align-self: stretch; min-width: 0;
+}
+.accesos-estado > :is(.aeat, .accesos-hoja) { flex: 1 1 auto; }
+.accesos-estado .aeat-pie { margin-top: auto; padding-top: 4px; }
+.panel-cuerpo:has(> .accesos-estado) > .cuentas-marco { display: flex; flex-direction: column; align-self: stretch; }
+.panel-cuerpo:has(> .accesos-estado) > .cuentas-marco > .cuentas { flex: 1 1 auto; }
+@media (min-width: 1181px) {
+  .panel-cuerpo:has(> .accesos-estado) > .accesos { grid-row: 2 / span 60; }
+}
+@media (max-width: 1180px) {
+  /* Una sola columna: la AEAT va tras «Para hoy», como cuando estaba dentro de los atajos. */
+  .panel-cuerpo > .accesos-estado { grid-column: 1; grid-row: auto; }
+}
+
+/* --- Parejas de tarjetas: una fila cada dos --- */
+.panel-pareja { align-items: stretch; }
+.panel-celda { position: relative; display: flex; flex-direction: column; min-width: 0; }
+/* La celda con el cursor encima pasa por delante de sus vecinas: cada celda
+   es su propio plano (la animación de entrada lo crea) y un aviso de gráfica
+   que asoma por debajo de su tarjeta quedaría tapado por la fila siguiente. */
+.panel-celda:is(:hover, :focus-within) { z-index: 2; }
+.panel-celda--ancha { grid-column: 1 / -1; container: celda / inline-size; }
+.panel-celda > .chart-card { flex: 1 1 auto; display: flex; flex-direction: column; }
+.panel-celda > .chart-card > :is(.chart-header, .chart-legend) { flex: none; }
+.panel-celda > .chart-card > .chart-plot { margin-block: auto; }
+.panel-celda > .chart-card > .chart-empty { flex: 1 1 auto; }
+
+/* Fichas de lista: las filas se reparten el alto que sobra. El `min-width: 0`
+   es lo que deja que el texto largo se corte con puntos suspensivos: como
+   hijo flexible de la fila, sin él la fila se ensancha y empuja el importe
+   y la flecha fuera de la tarjeta. */
+.panel-celda > .ficha-lista > .lista-reglada { flex: 1 1 auto; display: flex; flex-direction: column; }
+.panel-celda > .ficha-lista > .lista-reglada > li { flex: 1 1 auto; display: flex; min-width: 0; }
+.panel-celda > .ficha-lista > .lista-reglada > li > .lista-reglada-fila { flex: 1 1 auto; min-width: 0; }
+/* La frase de «nada pendiente» queda centrada en lo que sobra, bajo el filete. */
+.panel-celda > .ficha-lista > .ficha-vacia { flex: 1 1 auto; }
+
+/* Una tarjeta con leyenda que ocupa la fila entera: el donut a un lado y su
+   leyenda al otro. En vertical, con la leyenda debajo, el aro quedaba
+   perdido en medio de una tarjeta de 800 px. Las dos columnas de los
+   lados son vacías y se reparten el resto: aro y leyenda quedan juntos y
+   centrados, y la cabecera sigue ocupando el ancho entero de la tarjeta. */
+@container celda (min-width: 600px) {
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px) minmax(0, 340px) minmax(0, 1fr);
+    column-gap: 0; align-items: center; align-content: start;
+  }
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) > .chart-header { grid-column: 1 / -1; }
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) > .chart-plot { grid-column: 2; margin: 0; }
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) > .chart-legend {
+    grid-column: 3; margin: 0 0 0 var(--space-8); padding: 0; border-top: 0;
+    flex-direction: column; flex-wrap: nowrap; gap: var(--space-3);
+  }
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) > .chart-legend li { font-size: var(--text-sm); }
+  .panel-celda--ancha > .chart-card:has(> .chart-plot .donut-wrap) > .chart-legend .chart-legend-name { flex: 1; min-width: 0; }
+}
+
+/* --- Avisos y tendencias: dos por fila, a la misma altura --- */
+.tendencias-grid { align-items: stretch; }
+.tendencias-grid > .chart-card { display: flex; flex-direction: column; }
+.tendencias-grid > .chart-card > .chart-header { flex: none; }
+/* Lo que haya debajo de la cabecera (la frase de «todo bien» o la lista) se
+   reparte lo que sobra: las dos tarjetas de la fila acaban en el mismo filete. */
+.tendencias-grid > .chart-card > .chart-empty { flex: 1 1 auto; }
+.tendencias-grid > .chart-card > .stats-list { flex: 1 1 auto; display: flex; flex-direction: column; }
+.tendencias-grid > .chart-card > .stats-list > .stats-item { flex: 1 1 auto; }
+.tendencias-grid > .chart-card > .trend-columns { flex: 1 1 auto; align-items: stretch; }
+.tendencias-grid > .chart-card > .trend-columns > div { display: flex; flex-direction: column; min-width: 0; }
+.tendencias-grid > .chart-card > .trend-columns .stats-list { flex: 1 1 auto; display: flex; flex-direction: column; }
+.tendencias-grid > .chart-card > .trend-columns .stats-item { flex: 1 1 auto; }
+
+/* --- Análisis del negocio: las pestañas con dos tarjetas lado a lado ---
+   «Ritmo» tiene a un lado dos tarjetas apiladas y al otro el mapa de la
+   semana; «Cobros», dos gráficas gemelas cuya cabecera o leyenda no mide lo
+   mismo. Se estiran a la fila; la gráfica se queda de su tamaño y se centra. */
+.analisis-rejilla { align-items: stretch; }
+.analisis-rejilla > .chart-card,
+.analisis-rejilla > .stack > .chart-card { display: flex; flex-direction: column; }
+.analisis-rejilla > .stack > .chart-card { flex: 1 1 auto; }
+.analisis-rejilla .chart-card > :is(.chart-header, .chart-legend, .leyenda-rampa) { flex: none; }
+.analisis-rejilla .chart-card > .chart-plot { margin-block: auto; }
+.analisis-rejilla .chart-card > .chart-empty { flex: 1 1 auto; }
+
+/* --- Atajos en tablet: «Crear» y «Accesos» lado a lado, a la misma altura --- */
+.accesos-hoja { display: flex; flex-direction: column; }
+.accesos-hoja > .accesos-crear { flex: 1 1 auto; }
+.accesos-hoja > .accesos-lista { flex: 1 1 auto; display: flex; flex-direction: column; }
+.accesos-hoja > .accesos-lista > li { flex: 1 1 auto; display: flex; }
+.accesos-hoja > .accesos-lista > li > .accesos-fila { flex: 1 1 auto; }
+@media (min-width: 641px) and (max-width: 1180px) {
+  .panel-cuerpo > .accesos { align-items: stretch; }
 }
