@@ -23,6 +23,7 @@ import {
   Save, FilePlus, Star, Trash2, X,
 } from 'lucide-react';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PanelIA from '@/components/plantillas/PanelIA';
 import RevisorPlantilla, { type CambioAnalisis } from '@/components/plantillas/RevisorPlantilla';
 import { useToast } from '@/hooks/useToast';
 import { getCompanySettings, getInvoices } from '@/lib/storage';
@@ -511,6 +512,8 @@ export default function PlantillasPage() {
             </div>
           )}
         </div>
+
+        <PanelIA sesion={sesion} onCambiar={cambiarAnalisis} />
 
         <RevisorPlantilla analisis={sesion.analisis} onCambiar={cambiarAnalisis} admiteQr={algunoLlevaQr(aplicaA)} />
 
