@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const texto = await transcribir(audio);
+    const texto = await transcribir(audio, { usuario: user.id, funcion: 'voz' });
     return NextResponse.json({ texto });
   } catch (err) {
     const fallo = err instanceof FalloIA ? err : new FalloIA('rechazado', String(err));

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
+import { almacenEnMemoria } from './almacenEnMemoria';
+import { fijarAlmacen } from './presupuesto';
+
 import {
   configuracionIA,
   esCuotaAgotada,
@@ -15,14 +18,19 @@ import {
 
 const VARIABLES = ['IA_BASE_URL', 'IA_MODELO', 'IA_API_KEY', 'GEMINI_API_KEY', 'GEMINI_MODELO'];
 
+/** El gasto de estas pruebas se apunta a este usuario, en un presupuesto en memoria. */
+const CONTROL = { usuario: 'usuario-de-prueba', funcion: 'ayuda' as const };
+
 let original: Record<string, string | undefined>;
 
 beforeEach(() => {
+  fijarAlmacen(almacenEnMemoria());
   original = Object.fromEntries(VARIABLES.map(v => [v, process.env[v]]));
   for (const v of VARIABLES) delete process.env[v];
 });
 
 afterEach(() => {
+  fijarAlmacen(null);
   for (const v of VARIABLES) {
     if (original[v] === undefined) delete process.env[v];
     else process.env[v] = original[v];
@@ -189,7 +197,7 @@ describe('un fallo pasajero del proveedor no gasta el intento del usuario', () =
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).resolves.toBe('Pulsa F3.');
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).resolves.toBe('Pulsa F3.');
       expect(llamadas).toHaveLength(2);
     } finally {
       globalThis.fetch = original;
@@ -206,7 +214,7 @@ describe('un fallo pasajero del proveedor no gasta el intento del usuario', () =
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).rejects.toThrow(FalloIA);
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).rejects.toThrow(FalloIA);
       expect(llamadas).toBe(1);
     } finally {
       globalThis.fetch = original;
@@ -225,7 +233,7 @@ describe('un fallo pasajero del proveedor no gasta el intento del usuario', () =
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-contacto' });
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-contacto' });
       expect(llamadas).toBe(1);
     } finally {
       globalThis.fetch = original;
@@ -250,7 +258,7 @@ describe('un fallo pasajero del proveedor no gasta el intento del usuario', () =
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).resolves.toBe('Aquí está.');
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).resolves.toBe('Aquí está.');
       expect(llamadas).toBe(2);
     } finally {
       globalThis.fetch = original;
@@ -269,7 +277,7 @@ describe('un fallo pasajero del proveedor no gasta el intento del usuario', () =
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-contacto' });
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-contacto' });
       expect(llamadas).toBe(3);
     } finally {
       globalThis.fetch = original;
@@ -314,7 +322,7 @@ describe('quedarse sin cupo no es lo mismo que fallar', () => {
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-cuota' });
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).rejects.toMatchObject({ motivo: 'sin-cuota' });
       expect(llamadas).toBe(1);
     } finally {
       globalThis.fetch = original;
@@ -332,7 +340,7 @@ describe('quedarse sin cupo no es lo mismo que fallar', () => {
     }) as typeof fetch;
 
     try {
-      await expect(generarTexto({ instrucciones: 'da igual' })).resolves.toBe('Ya está.');
+      await expect(generarTexto({ control: CONTROL, instrucciones: 'da igual' })).resolves.toBe('Ya está.');
       expect(llamadas).toBe(2);
     } finally {
       globalThis.fetch = original;
