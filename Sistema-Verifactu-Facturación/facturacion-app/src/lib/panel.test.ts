@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  FICHAS, PANEL_POR_DEFECTO, alternarFicha, fichasDisponibles, fichasVisibles, mover,
-  type FichaId,
+  FICHAS, PANEL_POR_DEFECTO, alternarFicha, celdasDeLaPareja, colocar, fichasDisponibles, fichasVisibles, mover,
+  type Bloque, type FichaId,
 } from './panel';
 
 /**
@@ -124,5 +124,73 @@ describe('mover y alternar', () => {
   it('alternar pone la que falta y quita la que está', () => {
     expect(alternarFicha(['facturado_mes'], 'vencido')).toEqual(['facturado_mes', 'vencido']);
     expect(alternarFicha(['facturado_mes', 'vencido'], 'vencido')).toEqual(['facturado_mes']);
+  });
+});
+
+/**
+ * Las medianas se pintan en filas de una rejilla de dos columnas: las dos
+ * tarjetas de cada fila miden lo mismo y los bordes quedan alineados. Antes
+ * eran dos pilas independientes, y la que acababa antes dejaba un hueco en
+ * blanco al lado de la otra. Estas pruebas vigilan lo que hace posible eso:
+ * que las celdas salgan en el orden en que se leen y que ninguna fila
+ * se quede a medias.
+ */
+describe('celdasDeLaPareja', () => {
+  type Pareja = Extract<Bloque, { tipo: 'pareja' }>;
+  const ficha = (id: FichaId) => {
+    const f = FICHAS.find(x => x.id === id);
+    if (!f) throw new Error(`no existe la ficha ${id}`);
+    return f;
+  };
+  const MEDIANAS: FichaId[] = ['evolucion_ventas', 'reparto_estado', 'clientes_top', 'productos_top', 'formas_pago', 'facturado_cobrado'];
+  const parejaDe = (ids: FichaId[]): Pareja => {
+    const b = colocar(ids.map(ficha)).bloques[0];
+    if (b.tipo !== 'pareja') throw new Error('se esperaba una pareja');
+    return b;
+  };
+
+  it('para las pruebas, las seis elegidas son medianas', () => {
+    for (const id of MEDIANAS) expect(ficha(id).tamano).toBe('mediana');
+  });
+
+  it('salen en el orden elegido: izquierda y derecha, fila a fila', () => {
+    const ids = MEDIANAS.slice(0, 4);
+    expect(celdasDeLaPareja(parejaDe(ids)).map(c => c.id)).toEqual(ids);
+  });
+
+  it('con un número par de tarjetas, ninguna ocupa la fila entera', () => {
+    for (const n of [2, 4, 6]) {
+      expect(celdasDeLaPareja(parejaDe(MEDIANAS.slice(0, n))).every(c => !c.ancha)).toBe(true);
+    }
+  });
+
+  it('con un número impar, la última ocupa la fila entera y sólo ella', () => {
+    for (const n of [3, 5]) {
+      const celdas = celdasDeLaPareja(parejaDe(MEDIANAS.slice(0, n)));
+      expect(celdas.map(c => c.ancha)).toEqual(celdas.map((_, i) => i === n - 1));
+    }
+  });
+
+  it('una sola tarjeta ocupa la fila entera: no deja media fila vacía', () => {
+    expect(celdasDeLaPareja(parejaDe(['evolucion_ventas']))).toEqual([{ id: 'evolucion_ventas', ancha: true }]);
+  });
+
+  it('no pierde ni repite ninguna, sea cual sea el número', () => {
+    for (let n = 1; n <= MEDIANAS.length; n++) {
+      const ids = MEDIANAS.slice(0, n);
+      expect(celdasDeLaPareja(parejaDe(ids)).map(c => c.id)).toEqual(ids);
+    }
+  });
+
+  it('una ficha grande corta el reparto y cada tramo se coloca aparte', () => {
+    const { bloques } = colocar(['evolucion_ventas', 'reparto_estado', 'clientes_top', 'ultimas_facturas', 'productos_top', 'formas_pago'].map(id => ficha(id as FichaId)));
+    expect(bloques.map(b => b.tipo)).toEqual(['pareja', 'grande', 'pareja']);
+    const [antes, , despues] = bloques as [Pareja, Bloque, Pareja];
+    expect(celdasDeLaPareja(antes)).toEqual([
+      { id: 'evolucion_ventas', ancha: false }, { id: 'reparto_estado', ancha: false }, { id: 'clientes_top', ancha: true },
+    ]);
+    expect(celdasDeLaPareja(despues)).toEqual([
+      { id: 'productos_top', ancha: false }, { id: 'formas_pago', ancha: false },
+    ]);
   });
 });

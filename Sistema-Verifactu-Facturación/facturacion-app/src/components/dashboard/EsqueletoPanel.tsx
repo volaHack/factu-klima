@@ -54,8 +54,12 @@ export default function EsqueletoPanel() {
           ))}
         </div>
 
-        <aside className="accesos" aria-hidden="true">
+        {/* El estado de la AEAT, en su celda junto a las cifras (ver `AccesosPanel`). */}
+        <div className="accesos-estado" aria-hidden="true">
           <div className="accesos-hoja esq-hoja"><L w={120} h={12} /><L w="90%" /><L w="70%" /></div>
+        </div>
+
+        <aside className="accesos" aria-hidden="true">
           <div className="accesos-hoja">
             <div className="accesos-titulo"><L w={48} h={10} /></div>
             <div className="accesos-crear">

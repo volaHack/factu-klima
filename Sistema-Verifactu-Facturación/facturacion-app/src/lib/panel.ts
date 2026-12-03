@@ -187,8 +187,8 @@ export function mover(panel: FichaId[], id: FichaId, direccion: -1 | 1): FichaId
  * orden elegido. Las tarjetas grandes ocupan todo el ancho y cortan donde
  * estén. Las medianas, entre corte y corte, se reparten en dos columnas por
  * turnos: la 1.ª a la izquierda, la 2.ª a la derecha, la 3.ª a la izquierda…
- * Así se lee en el orden elegido, de izquierda a derecha y de arriba abajo,
- * sin huecos entre tarjetas de distinto alto.
+ * Así se lee en el orden elegido, de izquierda a derecha y de arriba abajo.
+ * Cómo se pintan, en filas que se alinean, lo cuenta `celdasDeLaPareja`.
  */
 export type Bloque = { tipo: 'grande'; id: FichaId } | { tipo: 'pareja'; izquierda: FichaId[]; derecha: FichaId[] };
 
@@ -208,6 +208,30 @@ export function colocar(fichas: Ficha[]): { cifras: FichaId[]; bloques: Bloque[]
     (n++ % 2 === 0 ? actual.izquierda : actual.derecha).push(f.id);
   }
   return { cifras, bloques };
+}
+
+/**
+ * LAS TARJETAS DE UNA PAREJA, EN FILAS
+ *
+ * `colocar` reparte las medianas a izquierda y derecha por turnos, y eso es
+ * justo el orden de lectura: izquierda, derecha, izquierda, derecha… Pintadas
+ * como dos pilas independientes, cada columna acababa a su altura y la más
+ * corta dejaba un hueco en blanco al lado de la más larga. Pintadas como
+ * filas de una rejilla (esta función), las dos tarjetas de cada fila miden
+ * lo mismo y los bordes quedan alineados.
+ *
+ * Si el número de tarjetas es impar, la última se quedaría sola en media
+ * fila con el otro medio vacío: ocupa la fila entera (`ancha`).
+ */
+export function celdasDeLaPareja(bloque: Extract<Bloque, { tipo: 'pareja' }>): { id: FichaId; ancha: boolean }[] {
+  const celdas: { id: FichaId; ancha: boolean }[] = [];
+  const filas = Math.max(bloque.izquierda.length, bloque.derecha.length);
+  for (let k = 0; k < filas; k++) {
+    if (bloque.izquierda[k]) celdas.push({ id: bloque.izquierda[k], ancha: false });
+    if (bloque.derecha[k]) celdas.push({ id: bloque.derecha[k], ancha: false });
+  }
+  if (celdas.length % 2 === 1) celdas[celdas.length - 1].ancha = true;
+  return celdas;
 }
 
 /** Pone o quita una ficha del panel. Al ponerla, va al final. */

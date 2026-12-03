@@ -5058,9 +5058,7 @@ a:focus-visible {
    ancho real del panel (con el menú abierto o plegado), no de la ventana. */
 @media (min-width: 1181px) {
   @container panel-cuerpo (max-width: 1060px) {
-    .panel-pareja { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
-    .panel-pareja > .stack { display: contents; }
-    .panel-pareja > .stack > *, .panel-pareja > .stack > * > * { width: 100%; }
+    .panel-pareja { grid-template-columns: minmax(0, 1fr); }
     .tendencias-grid { grid-template-columns: minmax(0, 1fr); }
   }
 }
@@ -14249,17 +14247,13 @@ body {
 .panel-bloque { margin-top: var(--space-4); }
 .ficha-vacia { margin: 0; padding: var(--space-2) 0; font-size: var(--text-sm); color: var(--text-muted); }
 .ficha-mas { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--text-muted); }
+/* En el móvil cada ficha ocupa la fila entera. Las celdas ya vienen en el
+   orden en que se leen (ver `celdasDeLaPareja`): con una sola columna no
+   hace falta reordenar nada. Las alturas y la alineación de las filas están
+   en estilos/panel.css («Cuadrículas alineadas»). */
 @media (max-width: 1024px) {
-  /* `.charts-grid` alinea al principio (align-items: start); en columna eso
-     encogía cada tarjeta al ancho de su contenido y dejaba un hueco a la
-     derecha. En el móvil cada ficha ocupa la fila entera. */
-  .panel-pareja { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
-  .panel-pareja > .stack { display: contents; }
-  .panel-pareja > .stack > *, .panel-pareja > .stack > * > * { width: 100%; }
+  .panel-pareja { grid-template-columns: minmax(0, 1fr); }
 }
-/* Una tabla ancha (Últimas facturas) no puede ensanchar la columna: se
-   desplaza dentro de su tarjeta. */
-.panel-pareja > .stack, .panel-pareja > .stack > * { min-width: 0; max-width: 100%; }
 
 /* Impresora del TPV: el papel es de cada equipo (ver lib/tpv/impresion.ts). */
 .tpvt-impresora {

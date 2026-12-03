@@ -23,7 +23,7 @@ import { FirstStepsModal, FirstStepsData } from '@/components/onboarding/FirstSt
 import { VerifactuStatus } from '@/components/verifactu/VerifactuStatus';
 import AvisosTendencias from '@/components/dashboard/AvisosTendencias';
 import { evaluatePlanLimit } from '@/lib/planLimits';
-import { colocar, fichasVisibles, type FichaId } from '@/lib/panel';
+import { celdasDeLaPareja, colocar, fichasVisibles, type FichaId } from '@/lib/panel';
 import {
   abiertos, albaranesSinFacturar, bajoMinimos, borradores, cobradoMes, gastosMes, impuestosTrimestre, lotesCaducando,
   margenMes, obrasAbiertas, ordenesAtrasadas, paradoEnAlmacen, type Pendiente,
@@ -734,6 +734,9 @@ export default function DashboardPage() {
   // La conexión con la AEAT va en la columna de los atajos, no a todo el
   // ancho: es un estado que se consulta, no lo primero que hay que leer.
   const conAeat = visibles.some(f => f.id === 'estado_verifactu');
+  // Las cifras que se pintan: con ellas, el estado de la AEAT se pone a su
+  // lado y a su altura (ver `AccesosPanel`).
+  const cifrasPanel = cifras.map(datoCifra).filter((c): c is CifraPanel => c !== null);
   const bloquesCentro = bloques.filter(b => !(b.tipo === 'grande' && b.id === 'estado_verifactu'));
 
   // Las secciones del panel, en el orden en que salen en pantalla. Las
@@ -776,7 +779,7 @@ export default function DashboardPage() {
           estrechas los atajos van justo después de «Para hoy». */}
       <div className="panel-cuerpo" id="panel-hoy" tabIndex={-1}>
         {/* 1. ¿Cómo va mi negocio? Las cifras elegidas, en su orden. */}
-        <EstadoCuentas cifras={cifras.map(datoCifra).filter((c): c is CifraPanel => c !== null)} />
+        <EstadoCuentas cifras={cifrasPanel} />
 
         {/* 2. ¿Qué requiere mi atención? */}
         <ParaHoy
@@ -792,6 +795,7 @@ export default function DashboardPage() {
           productos={kpis.totalProducts}
           productosActivos={kpis.activeProducts}
           estadoAeat={conAeat ? <VerifactuStatus /> : undefined}
+          estadoAparte={cifrasPanel.length > 0}
         />
 
         {/* 4. ¿Llego a fin de mes, y a quién no he vuelto a ver? */}
@@ -819,13 +823,16 @@ export default function DashboardPage() {
               <div className="panel-bloque">{tarjeta(b.id)}</div>
             ) : b.derecha.length === 0 ? (
               // Una mediana sola entre dos grandes: a todo el ancho, sin media fila vacía.
-              <div className="panel-bloque">{tarjeta(b.izquierda[0])}</div>
+              <div className="panel-bloque panel-celda panel-celda--ancha">{tarjeta(b.izquierda[0])}</div>
             ) : (
-              // En el móvil las dos columnas se deshacen (`display: contents`) y
-              // `order` devuelve cada tarjeta a su puesto: 1, 2, 3… y no 1, 3, 5, 2, 4.
+              // Una rejilla de dos columnas con una fila por pareja: las dos
+              // tarjetas de cada fila miden lo mismo (ver `celdasDeLaPareja`).
+              // Van en el orden en que se leen, así que en el móvil, con una
+              // sola columna, no hace falta reordenar nada.
               <div className="charts-grid charts-grid--even panel-bloque panel-pareja">
-                <div className="stack">{b.izquierda.map((id, k) => <div key={id} style={{ order: 2 * k }}>{tarjeta(id)}</div>)}</div>
-                <div className="stack">{b.derecha.map((id, k) => <div key={id} style={{ order: 2 * k + 1 }}>{tarjeta(id)}</div>)}</div>
+                {celdasDeLaPareja(b).map(c => (
+                  <div key={c.id} className={`panel-celda${c.ancha ? ' panel-celda--ancha' : ''}`}>{tarjeta(c.id)}</div>
+                ))}
               </div>
             )}
           </Fragment>
