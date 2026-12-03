@@ -688,6 +688,28 @@ export const AYUDA_PAGINAS: AyudaPagina[] = [
     ],
   },
   {
+    ruta: '/cierre-dia',
+    titulo: 'Cierre del día',
+    paraQue: 'Cuadrar la caja al volver de la ruta: el efectivo, las transferencias y los albaranes firmados, sin repasar hojas.',
+    pasos: [
+      'Elige el día (sale hoy). Aparecen las facturas y albaranes emitidos ese día.',
+      'En «Cobrado en efectivo», toca la fila del cliente que no pagó: sale de lo esperado.',
+      'En «Contar la caja», pon cuántos billetes y monedas hay de cada uno: dice al momento si cuadra, falta o sobra.',
+      'En «Albaranes firmados», marca cada papel firmado que vuelve.',
+      'Pulsa «Copiar resumen» y mándalo a la oficina, o imprímelo.',
+    ],
+    saber: [
+      'No cambia ninguna factura: solo ayuda a cuadrar.',
+      'Las transferencias se listan para mirarlas luego en el banco o en Conciliación.',
+      'Lo marcado se guarda en este equipo, por día: puedes dejarlo a medias y seguir.',
+    ],
+    relacionadas: [
+      { ruta: '/tesoreria', texto: 'Cobros y pagos' },
+      { ruta: '/conciliacion', texto: 'Conciliación bancaria' },
+      { ruta: '/cierre', texto: 'Cierre del mes' },
+    ],
+  },
+  {
     ruta: '/listados-fiscales',
     titulo: 'Listados fiscales',
     paraQue: 'Los modelos de Hacienda calculados con tus datos: 303, 390, 347, 349, 130, 131, 111, 190 y, en Canarias, 420, 415 y 425.',
