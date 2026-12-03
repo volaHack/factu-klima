@@ -108,6 +108,7 @@ export const MENU: Rama[] = [
       { label: 'Facturas de venta rectificativas', ...doc('rectificativa', 'venta'), modulo: 'rectificativas' },
       { label: 'Abonos y devoluciones', lista: '/devoluciones', modulo: 'rectificativas' },
       { label: 'Cobros', lista: '/tesoreria?tab=cobros', nuevo: '/tesoreria?tab=cobros&nuevo=cobro' },
+      { label: 'Cierre del día', lista: '/cierre-dia' },
       { label: 'TPV (caja)', lista: '/tpv', requiere: 'tpv' },
       { label: 'Órdenes de trabajo', lista: '/ordenes-trabajo', modulo: 'ordenes_trabajo' },
       { label: 'Recordatorios de cobro', lista: '/recordatorios' },
