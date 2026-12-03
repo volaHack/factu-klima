@@ -34,6 +34,13 @@ export interface AccesosPanelProps {
   readonly productosActivos: number;
   /** El estado con la AEAT, si la empresa lo tiene puesto en su panel. */
   readonly estadoAeat?: ReactNode;
+  /**
+   * Pinta el estado de la AEAT en su propia celda, junto a las cifras de
+   * arriba, y no dentro de la columna de atajos. Así las dos tarjetas de la
+   * primera fila miden lo mismo y los atajos empiezan a la altura de «Para
+   * hoy». Sin cifras no hay con qué alinearla y se queda arriba de los atajos.
+   */
+  readonly estadoAparte?: boolean;
 }
 
 /**
@@ -43,7 +50,7 @@ export interface AccesosPanelProps {
  * buscarlo en el menú: crear lo de cada día, ir a la cartera y, si la
  * empresa lo quiere ver, cómo está la conexión con la AEAT.
  */
-export default function AccesosPanel({ modulos, clientesActivos, productos, productosActivos, estadoAeat }: AccesosPanelProps) {
+export default function AccesosPanel({ modulos, clientesActivos, productos, productosActivos, estadoAeat, estadoAparte = false }: AccesosPanelProps) {
   const crear = CREAR.filter(a => !a.requiere || tieneModulo(modulos, a.requiere));
   const cartera: { etiqueta: string; dato?: string; href: string; icono: LucideIcon }[] = [
     { etiqueta: 'Clientes', dato: `${clientesActivos} ${clientesActivos === 1 ? 'activo' : 'activos'}`, href: '/clientes?tipo=clientes', icono: Users },
@@ -53,41 +60,47 @@ export default function AccesosPanel({ modulos, clientesActivos, productos, prod
   ];
 
   return (
-    <aside className="accesos" aria-label="Atajos">
-      {estadoAeat}
+    <>
+      {/* El estado de la AEAT, en su propia celda, se estira hasta el alto
+          de las cifras que tiene al lado. Los atajos (que se quedan pegados
+          al bajar) empiezan justo debajo. */}
+      {estadoAparte && estadoAeat && <div className="accesos-estado">{estadoAeat}</div>}
+      <aside className="accesos" aria-label="Atajos">
+        {!estadoAparte && estadoAeat}
 
-      <section className="accesos-hoja" aria-labelledby="accesos-crear">
-        <h2 id="accesos-crear" className="accesos-titulo">Crear</h2>
-        <ul className="accesos-crear">
-          {crear.map(a => (
-            <li key={a.href}>
-              <Link href={a.href} className="accesos-crear-boton">
-                <a.icono size={16} aria-hidden="true" />
-                <span>{a.etiqueta}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section className="accesos-hoja" aria-labelledby="accesos-crear">
+          <h2 id="accesos-crear" className="accesos-titulo">Crear</h2>
+          <ul className="accesos-crear">
+            {crear.map(a => (
+              <li key={a.href}>
+                <Link href={a.href} className="accesos-crear-boton">
+                  <a.icono size={16} aria-hidden="true" />
+                  <span>{a.etiqueta}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <nav className="accesos-hoja" aria-labelledby="accesos-ir">
-        <h2 id="accesos-ir" className="accesos-titulo">Accesos</h2>
-        <ul className="accesos-lista">
-          {cartera.map(c => (
-            <li key={c.href}>
-              <Link href={c.href} className="accesos-fila">
-                <c.icono size={15} aria-hidden="true" />
-                <span className="accesos-fila-nombre">{c.etiqueta}</span>
-                {c.dato && <span className="accesos-fila-dato">{c.dato}</span>}
-                <ChevronRight size={14} aria-hidden="true" className="accesos-fila-flecha" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <Link href="/ajustes#panel-inicio" className="accesos-personalizar">
-          <Settings2 size={14} aria-hidden="true" /> Elegir qué se ve en este panel
-        </Link>
-      </nav>
-    </aside>
+        <nav className="accesos-hoja" aria-labelledby="accesos-ir">
+          <h2 id="accesos-ir" className="accesos-titulo">Accesos</h2>
+          <ul className="accesos-lista">
+            {cartera.map(c => (
+              <li key={c.href}>
+                <Link href={c.href} className="accesos-fila">
+                  <c.icono size={15} aria-hidden="true" />
+                  <span className="accesos-fila-nombre">{c.etiqueta}</span>
+                  {c.dato && <span className="accesos-fila-dato">{c.dato}</span>}
+                  <ChevronRight size={14} aria-hidden="true" className="accesos-fila-flecha" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href="/ajustes#panel-inicio" className="accesos-personalizar">
+            <Settings2 size={14} aria-hidden="true" /> Elegir qué se ve en este panel
+          </Link>
+        </nav>
+      </aside>
+    </>
   );
 }

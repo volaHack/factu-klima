@@ -112,12 +112,20 @@
 .deudores-hoy-mas { padding: 6px 0 0; font-size: var(--text-xs); }
 .deudores-hoy-mas a { color: var(--accent-500); }
 
-/* --- Hojas del asesor en el panel: objetivo y clientes fríos --- */
+/* --- Hojas del asesor en el panel: objetivo y clientes fríos ---
+   Las dos hojas de una fila miden lo mismo (si no, la más corta dejaba un
+   hueco en blanco debajo). El texto del objetivo se queda pegado a su
+   título: partirlo en dos, con un vacío en medio, leía peor que unos
+   milímetros de aire al pie. */
 .asesor-pareja {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  gap: var(--space-4); align-items: start;
+  gap: var(--space-4); align-items: stretch;
 }
 .asesor-pareja:empty { display: none; }
+.asesor-pareja > .asesor-hoja { display: flex; flex-direction: column; }
+.asesor-pareja > .asesor-hoja > .asesor-hoja-cabeza { flex: none; }
+.asesor-pareja > .clientes-frios > .clientes-frios-lista { flex: 1 1 auto; display: flex; flex-direction: column; }
+.asesor-pareja > .clientes-frios > .clientes-frios-lista > li { flex: 1 1 auto; }
 .asesor-hoja {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
