@@ -24,7 +24,8 @@ export const metadata: Metadata = {
   description:
     'Facturación, cobros y TPV en un solo programa, desde ' +
     `${PLANS[0].priceMonthly} €/mes. El programa completo en todos los planes —sellado Veri*Factu con QR, ` +
-    'envío a la AEAT, TPV, cobro online y modo sin conexión—. Sin permanencia y con dos meses gratis al año.',
+    'envío a la AEAT, TPV y cobro online—, que además se abre y se prepara sin conexión. ' +
+    'Sin permanencia y con dos meses gratis al año.',
   alternates: { canonical: '/precios' },
   openGraph: {
     title: 'Precios · KlimaFacturas',
