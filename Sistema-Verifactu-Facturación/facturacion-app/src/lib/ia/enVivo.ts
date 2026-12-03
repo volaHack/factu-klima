@@ -14,31 +14,44 @@
  * respuesta llega de una vez.
  */
 
-import { configuracionIA, cuerpoOpenAI, FalloIA, generarTexto, limpiarRespuesta, type PeticionIA } from './cliente';
+import {
+  configuracionIA, costeReservado, cuerpoOpenAI, esGratuita, FalloIA, generarTexto, limpiarRespuesta, type PeticionIA,
+} from './cliente';
+import {
+  creditosDeUso, estimarEntrada, estimarSalida, liquidarGasto, reservarGasto, reservaDe, type UsoTokens,
+} from './presupuesto';
 
 /**
  * Los trozos de texto de un búfer SSE de OpenAI. Devuelve lo que queda a
  * medias para juntarlo con lo siguiente que llegue.
  */
-export function trozosSSE(bufer: string): { trozos: string[]; resto: string; fin: boolean } {
+export function trozosSSE(bufer: string): { trozos: string[]; resto: string; fin: boolean; uso?: UsoTokens } {
   const normal = bufer.replace(/\r\n/g, '\n');
   const eventos = normal.split('\n\n');
   const resto = eventos.pop() ?? '';
   const trozos: string[] = [];
   let fin = false;
+  // El último trozo trae lo gastado, si el servidor lo da (ver `stream_options`).
+  let uso: UsoTokens | undefined;
   for (const evento of eventos) {
     for (const linea of evento.split('\n')) {
       if (!linea.startsWith('data:')) continue;
       const datos = linea.slice(5).trim();
       if (datos === '[DONE]') { fin = true; continue; }
       try {
-        const j = JSON.parse(datos) as { choices?: { delta?: { content?: unknown } }[] };
+        const j = JSON.parse(datos) as {
+          choices?: { delta?: { content?: unknown } }[];
+          usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+        };
         const t = j.choices?.[0]?.delta?.content;
         if (typeof t === 'string' && t) trozos.push(t);
+        const e = j.usage?.prompt_tokens;
+        const sa = j.usage?.completion_tokens;
+        if (typeof e === 'number' && typeof sa === 'number' && e >= 0 && sa >= 0) uso = { entrada: e, salida: sa };
       } catch { /* evento que no es JSON: se ignora */ }
     }
   }
-  return { trozos, resto, fin };
+  return { trozos, resto, fin, ...(uso ? { uso } : {}) };
 }
 
 /**
@@ -56,6 +69,16 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
   };
   if (config.proveedor === 'gemini' || p.imagenes?.length || p.json) return deUnaVez();
 
+  // Por trozos se habla con el servidor directamente, así que el gasto se
+  // controla AQUÍ (la de siempre, `generarTexto`, lo hace ella). Si se cae a
+  // la de siempre, se devuelve primero lo reservado para no contarlo dos veces.
+  const reserva = await reservarGasto(p.control, costeReservado(p, config), { gratuito: esGratuita(config) });
+  const entrada = estimarEntrada({ instrucciones: p.instrucciones });
+  const alternativa = async () => {
+    await liquidarGasto(reserva, 0);
+    return deUnaVez();
+  };
+
   let respuesta: Response;
   try {
     respuesta = await fetch(`${config.baseUrl}/chat/completions`, {
@@ -65,41 +88,48 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
         Accept: 'text/event-stream',
         ...(config.clave ? { Authorization: `Bearer ${config.clave}` } : {}),
       },
-      body: JSON.stringify({ ...cuerpoOpenAI(config, p), stream: true }),
+      body: JSON.stringify({ ...cuerpoOpenAI(config, p), stream: true, stream_options: { include_usage: true } }),
       signal: AbortSignal.timeout(Math.max(p.tiempoLimiteMs ?? 20_000, 60_000)),
     });
   } catch {
-    return deUnaVez();
+    return alternativa();
   }
   const tipo = respuesta.headers.get('content-type') ?? '';
   if (!respuesta.ok || !respuesta.body || !tipo.includes('event-stream')) {
     // El servidor no ha querido hablar por trozos: la de siempre.
     await respuesta.body?.cancel().catch(() => {});
-    return deUnaVez();
+    return alternativa();
   }
 
   const lector = respuesta.body.getReader();
   const decodificador = new TextDecoder();
   let bufer = '';
   let entero = '';
+  let uso: UsoTokens | undefined;
+  /** Lo gastado: lo que dice el servidor, o lo estimado por lo que ha entrado y salido. */
+  const gastado = () => (uso ? creditosDeUso(uso) : reservaDe(entrada, estimarSalida(entero)));
   try {
     for (;;) {
       const { value, done } = await lector.read();
       if (done) break;
       bufer += decodificador.decode(value, { stream: true });
-      const { trozos, resto, fin } = trozosSSE(bufer);
+      const { trozos, resto, fin, uso: usoTrozo } = trozosSSE(bufer);
       bufer = resto;
+      if (usoTrozo) uso = usoTrozo;
       for (const t of trozos) { entero += t; alTrozo(t); }
       if (fin) break;
     }
   } catch (err) {
     // Cortado a la mitad: si ya se ha enseñado algo, no se puede empezar
-    // de nuevo sin repetirlo; se avisa del fallo con lo que haya.
-    if (!entero) return deUnaVez();
+    // de nuevo sin repetirlo; se avisa del fallo con lo que haya, y lo que
+    // se haya gastado se cobra.
+    if (!entero) return alternativa();
+    await liquidarGasto(reserva, gastado());
     throw new FalloIA('sin-contacto', err instanceof Error ? err.message : String(err));
   } finally {
     lector.releaseLock();
   }
-  if (!entero.trim()) return deUnaVez();
+  if (!entero.trim()) return alternativa();
+  await liquidarGasto(reserva, gastado());
   return limpiarRespuesta(entero);
 }

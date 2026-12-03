@@ -125,6 +125,10 @@ describe('quién debe dinero', () => {
 describe('transcribir con reserva', () => {
   it('si el primer modelo falla, prueba el siguiente; sin saldo, para', async () => {
     const { transcribir } = await import('../ia/voz');
+    const { fijarAlmacen } = await import('../ia/presupuesto');
+    const { almacenEnMemoria } = await import('../ia/almacenEnMemoria');
+    fijarAlmacen(almacenEnMemoria());
+    const control = { usuario: 'usuario-de-prueba', funcion: 'voz' as const };
     const antes = { ...process.env };
     process.env.IA_BASE_URL = 'https://openrouter.ai/api/v1';
     process.env.IA_API_KEY = 'k';
@@ -138,15 +142,16 @@ describe('transcribir con reserva', () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: '¿Cuántas facturas tengo?' } }] }), { status: 200 });
     }) as typeof fetch;
     try {
-      await expect(transcribir('QUJD')).resolves.toBe('¿Cuántas facturas tengo?');
+      await expect(transcribir('QUJD', control)).resolves.toBe('¿Cuántas facturas tengo?');
       expect(pedidos).toEqual(['google/gemini-3.5-flash-lite', 'openai/gpt-audio-mini']);
 
       pedidos.length = 0;
       globalThis.fetch = (async () => new Response('{"error":{"message":"Insufficient credits"}}', { status: 402 })) as typeof fetch;
-      await expect(transcribir('QUJD')).rejects.toMatchObject({ motivo: 'sin-cuota' });
+      await expect(transcribir('QUJD', control)).rejects.toMatchObject({ motivo: 'sin-cuota' });
     } finally {
       globalThis.fetch = fetchOriginal;
       process.env = antes;
+      fijarAlmacen(null);
     }
   });
 });

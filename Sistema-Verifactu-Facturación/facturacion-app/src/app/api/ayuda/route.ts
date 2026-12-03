@@ -414,6 +414,8 @@ export async function POST(request: NextRequest) {
   }
 
   const peticion: PeticionIA = {
+    // Todo lo que gaste esta pregunta se apunta a este usuario (ver `lib/ia/presupuesto.ts`).
+    control: { usuario: user.id, funcion: 'ayuda' },
     instrucciones,
     // Poca creatividad: la misma duda dos veces tiene que dar la misma
     // respuesta, que es lo que permite fiarse de ella.
