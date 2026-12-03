@@ -1,0 +1,222 @@
+{
+  "id": "03-igic-yeray",
+  "titulo": "IVA en Canarias: el error de Yeray",
+  "serie": "ERROR",
+  "personaje": "personajes/yeray",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Eres autónomo en Canarias y pones *IVA* en tus facturas?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿IVA EN"
+          },
+          {
+            "t": "CANARIAS?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo en Lanzarote"
+      },
+      "sello": {
+        "texto": "ERROR",
+        "en": 6,
+        "x": 130,
+        "y": 770,
+        "rot": -9
+      },
+      "dinero": {
+        "n": 10,
+        "semilla": 4
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Yeray lo hizo *un año entero*. Hasta que un cliente le dijo: esto está mal.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "UN AÑO",
+            "en": 3
+          },
+          {
+            "t": "ENTERO",
+            "en": 5,
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "piensa",
+        "cambios": [
+          {
+            "en": 9,
+            "pose": "agobio"
+          }
+        ]
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo"
+      },
+      "sello": {
+        "texto": "MAL",
+        "en": 13,
+        "x": 130,
+        "y": 800,
+        "rot": 7
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "factura",
+      "fondo": "crudo",
+      "habla": "En Canarias no hay IVA. Se pone *IGIC*, y el tipo general es el *{7 %|siete por ciento}*.",
+      "emisor": "Yeray Reformas",
+      "mal": {
+        "l": "IVA 21 %",
+        "i": "54,60",
+        "total": "314,60"
+      },
+      "bien": {
+        "l": "IGIC 7 %",
+        "i": "18,20",
+        "total": "278,20"
+      },
+      "avisoMal": "¿IVA en Canarias?",
+      "avisoBien": "En Canarias es IGIC"
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "En una factura de {260 €|doscientos sesenta euros}, le estaba cobrando *{36,40 €|treinta y seis euros con cuarenta}* de más.",
+      "numeros": [
+        {
+          "pre": "COBRADO DE MÁS",
+          "texto": "36,40 €",
+          "post": "en una sola factura",
+          "en": 8
+        }
+      ],
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo"
+      },
+      "dinero": {
+        "n": 26,
+        "semilla": 11,
+        "en": 8
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "¿Ya te ha pasado? Haz una *factura rectificativa*, con el IGIC bien puesto, y vuelve a enviarla.",
+      "titulo": [
+        "¿YA TE",
+        "HA PASADO?"
+      ],
+      "items": [
+        {
+          "t": "Factura rectificativa",
+          "sub": "No borres la original"
+        },
+        {
+          "t": "Con IGIC, no IVA"
+        },
+        {
+          "t": "Y vuelve a enviarla"
+        }
+      ],
+      "marca": "check",
+      "paso": 2.5
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Con *Klima*, si tu empresa es de Canarias, el IGIC ya viene puesto.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "EL IGIC",
+            "en": 4,
+            "max": 110
+          },
+          {
+            "t": "YA VIENE PUESTO",
+            "en": 8,
+            "color": "#ffffff",
+            "max": 110
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturas para Canarias",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "*Guárdalo* y mándaselo a ese amigo que sigue poniendo IVA.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien aún pone IVA",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Ley 20/1991, de 7 de junio (régimen fiscal de Canarias): en Canarias no se aplica el IVA sino el IGIC. Ley 4/2012 de Canarias y normativa posterior: tipo general del IGIC del 7 %.",
+      "verificado": "2026-12-03",
+      "aviso": "Comprobar el tipo general del IGIC vigente el día de publicar (Agencia Tributaria Canaria)."
+    },
+    {
+      "texto": "Reglamento de facturación (RD 1619/2012), art. 15: una factura con errores (como un impuesto mal aplicado) se corrige con una factura rectificativa; la original no se borra.",
+      "verificado": "2026-12-03"
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Autónomo en Canarias y pones IVA en tus facturas? 🏝️\n\nEn Canarias no hay IVA: se pone IGIC, y el tipo general es el 7 %. En una factura de 260 € de base, poner IVA del 21 % en vez de IGIC son 36,40 € de más para tu cliente.\n\n✅ Si ya te pasó: factura rectificativa, con el IGIC bien puesto, y vuelve a enviarla. La original no se borra.\n\n🔖 Guárdalo y 📤 mándaselo a quien aún pone IVA.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Canarias #IGIC #Facturación #Lanzarote",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

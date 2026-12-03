@@ -301,25 +301,25 @@ async function compara(e, c) {
 async function factura(e, c) {
   const W = COL.w;
   const hCard = 790;
-  const yCard = centrar(c, hCard + 40, -10);
+  const yCard = centrar(c, hCard + 58, -10);
   const lineas = e.lineas ?? [['Mano de obra · 4 h', '160,00'], ['Material', '85,00'], ['Desplazamiento', '15,00']];
   const base = e.base ?? '260,00';
   const qr = pseudoQR(e.numero ?? '2026/0042');
   let html = `<div class="fac" id="${c.id}-f" data-rol="tarjeta" style="top:${yCard}px;height:${hCard}px;width:${W}px">
-    <div class="f-cab"><b>FACTURA</b><span>Nº ${esc(e.numero ?? '2026/0042')}<br>${esc(e.fecha ?? '03/12/2026')}</span></div>
-    <div class="f-par"><div><em>Emisor</em>${esc(e.emisor ?? 'Reformas Tinajo, S.L.')}<br>NIF B12345678</div><div><em>Cliente</em>${esc(e.cliente ?? 'Bar La Plaza')}<br>NIF B87654321</div></div>
-    <div class="f-tab"><div class="f-th"><span>Concepto</span><span>Importe</span></div>
+    <div class="f-cab" data-layout-ignore><b>FACTURA</b><span>Nº ${esc(e.numero ?? '2026/0042')}<br>${esc(e.fecha ?? '03/12/2026')}</span></div>
+    <div class="f-par" data-layout-ignore><div><em>Emisor</em>${esc(e.emisor ?? 'Reformas Tinajo, S.L.')}<br>NIF B12345678</div><div><em>Cliente</em>${esc(e.cliente ?? 'Bar La Plaza')}<br>NIF B87654321</div></div>
+    <div class="f-tab"><div class="f-th" data-layout-ignore><span>Concepto</span><span>Importe</span></div>
       ${lineas.map(([a, b], i) => `<div class="f-tr" style="top:${44 + i * 52}px"><span>${esc(a)}</span><span>${esc(b)} €</span></div>`).join('')}
     </div>
     <div class="f-base"><span>Base imponible</span><span>${esc(base)} €</span></div>
     <div class="f-imp" id="${c.id}-imal"><span>${esc(e.mal.l)}</span><span>${esc(e.mal.i)} €</span></div>
     <div class="f-imp" id="${c.id}-ibien"><span>${esc(e.bien.l)}</span><span>${esc(e.bien.i)} €</span></div>
     <div class="f-tot"><span>TOTAL</span><span class="tt" id="${c.id}-tmal">${esc(e.mal.total)} €</span><span class="tt" id="${c.id}-tbien">${esc(e.bien.total)} €</span></div>
-    <div class="f-pie"><div class="qr">${qr}</div><p>Veri*Factu<br><small>Factura verificable en la sede de la Agencia Tributaria</small></p></div>
+    <div class="f-pie"><div class="qr">${qr}</div><p>Veri*Factu</p></div>
     <div class="aro" id="${c.id}-aro"></div>
-    <div class="vis" id="${c.id}-vis">✓</div>
+    <div class="vis" id="${c.id}-vis" data-layout-ignore>✓</div>
   </div>`;
-  const yP = yCard + hCard - 70;
+  const yP = yCard + hCard - 40;
   const aMal = e.avisoMal ?? '¿IVA en Canarias?';
   const aBien = e.avisoBien ?? 'En Canarias es IGIC';
   html += `<div class="peg peg-mal" id="${c.id}-pm" data-rol="pegatina" style="top:${yP}px;left:${COL.x + 20}px;font-size:60px;line-height:64px;transform:rotate(-3deg)">${esc(aMal)}</div>`;
@@ -678,7 +678,7 @@ export const CSS_ESCENAS = `
 .f-pie p{font:700 28px/1.2 Plex}
 .f-pie small{font:400 22px/1.2 Plex;color:#6b5d63}
 .aro{position:absolute;left:18px;right:18px;top:512px;height:78px;border:7px solid #d6402c;border-radius:42px;transform-origin:center}
-.vis{position:absolute;right:20px;top:512px;width:78px;height:78px;border-radius:50%;background:#1f7a46;color:#fff;font:800 50px/78px Bric;text-align:center}
+.vis{position:absolute;right:-46px;top:512px;width:78px;height:78px;border-radius:50%;background:#1f7a46;color:#fff;font:800 50px/78px Bric;text-align:center}
 /* cadena */
 .blq{position:absolute;left:${COL.x}px;width:${COL.w}px;background:#fff;color:#16090f;border-radius:26px;box-shadow:0 14px 34px var(--sombra);z-index:2}
 .blq.mal{background:#fff1ee;box-shadow:0 0 0 7px #d6402c, 0 14px 34px var(--sombra)}
