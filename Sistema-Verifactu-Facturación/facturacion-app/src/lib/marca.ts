@@ -21,7 +21,7 @@ export type MarcaDeLaCuenta = {
   disponible: boolean;
   /** El logotipo de la empresa (normalmente una URL `data:`). */
   logoUrl: string;
-  /** El nombre con el que se anuncia («Rogar Distribuciones»): para el título del botón. */
+  /** El nombre con el que se anuncia («Casa Pepe, S.L.»): para el título del botón. */
   nombre: string;
 };
 
