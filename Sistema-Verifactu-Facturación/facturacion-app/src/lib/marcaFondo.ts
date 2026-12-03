@@ -138,10 +138,12 @@ export function medidasDelMosaico(aspecto: number, altoLogo: number): MedidasMos
   const a = Math.min(2.4, Math.max(0.4, Number.isFinite(aspecto) && aspecto > 0 ? aspecto : 1));
   const logoAlto = Math.round(altoLogo);
   const logoAncho = Math.round(altoLogo * a);
-  // El aire pesa más en horizontal que en vertical: los logotipos suelen ser
-  // más anchos que altos y, con el mismo aire, se tocan por los lados.
-  const celdaAncho = logoAncho + Math.round(logoAncho * 0.9);
-  const celdaAlto = logoAlto + Math.round(logoAlto * 0.55);
+  // Mucho aire: un estampado apretado se lee como ruido detrás de las
+  // cifras; con espacio, cada logotipo se ve entero y el conjunto respira.
+  // Pesa más en horizontal porque los logotipos suelen ser más anchos que
+  // altos y, con el mismo aire, se tocan por los lados.
+  const celdaAncho = logoAncho + Math.round(logoAncho * 1.7);
+  const celdaAlto = logoAlto + Math.round(logoAlto * 1.0);
   return {
     logoAncho,
     logoAlto,
