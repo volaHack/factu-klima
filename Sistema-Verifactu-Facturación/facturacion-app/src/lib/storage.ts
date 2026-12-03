@@ -3439,6 +3439,14 @@ export async function getCompanySettings(): Promise<CompanySettings> {
                 merged.custom_categories = prev.custom_categories;
               }
               await put('settings', { ...merged, key: 'company' });
+              // La bandera del tema de marca la enciende quien administra la
+              // plataforma, no la app: la primera vez que la copia local se
+              // entera es aquí. Se avisa —sólo si ha cambiado— para que el
+              // selector y el fondo aparezcan en esta misma carga y no en la
+              // siguiente (lib/marca.ts escucha este aviso).
+              if ((prev?.tema_marca === true) !== (merged.tema_marca === true) && typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('klima-settings-updated', { detail: mapSettingsFromDb(merged) }));
+              }
             });
           }
         }).catch(() => {});

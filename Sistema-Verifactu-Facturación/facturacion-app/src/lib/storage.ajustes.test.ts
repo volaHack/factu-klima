@@ -18,7 +18,7 @@ vi.mock('@/lib/offlineDb', () => ({
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 
 import { createClient } from '@/lib/supabase/client';
-import { saveCompanySettings, deleteCategories, mapSettingsFromDb } from './storage';
+import { saveCompanySettings, getCompanySettings, deleteCategories, mapSettingsFromDb } from './storage';
 import { escribirQuitandoColumnasQueFaltan } from './columnasQueFaltan';
 import { DEFAULT_COMPANY_SETTINGS } from './constants';
 import type { CompanySettings } from './types';
@@ -167,5 +167,33 @@ describe('el tema de marca (lo enciende el administrador, la app sólo lo lee)',
     await saveCompanySettings({ ...AJUSTES });
 
     expect(cache.company).not.toHaveProperty('tema_marca');
+  });
+
+  it('si el servidor trae la bandera y la copia local aún no, se avisa: el tema aparece en esta carga y no en la siguiente', async () => {
+    const fila: Record<string, unknown> = { id: 's1', tema_marca: true, custom_categories: [] };
+    cache.company = { key: 'company', id: 's1', custom_categories: [] }; // la copia, de antes de encenderla
+    (createClient as Mock).mockReturnValue(supabaseFalso(fila).cliente);
+    const avisos: CompanySettings[] = [];
+    vi.stubGlobal('window', { dispatchEvent: (e: CustomEvent<CompanySettings>) => { avisos.push(e.detail); return true; } });
+
+    // Lo que se lee al momento es la copia local, sin la bandera…
+    expect((await getCompanySettings()).temaMarca).toBe(false);
+    // …y el refresco de fondo, al traerla, lo avisa.
+    await vi.waitFor(() => expect(avisos).toHaveLength(1));
+    expect(avisos[0].temaMarca).toBe(true);
+    expect((cache.company as { tema_marca?: boolean }).tema_marca).toBe(true);
+  });
+
+  it('y si no ha cambiado, el refresco de fondo no avisa de nada', async () => {
+    const fila: Record<string, unknown> = { id: 's1', tema_marca: true, custom_categories: [] };
+    cache.company = { key: 'company', id: 's1', tema_marca: true, custom_categories: [] };
+    (createClient as Mock).mockReturnValue(supabaseFalso(fila).cliente);
+    const avisos: CompanySettings[] = [];
+    vi.stubGlobal('window', { dispatchEvent: (e: CustomEvent<CompanySettings>) => { avisos.push(e.detail); return true; } });
+
+    expect((await getCompanySettings()).temaMarca).toBe(true);
+    // Se deja correr el refresco de fondo y se comprueba que no dijo nada.
+    await new Promise(r => setTimeout(r, 50));
+    expect(avisos).toHaveLength(0);
   });
 });
