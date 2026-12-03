@@ -1125,6 +1125,12 @@ export interface CompanySettings {
   
   // Logo
   logoUrl: string;
+
+  // Tema de marca: un tercer esquema entre el claro y el oscuro, con el logo
+  // de la empresa de fondo. Lo enciende quien administra la plataforma
+  // (`company_settings.tema_marca`); la aplicación sólo lo LEE, así que no
+  // hay camino de escritura desde Ajustes. Ver lib/marca.ts.
+  temaMarca?: boolean;
   
   // Custom categories per sector/company
   customCategories?: CustomCategory[];

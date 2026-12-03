@@ -3671,7 +3671,13 @@ export async function saveCompanySettings(
   };
 
   if (offlineAvail) {
-    await withSettingsCacheLock(() => put('settings', { ...fullRow, key: 'company' }));
+    // La caché guarda la fila entera. `tema_marca` no lo escribe la app (lo
+    // enciende quien administra la plataforma: lib/marca.ts), así que `fullRow`
+    // no lo trae; si no se conserva aquí, guardar los ajustes borraría la
+    // bandera de la copia local y la cuenta perdería su tema hasta que el
+    // refresco de fondo la devolviera, en la recarga siguiente.
+    const conMarca = anterior && 'tema_marca' in anterior ? { tema_marca: anterior.tema_marca } : {};
+    await withSettingsCacheLock(() => put('settings', { ...fullRow, ...conMarca, key: 'company' }));
   }
 
   /**
@@ -4027,6 +4033,9 @@ export function mapSettingsFromDb(s: any): CompanySettings {
     bankName: s.bank_name || '',
     verifactuEnabled: s.verifactu_enabled ?? true,
     logoUrl: s.logo_url || '',
+    // Sólo se lee: lo enciende quien administra la plataforma, no la propia
+    // cuenta, así que `mapSettingsToDb` no lo escribe (ver lib/marca.ts).
+    temaMarca: s.tema_marca === true,
     // Sin configurar todavía se quedan en undefined a propósito, no en lista
     // vacía: «no lo ha tocado» y «lo ha apagado todo» son cosas distintas, y
     // la primera tiene que caer en los de salida de su sector.

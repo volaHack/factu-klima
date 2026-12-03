@@ -12,12 +12,12 @@ import './estilos/almacen.css';
 import './estilos/flujo-albaranes.css';
 import './estilos/flujo-venta.css';
 import './estilos/flujo-compras.css';
+import './estilos/marca.css';
 import type { Metadata, Viewport } from 'next';
 import RegistroErrores from '@/components/RegistroErrores';
 import AuthWrapper from '@/components/AuthWrapper';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import { ToastProvider } from '@/hooks/useToast';
-import Script from 'next/script';
 import { headers } from 'next/headers';
 import { GUION_ANTI_FOGONAZO } from '@/lib/tema';
 import { GUION_ACENTO } from '@/lib/acento';
@@ -71,13 +71,18 @@ export default async function RootLayout({
       <head>
         {/* Antes de que se pinte nada: si no, la página nace clara y se
             pone oscura cuando React arranca, y de noche eso es un
-            fogonazo blanco en toda la pantalla. */}
-        <Script
-          id="anti-fogonazo"
-          strategy="beforeInteractive"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: GUION_ANTI_FOGONAZO }}
-        />
+            fogonazo blanco en toda la pantalla.
+
+            Es un <script> normal y no `next/script` con `beforeInteractive`,
+            que PARECE lo mismo y no lo es: en el App Router Next no lo
+            ejecuta mientras se lee el HTML, lo mete en una cola
+            (`self.__next_s.push(…)`) y lo corre cuando arranca su propio
+            código, que es después del primer pintado. Medido en el
+            servidor de desarrollo: en DOMContentLoaded el <html> aún no
+            tenía `data-theme`. Un <script> en línea dentro del <head> sí
+            corre antes de pintar (con él, ya lo tiene en el primer
+            fotograma). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: GUION_ANTI_FOGONAZO }} />
       </head>
       {/* suppressHydrationWarning: el guion de abajo pone la clase del
           acento antes de que React hidrate, igual que data-theme en <html>. */}

@@ -18,7 +18,7 @@ vi.mock('@/lib/offlineDb', () => ({
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }));
 
 import { createClient } from '@/lib/supabase/client';
-import { saveCompanySettings, deleteCategories } from './storage';
+import { saveCompanySettings, deleteCategories, mapSettingsFromDb } from './storage';
 import { escribirQuitandoColumnasQueFaltan } from './columnasQueFaltan';
 import { DEFAULT_COMPANY_SETTINGS } from './constants';
 import type { CompanySettings } from './types';
@@ -120,5 +120,52 @@ describe('escribirQuitandoColumnasQueFaltan', () => {
     const r = await escribirQuitandoColumnasQueFaltan(async () => ({ error: { code: '42501', message: 'permission denied' } }), { a: 1 });
     expect(r.error?.code).toBe('42501');
     expect(r.quitadas).toEqual([]);
+  });
+});
+
+describe('el tema de marca (lo enciende el administrador, la app sólo lo lee)', () => {
+  beforeEach(() => { vi.stubGlobal('navigator', { onLine: true }); for (const k of Object.keys(cache)) delete cache[k]; });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('se lee de company_settings.tema_marca, y sólo si vale true', () => {
+    expect(mapSettingsFromDb({ tema_marca: true }).temaMarca).toBe(true);
+    expect(mapSettingsFromDb({ tema_marca: false }).temaMarca).toBe(false);
+    expect(mapSettingsFromDb({}).temaMarca).toBe(false);
+    expect(mapSettingsFromDb({ tema_marca: 'true' }).temaMarca).toBe(false);
+  });
+
+  it('guardar los ajustes no la escribe en la base de datos', async () => {
+    const fila: Record<string, unknown> = { id: 's1', tema_marca: true, custom_categories: [] };
+    cache.company = { key: 'company', ...fila };
+    const sb = supabaseFalso(fila);
+    (createClient as Mock).mockReturnValue(sb.cliente);
+
+    await saveCompanySettings({ ...AJUSTES, tradeName: 'Otro nombre', temaMarca: false });
+
+    expect(sb.escrituras[0]).not.toHaveProperty('tema_marca');
+    expect(fila.tema_marca).toBe(true);
+  });
+
+  it('y la copia local la conserva: si no, la cuenta perdería su tema tras guardar los ajustes y recargar', async () => {
+    const fila: Record<string, unknown> = { id: 's1', tema_marca: true, custom_categories: [] };
+    cache.company = { key: 'company', ...fila };
+    (createClient as Mock).mockReturnValue(supabaseFalso(fila).cliente);
+
+    await saveCompanySettings({ ...AJUSTES, tradeName: 'Otro nombre' });
+
+    const guardado = cache.company as Record<string, unknown>;
+    expect(guardado.trade_name).toBe('Otro nombre');
+    expect(guardado.tema_marca).toBe(true);
+    expect(mapSettingsFromDb(guardado).temaMarca).toBe(true);
+  });
+
+  it('una cuenta sin la bandera no se la encuentra en la copia local después de guardar', async () => {
+    const fila: Record<string, unknown> = { id: 's1', custom_categories: [] };
+    cache.company = { key: 'company', ...fila };
+    (createClient as Mock).mockReturnValue(supabaseFalso(fila).cliente);
+
+    await saveCompanySettings({ ...AJUSTES });
+
+    expect(cache.company).not.toHaveProperty('tema_marca');
   });
 });
