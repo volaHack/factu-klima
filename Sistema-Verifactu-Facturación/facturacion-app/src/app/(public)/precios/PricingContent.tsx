@@ -25,6 +25,15 @@
  *  - Ninguna promesa de cumplimiento legal absoluto ni urgencias
  *    inventadas: lo que hay es lo que hace el programa y el calendario
  *    oficial, que lo marca Hacienda.
+ *  - Soporte: el producto no tiene teléfono ni horarios de atención
+ *    fijados, así que no se prometen (nada de «24/7» ni «a cualquier
+ *    hora»). Lo que hay es el correo, el asistente y el mensaje a soporte
+ *    desde dentro del programa.
+ *  - Sin conexión el programa se abre, se consulta y se prepara; lo que
+ *    NO se puede es emitir una factura ni cobrar un ticket del TPV, porque
+ *    la huella y el registro los genera el servidor al emitir (storage.ts,
+ *    «sin conexión no se emite», fijado por storage.emisionSegura.test.ts).
+ *    Esta página no puede decir más que eso.
  *
  * El `export const dynamic` vive en page.tsx (aquí no lo leería Next).
  */
@@ -65,9 +74,9 @@ const INFO: Record<PlanFacturacionId, {
   },
   sin_limite: {
     para: 'Para empresas con mucho volumen que no quieren contar facturas.',
-    ideal: ['Volumen alto o picos de temporada', 'Necesitas a alguien al teléfono a cualquier hora'],
-    soporte: 'Soporte 24/7 por teléfono y email',
-    soporteCorto: 'Teléfono y email 24/7',
+    ideal: ['Volumen alto o picos de temporada', 'No quieres mirar el contador de facturas'],
+    soporte: 'Soporte prioritario por email',
+    soporteCorto: 'Email prioritario',
     cta: 'Facturar sin límite',
   },
 };
@@ -86,7 +95,7 @@ const INCLUIDO: { titulo: string; texto: string }[] = [
   { titulo: 'Sellado Veri*Factu', texto: 'Huella SHA-256 encadenada en cada factura y cada ticket.' },
   { titulo: 'QR de cotejo', texto: 'Impreso en la factura para que tu cliente la compruebe en la AEAT.' },
   { titulo: 'Envío a la AEAT', texto: 'Altas y anulaciones, con tu certificado digital.' },
-  { titulo: 'Funciona sin conexión', texto: 'Se instala como app y se sincroniza al volver la red.' },
+  { titulo: 'Consulta y borradores sin conexión', texto: 'Se instala como app; lo que preparas sin red sube solo al volver. Emitir y cobrar tickets, con conexión.' },
   { titulo: 'Cobro online', texto: 'Enlace de pago con tarjeta en la propia factura.' },
   { titulo: 'TPV de mostrador', texto: 'Tickets, caja, mesas, comandas y devoluciones.' },
   { titulo: 'Del presupuesto a la factura', texto: 'Presupuestos, pedidos y albaranes que pasan a factura.' },
@@ -103,13 +112,16 @@ const IGUAL_EN_LOS_TRES = [
   'Envío a la AEAT con tu certificado',
   'TPV de mostrador',
   'Cobro online con tarjeta',
-  'Funciona sin conexión',
+  'Consulta y borradores sin conexión',
   'Presupuestos, pedidos y albaranes',
   'Contabilidad e informes fiscales',
   'Clientes y productos sin límite',
   'Acceso para tu gestoría',
   'Copia completa de tus datos',
 ];
+
+/** El tope mensual de un plan, de la misma fuente que el checkout y la base de datos. */
+const limiteDe = (id: PlanFacturacionId) => PLANS.find(p => p.id === id)?.invoiceLimit ?? null;
 
 /**
  * Preguntas de antes de pagar. Cada respuesta está comprobada contra el
@@ -122,12 +134,19 @@ const FAQ: { q: string; a: string }[] = [
     a: 'Sí. Crear la cuenta es gratis y no pide tarjeta: configuras tu empresa, importas tus clientes y productos, eliges el diseño de tu factura y preparas borradores. Para emitir facturas selladas hay que activar un plan; con el código Lanzamiento50 el primer mes cuesta la mitad y no hay permanencia. Si ya tienes certificado digital, puedes probar el envío en el entorno de pruebas de la AEAT, donde nada de lo que mandes cuenta.',
   },
   {
+    // Lo que se compra con cada modalidad, dicho de una vez. Los números
+    // salen de plans.ts; el reparto (qué cuenta y qué no) lo aplica la base
+    // de datos (migración 043) y el recorte de módulos, storage.ts.
+    q: '¿El TPV va incluido o es un plan aparte?',
+    a: `Las dos cosas, según cómo trabajes. En Básico, Pro y Sin límite el TPV va incluido sin pagar nada más, junto con todo el programa; lo único a tener en cuenta es que cada ticket cuenta como una factura de tu límite mensual (${limiteDe('basico')} en Básico, ${limiteDe('pro')} en Pro, sin tope en Sin límite). El plan TPV, de ${PLAN_MOSTRADOR.priceMonthly} €/mes, es para quien solo necesita la caja: los tickets son ilimitados y no cuentan, pero solo incluye el mostrador, con hasta ${PLAN_MOSTRADOR.invoiceLimit} facturas completas al mes y sin presupuestos, pedidos, albaranes, compras ni almacén. Si vendes sobre todo en mostrador, te basta el plan TPV; si además llevas facturas, presupuestos o almacén, elige uno de los tres.`,
+  },
+  {
     q: '¿Puedo traer mis datos de otro programa?',
     a: 'Tus clientes y tus productos, sí. Se importan desde un CSV o un Excel exportado de Holded, Contasimple, Factusol, ISECAN, Quipu, Sage, Anfix, Billin o tu propia hoja de cálculo: KlimaFacturas propone qué columna es cada dato y te enseña fila a fila qué entra antes de crear nada. El archivo se lee en tu navegador, no se sube a ningún servidor. Las facturas que ya emitiste en otro programa no se importan: siguen siendo el registro de ese programa.',
   },
   {
     q: '¿Funciona sin conexión?',
-    a: 'Sí. KlimaFacturas se instala como una app en el ordenador, la tablet o el móvil y se abre sin internet: consultas tus datos y preparas presupuestos y facturas. El TPV sigue vendiendo con una serie propia de cada caja, así que cada ticket sale con su número y su QR definitivos. Las demás facturas se quedan preparadas y se emiten al volver la conexión, porque el registro con su huella se hace en el servidor en el momento de emitir. Todo se sincroniza solo.',
+    a: 'Se abre sin internet y puedes seguir preparando el trabajo, pero emitir necesita conexión. KlimaFacturas se instala como una app en el ordenador, la tablet o el móvil. Sin conexión puedes consultar tus datos, preparar facturas (como borrador), presupuestos, pedidos y albaranes y, en el TPV, montar el ticket y aparcar la venta. Todo se guarda en ese equipo y sube solo, en orden y sin duplicar, cuando vuelve la conexión; hasta entonces solo está en él. Lo que no se puede es emitir una factura ni cobrar un ticket: la huella y el registro Veri*Factu los genera el servidor en el momento de emitir, así que la factura espera como borrador y la venta, aparcada, hasta que hay red.',
   },
   {
     q: '¿Qué pasa con mis facturas si dejo de pagar?',
@@ -151,9 +170,10 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: '¿Qué incluye el soporte?',
-    // COMPLETAR: tiempos de respuesta de cada plan y el correo/teléfono
-    // de soporte, cuando estén fijados.
-    a: 'Depende del plan: en Básico, soporte por email; en Pro, email con prioridad; en Sin límite, teléfono y email las 24 horas, todos los días. Además, cada pantalla del programa tiene su ayuda y hay un asistente al que puedes preguntar cómo hacer algo.',
+    // COMPLETAR: horarios, tiempos de respuesta de cada plan y, si algún
+    // día lo hay, un teléfono de soporte. Hoy no están fijados y por eso no
+    // se prometen: ni teléfono, ni «24/7», ni plazos.
+    a: 'Depende del plan: en Básico, soporte por email; en Pro y en Sin límite, soporte prioritario por email. En todos los planes cada pantalla del programa tiene su ayuda, hay un asistente al que puedes preguntar cómo hacer algo y puedes escribir a soporte desde dentro del programa.',
   },
   {
     q: '¿Está preparado para los cambios fiscales?',
@@ -340,7 +360,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
         <ul className={s.garantias}>
           <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> El programa completo en todos los planes</li>
           <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Sin permanencia</li>
-          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Funciona también sin conexión</li>
+          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Se abre y se prepara también sin conexión</li>
           <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Registro Veri*Factu y envío a la AEAT</li>
         </ul>
 
@@ -433,8 +453,10 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
         </div>
 
         <p className={s.incluyeLinea}>
-          Los tres planes incluyen sellado Veri*Factu con QR, envío a la AEAT, TPV, cobro online, modo sin conexión,
-          contabilidad e informes fiscales. Precios sin impuestos. <a href="#comparativa" className={s.link}>Comparar planes</a>
+          Los tres planes incluyen sellado Veri*Factu con QR, envío a la AEAT, TPV, cobro online, contabilidad e
+          informes fiscales. En el TPV, cada ticket cuenta como una factura de tu límite mensual; si solo vendes en
+          mostrador, mira el <a href="#otros-planes" className={s.link}>plan TPV</a>. Precios sin impuestos.{' '}
+          <a href="#comparativa" className={s.link}>Comparar planes</a>
         </p>
       </header>
 
@@ -454,14 +476,17 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
               </span>
             </div>
             <p className={s.otroTexto}>
-              Para el bar, la tienda o la peluquería: cobras, sale el ticket y la caja cuadra sola.
-              En Básico y Pro cada ticket cuenta como una factura del cupo; aquí los tickets no cuentan.
+              Para el bar, la tienda o la peluquería que solo necesita la caja: cobras, sale el ticket y la caja
+              cuadra sola. El TPV también va incluido en Básico, Pro y Sin límite, pero allí cada ticket cuenta como
+              una factura de tu límite mensual; aquí los tickets no cuentan, y a cambio tienes solo el mostrador,
+              no el resto del programa.
             </p>
             <ul className={s.incluye}>
-              <li><Check size={16} aria-hidden="true" /><span><b>Tickets ilimitados</b>, también sin conexión, con su huella y su QR</span></li>
+              <li><Check size={16} aria-hidden="true" /><span><b>Tickets ilimitados</b>, con su huella y su QR</span></li>
               <li><Check size={16} aria-hidden="true" /><span>{PLAN_MOSTRADOR.invoiceLimit} facturas completas al mes para quien te la pida</span></li>
               <li><Check size={16} aria-hidden="true" /><span>Pago mixto o entre varios, cuentas por mesa, comandas y devoluciones</span></li>
               <li><Check size={16} aria-hidden="true" /><span>Cierre de caja que cuenta solo el efectivo real</span></li>
+              <li className={s.incluyeNo}><Minus size={16} aria-hidden="true" /><span>Sin presupuestos, pedidos, albaranes, compras ni almacén: para eso, Básico, Pro o Sin límite</span></li>
             </ul>
             <div className={s.otroPie}>
               {tpvDisponible
@@ -505,7 +530,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           {([
             { quien: 'Autónomo o pequeño negocio', plan: 'basico', texto: 'Facturas a tus clientes cada semana y quieres dejar el Excel o el programa de siempre. Con 25 al mes tienes para algo más de una factura por día laborable.' },
             { quien: 'Negocio en crecimiento', plan: 'pro', texto: 'Facturas casi a diario, tienes a alguien más en el equipo o empiezas a cobrar online. Con 100 al mes y soporte prioritario, es el que mejor encaja en la mayoría de negocios.' },
-            { quien: 'Empresa con mucho volumen', plan: 'sin_limite', texto: 'Emites muchas facturas o tienes temporadas fuertes y no quieres mirar el contador. Y si algo se tuerce, te atiende una persona por teléfono a cualquier hora.' },
+            { quien: 'Empresa con mucho volumen', plan: 'sin_limite', texto: 'Emites muchas facturas o tienes temporadas fuertes y no quieres mirar el contador. Y si algo se tuerce, tienes soporte prioritario por email.' },
           ] as { quien: string; plan: PlanFacturacionId; texto: string }[]).map(p => {
             const plan = PLANS.find(x => x.id === p.plan)!;
             return (
@@ -563,7 +588,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           <div className={s.antesCol}>
             <h3>Con KlimaFacturas</h3>
             <ul>
-              {['En el navegador, el móvil y el ordenador, también sin conexión', 'Copia completa de tus datos en un clic, cuando quieras', 'Cobro con tarjeta desde la factura y avisos de lo vencido', 'TPV incluido, con tickets sellados y su QR', 'Tu gestoría entra a ver tus libros con tu permiso'].map(t => (
+              {['En el navegador, el móvil y el ordenador; sin conexión se abre y se prepara', 'Copia completa de tus datos en un clic, cuando quieras', 'Cobro con tarjeta desde la factura y avisos de lo vencido', 'TPV incluido, con tickets sellados y su QR', 'Tu gestoría entra a ver tus libros con tu permiso'].map(t => (
                 <li key={t} className={s.antesSi}><Check size={16} aria-hidden="true" /><span>{t}</span></li>
               ))}
             </ul>

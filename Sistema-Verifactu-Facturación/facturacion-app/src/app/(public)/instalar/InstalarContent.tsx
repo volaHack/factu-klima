@@ -110,8 +110,8 @@ export default function InstalarContent() {
           </h1>
           <p className="instalar-lead">
             App para Android en un toque, y en iPhone y Windows desde el navegador.
-            Guarda los datos en el dispositivo, sigue emitiendo tickets aunque te
-            quedes sin conexión y lo sincroniza todo en cuanto vuelve.
+            Guarda los datos en el dispositivo, se abre y te deja preparar el trabajo
+            aunque te quedes sin conexión, y lo sincroniza todo en cuanto vuelve.
           </p>
 
           <div className="instalar-hero-actions">
@@ -278,11 +278,13 @@ export default function InstalarContent() {
         </div>
         <div className="instalar-offline-copy">
           <span className="instalar-offline-icon"><WifiOff size={18} /></span>
-          <h2 className="instalar-h2">Instalada, funciona sin línea</h2>
+          <h2 className="instalar-h2">Instalada, se abre sin línea</h2>
           <p>
-            Una vez instalada, la aplicación no depende de la cobertura para abrir. Las
-            ventas y las facturas se guardan en el dispositivo y se encolan; cuando vuelve
-            la conexión suben solas, en orden y sin duplicarse.
+            Una vez instalada, la aplicación no depende de la cobertura para abrir: consultas
+            tus datos, preparas facturas (como borrador), presupuestos, pedidos y albaranes y, en
+            el TPV, aparcas ventas. Lo que preparas se guarda en el dispositivo y, cuando vuelve
+            la conexión, sube solo, en orden y sin duplicarse. Emitir una factura o cobrar un ticket
+            sí necesita conexión: el sellado Veri*Factu lo genera el servidor en ese momento.
           </p>
           <Link href="/precios" className="home-inline-link">
             Ver planes y precios

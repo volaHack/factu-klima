@@ -84,7 +84,8 @@ function fraseSegunComoFactura(s: Solicitud): string {
 
 function filasDePlanes(tpvDisponible: boolean) {
   const limite = (n: number | null) => (n == null ? 'facturas ilimitadas' : `${n} facturas al mes`);
-  const soporte: Record<string, string> = { basico: 'soporte por email', pro: 'soporte prioritario', sin_limite: 'soporte 24/7 por teléfono' };
+  // Lo mismo que dice la página de Precios: sin teléfono ni horarios, que no están fijados.
+  const soporte: Record<string, string> = { basico: 'soporte por email', pro: 'soporte prioritario por email', sin_limite: 'soporte prioritario por email' };
   return [
     ...(tpvDisponible
       ? [{ texto: `**${PLAN_MOSTRADOR.name}** · tickets ilimitados y ${PLAN_MOSTRADOR.invoiceLimit} facturas al mes`, valor: `${PLAN_MOSTRADOR.priceMonthly} €` }]
@@ -99,7 +100,12 @@ function filasDePlanes(tpvDisponible: boolean) {
 // ---------------------------------------------------------------- paso 0
 
 export function correoInformacion(s: Solicitud, c: Contexto): CorreoListo {
-  const tpv = c.tpvDisponible ? '' : ' El TPV de mostrador va incluido en los tres.';
+  // El plan TPV (si se puede contratar) NO lleva el programa entero: es solo el mostrador.
+  // Hay que decirlo, o «todos los planes llevan el programa completo» sería falso.
+  const llevan = c.tpvDisponible ? 'Básico, Pro y Sin límite llevan' : 'Todos los planes llevan';
+  const tpv = c.tpvDisponible
+    ? ' El TPV va incluido en esos tres, donde cada ticket cuenta como una factura de tu límite mensual; el plan TPV es solo el mostrador: tickets ilimitados, sin presupuestos, pedidos, albaranes, compras ni almacén.'
+    : ' El TPV de mostrador va incluido en los tres; allí cada ticket cuenta como una factura de tu límite mensual.';
   return {
     asunto: `${s.nombre}, aquí tienes la información de KlimaFacturas`,
     datos: {
@@ -111,9 +117,9 @@ export function correoInformacion(s: Solicitud, c: Contexto): CorreoListo {
         `Gracias por pedir información para **${s.negocio}**. Te lo resumo para que lo leas en un minuto.`,
         fraseSegunComoFactura(s),
         '**KlimaFacturas** junta facturas, cobros, TPV de mostrador y contabilidad en un solo programa. ' +
-          'Funciona en el ordenador y en el móvil, también sin conexión, y cada factura sale con su registro ' +
-          'Veri*Factu y su QR.',
-        `Todos los planes llevan el programa completo: solo cambia cuántas facturas haces al mes y el soporte.${tpv}`,
+          'Funciona en el ordenador y en el móvil, se abre y se prepara también sin conexión, y cada factura sale ' +
+          'con su registro Veri*Factu y su QR.',
+        `${llevan} el programa completo: solo cambia cuántas facturas haces al mes y el soporte.${tpv}`,
       ],
       listas: [{ titulo: 'Planes al mes, sin impuestos', filas: filasDePlanes(c.tpvDisponible) }],
       recuadro: {
