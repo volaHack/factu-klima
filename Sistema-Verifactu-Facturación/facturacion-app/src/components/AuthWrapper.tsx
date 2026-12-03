@@ -17,6 +17,8 @@ import { CompanySettings } from '@/lib/types';
 import { ManagementBar } from '@/components/animate-ui/components/community/management-bar';
 import { isPublicRoute } from '@/lib/publicRoutes';
 import { aplicarAcento } from '@/lib/acento';
+import { declararMarca, marcaDeAjustes } from '@/lib/marca';
+import FondoMarca from '@/components/layout/FondoMarca';
 import ControlPerfiles, { SinAcceso } from '@/components/perfiles/ControlPerfiles';
 import { perfilActivo as quienTrabaja, usePerfiles } from '@/lib/perfilesCliente';
 import { puedeEntrar } from '@/lib/perfiles';
@@ -139,6 +141,9 @@ export default function AuthWrapper({ children }: { children: React.ReactNode })
       seedInitialData();
       getCompanySettings().then(stg => {
         aplicarAcento(stg?.accentTheme);
+        // Si la cuenta tiene tema de marca (selector de tres posiciones y
+        // fondo con su logotipo) y con qué logotipo.
+        declararMarca(marcaDeAjustes(stg));
         setSettingsForOnboarding(stg);
       });
 
@@ -240,6 +245,8 @@ export default function AuthWrapper({ children }: { children: React.ReactNode })
 
   return (
     <div className={`app-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      {/* Sólo existe en las cuentas con tema de marca, y sólo se ve con él activo. */}
+      <FondoMarca />
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => {

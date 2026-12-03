@@ -1,0 +1,259 @@
+/* ============================================================
+   EL TEMA DE MARCA
+   ============================================================
+
+   Un tercer esquema, entre el claro y el oscuro, que sólo existe en las
+   cuentas que lo tienen (`company_settings.tema_marca`, ver `lib/marca.ts`).
+   Lleva el logotipo de la empresa de fondo, repetido y deslizándose en
+   diagonal muy despacio (`FondoMarca.tsx`).
+
+   Es un OSCURO SUAVIZADO, no un esquema aparte: el <html> lleva
+   `data-theme="dark"` y además `data-marca="activa"`, así que todo lo que el
+   oscuro ya sabe pintar (gráficas, formularios, sombras, hasta los neones)
+   sale bien sin tocarlo. Aquí sólo se REDEFINEN los tokens —las superficies
+   suben de luz y se calientan hacia el ciruela— y se añade el fondo.
+
+   Los ratios están medidos contra la peor superficie (la tarjeta elevada,
+   #43383f): primario 11:1, secundario 7:1, terciario 5,4:1 y apagado 4,8:1,
+   todos por encima del mínimo de 4,5:1. */
+
+:root[data-theme="dark"][data-marca] {
+  /* Superficies. Mismo criterio que el oscuro —el fondo es lo más oscuro y
+     lo que está más cerca de quien mira, lo más claro— pero con el negro
+     levantado hasta un ciruela grisáceo: un oscuro «de atardecer». */
+  --bg-primary: #2a2229;
+  --bg-secondary: #312830;
+  --bg-tertiary: #2e262d;
+  --bg-card: #382e36;
+  --bg-card-hover: #43383f;
+  --bg-elevated: #43383f;
+  --bg-input: #2f262d;
+  --bg-overlay: rgba(16, 10, 15, 0.64);
+  --bg-header: rgba(48, 40, 48, 0.94);
+
+  /* Texto: hueso cálido con un punto de rosa, como en el oscuro. */
+  --text-primary: #f4eeeb;
+  --text-secondary: #dbd1ce;
+  --text-tertiary: #c3b6b4;
+  --text-muted: #b5a7a7;
+  --text-inverse: #2a2229;
+
+  /* Bordes claros sobre fondo oscuro, con el mismo tinte cálido. */
+  --border-color: rgba(244, 232, 232, 0.14);
+  --border-color-hover: rgba(244, 232, 232, 0.25);
+  --border-subtle: rgba(244, 232, 232, 0.08);
+  --border-strong: rgba(244, 232, 232, 0.34);
+
+  /* Sombras: menos densas que en el oscuro (el fondo ya no es negro) y con
+     el mismo tinte, para que no ensucien con un gris frío. */
+  --shadow-sm: 0 1px 2px rgba(10, 5, 9, 0.42);
+  --shadow-md: 0 6px 18px rgba(10, 5, 9, 0.40);
+  --shadow-lg: 0 14px 34px -6px rgba(10, 5, 9, 0.48);
+  --shadow-xl: 0 26px 52px -14px rgba(10, 5, 9, 0.56);
+}
+
+/* ------------------------------------------------------------
+   EL FONDO
+   ------------------------------------------------------------
+   Fijo a la pantalla y DETRÁS de todo (z-index: -1 lo deja por encima del
+   fondo del <body> y por debajo de cualquier contenido). No recibe clics.
+
+   Tres capas del mismo mosaico, a tres tamaños y con la misma duración de
+   ciclo: como lo que recorren es proporcional al tamaño, la de atrás va más
+   lenta y la de delante más rápida, que es lo que da profundidad. */
+
+.fondo-marca {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  display: none;
+  /* Un resplandor rosa arriba a la izquierda y otro champán abajo a la
+     derecha, para que el fondo no sea una mancha plana. */
+  background:
+    radial-gradient(90rem 52rem at 2% -14%, color-mix(in srgb, var(--accent-600) 22%, transparent), transparent 64%),
+    radial-gradient(68rem 46rem at 106% 112%, rgba(236, 190, 150, 0.10), transparent 66%),
+    var(--bg-primary);
+  contain: strict;
+}
+
+:root[data-marca] .fondo-marca { display: block; }
+
+.fondo-marca-capa {
+  /* La baldosa de la capa (`--tw` × `--th`) la pone el componente en
+     píxeles enteros. La capa es mayor que la pantalla justo una baldosa por
+     la izquierda y por abajo, que es lo que se destapa al desplazarla hacia
+     arriba y a la derecha: así nunca se ve el borde. */
+  --tw: 388px;
+  --th: 202px;
+  --op: 0.08;
+  --dur: 56s;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--tw) * -1);
+  bottom: calc(var(--th) * -1);
+  background-repeat: repeat;
+  background-size: var(--tw) var(--th);
+  opacity: 0;
+  will-change: transform;
+}
+
+/* Hasta que el logotipo está preparado, las capas no se ven. */
+.fondo-marca[data-listo="1"] .fondo-marca-capa {
+  opacity: var(--op);
+  animation:
+    marca-deriva var(--dur) linear infinite,
+    marca-aparece 1.6s ease-out backwards;
+}
+
+.fondo-marca-capa--lejos {
+  --op: 0.06;
+  background-image: var(--marca-mosaico-b);
+}
+.fondo-marca-capa--medio {
+  --op: 0.10;
+  background-image: var(--marca-mosaico-a);
+  /* Fases distintas: si arrancaran a la vez, cada ciclo las alinearía. */
+  animation-delay: -19s, 0s;
+}
+.fondo-marca-capa--cerca {
+  --op: 0.055;
+  background-image: var(--marca-mosaico-b);
+  animation-delay: -37s, 0.2s;
+}
+
+/* Hacia arriba y a la derecha, una baldosa exacta por ciclo: el último
+   fotograma es idéntico al primero y el bucle no da saltos. */
+@keyframes marca-deriva {
+  to { transform: translate3d(var(--tw), calc(var(--th) * -1), 0); }
+}
+@keyframes marca-aparece {
+  from { opacity: 0; }
+}
+
+/* Las esquinas, un punto más oscuras: el fondo se cierra sobre el contenido
+   en vez de acabar en un borde. */
+.fondo-marca-velo {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 100% at 50% 42%, transparent 58%, rgba(12, 6, 11, 0.38) 100%);
+}
+
+/* En el ordenador el menú lateral es fijo y no tiene nada que se desplace por
+   debajo: se deja transparentar un poco para que los logotipos pasen por
+   detrás. (En pantallas pequeñas es un cajón que se abre sobre el contenido
+   y tiene que ser opaco.) */
+@media (min-width: 1025px) {
+  :root[data-marca] .sidebar {
+    background: color-mix(in srgb, var(--bg-secondary) 78%, transparent);
+  }
+  :root[data-marca] .sidebar-cta {
+    background: transparent;
+  }
+}
+
+/* Con menos pantalla, menos capas: la tercera, la grande, estorbaría. */
+@media (max-width: 768px) {
+  .fondo-marca-capa--cerca { display: none; }
+  .fondo-marca-capa--medio { --op: 0.09; }
+}
+
+/* Quien ha pedido menos movimiento ve el fondo quieto. */
+@media (prefers-reduced-motion: reduce) {
+  .fondo-marca[data-listo="1"] .fondo-marca-capa { animation: none; }
+}
+
+/* En papel no hay fondo de marca: gastaría tinta y no aporta nada. */
+@media print {
+  .fondo-marca { display: none !important; }
+}
+
+/* ------------------------------------------------------------
+   EL SELECTOR DE TRES POSICIONES  ·  claro · marca · oscuro
+   ------------------------------------------------------------
+   Una píldora con tres botones y un «pulgar» que se desliza bajo el
+   elegido. La del medio lleva el logotipo de la empresa, pintado del color
+   del texto con una máscara: se lee igual en claro, en marca y en oscuro. */
+
+.tema-trio {
+  --tt: 28px;
+  --tt-hueco: 2px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tt-hueco);
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--bg-tertiary);
+  isolation: isolate;
+}
+
+.tema-trio-pulgar {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  left: 3px;
+  width: var(--tt);
+  height: var(--tt);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-color-hover);
+  transition:
+    transform 340ms var(--ease-settle),
+    box-shadow 240ms ease;
+}
+.tema-trio[data-posicion="marca"] .tema-trio-pulgar {
+  transform: translateX(calc(var(--tt) + var(--tt-hueco)));
+  /* Un hilo del acento alrededor: el estado de marca se nota. */
+  box-shadow: var(--shadow-sm), 0 0 0 1px color-mix(in srgb, var(--accent-500) 55%, transparent);
+}
+.tema-trio[data-posicion="oscuro"] .tema-trio-pulgar {
+  transform: translateX(calc((var(--tt) + var(--tt-hueco)) * 2));
+}
+
+.tema-trio-boton {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--tt);
+  height: var(--tt);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 160ms ease, transform 160ms ease;
+}
+.tema-trio-boton:hover { color: var(--text-primary); }
+.tema-trio-boton:active { transform: scale(0.92); }
+.tema-trio-boton[aria-checked="true"] { color: var(--text-primary); }
+.tema-trio[data-posicion="marca"] .tema-trio-boton[data-posicion="marca"] { color: var(--accent-500); }
+.tema-trio-boton:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 1px;
+}
+
+.tema-trio-logo {
+  display: block;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+}
+
+/* En el móvil la cabecera va justa: la píldora se encoge un poco. */
+@media (max-width: 480px) {
+  .tema-trio { --tt: 26px; --tt-hueco: 1px; height: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-trio-pulgar,
+  .tema-trio-boton { transition: none; }
+}

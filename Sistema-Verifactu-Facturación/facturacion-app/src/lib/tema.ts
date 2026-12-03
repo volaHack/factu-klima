@@ -11,11 +11,36 @@
  * estilos define la paleta oscura UNA vez, en un solo selector, en vez de
  * repetirla en una consulta de medios y arriesgarse a que las dos copias
  * acaben diciendo cosas distintas.
+ *
+ * EL TEMA DE MARCA
+ * Algunas cuentas tienen además un cuarto estado, 'marca': un esquema
+ * intermedio entre el claro y el oscuro con el logotipo de la empresa de
+ * fondo (ver `marca.ts` y `estilos/marca.css`). Es un oscuro suavizado, así
+ * que en `data-theme` se escribe 'dark' —todo lo que ya sabe pintar el
+ * oscuro sale bien— y se añade `data-marca` en el <html> para que la hoja
+ * de estilos lo retoque. Sólo existe donde la cuenta lo tiene: en cualquier
+ * otra, un 'marca' guardado en el navegador se ignora.
  */
 
-export type Tema = 'claro' | 'oscuro' | 'auto';
+export type Tema = 'claro' | 'oscuro' | 'auto' | 'marca';
 
 export const CLAVE_TEMA = 'klima-tema';
+
+/**
+ * «Esta cuenta tiene tema de marca», recordado en el navegador.
+ *
+ * Los ajustes de la empresa llegan por red, después del primer pintado, y
+ * el guion anti-fogonazo no puede esperarlos: se apoya en lo que se supo la
+ * última vez. Cuando llegan los ajustes se confirma o se corrige (ver
+ * `declararMarca` en `marca.ts`).
+ */
+export const CLAVE_MARCA = 'klima-marca';
+
+/** ¿Tenía tema de marca la última cuenta que entró en este navegador? */
+export function marcaRecordada(): boolean {
+  if (typeof window === 'undefined') return false;
+  try { return window.localStorage.getItem(CLAVE_MARCA) === '1'; } catch { return false; }
+}
 
 /** Lo que el sistema operativo tiene puesto ahora mismo. */
 export function temaDelSistema(): 'claro' | 'oscuro' {
@@ -23,17 +48,36 @@ export function temaDelSistema(): 'claro' | 'oscuro' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
 }
 
-/** Lo que la persona eligió, o 'auto' si no ha elegido nada. */
+/**
+ * Lo que la persona eligió, o 'auto' si no ha elegido nada.
+ *
+ * Un 'marca' guardado sólo cuenta donde la cuenta tiene tema de marca: en
+ * un navegador compartido, quien entra después con otra cuenta no hereda
+ * el esquema de la anterior.
+ */
 export function temaGuardado(): Tema {
   if (typeof window === 'undefined') return 'auto';
   const guardado = window.localStorage.getItem(CLAVE_TEMA);
+  if (guardado === 'marca') return marcaRecordada() ? 'marca' : 'auto';
   return guardado === 'claro' || guardado === 'oscuro' ? guardado : 'auto';
 }
 
 /** El que toca pintar: el elegido, o el del sistema si está en automático. */
 export function temaEfectivo(tema: Tema = temaGuardado()): 'claro' | 'oscuro' {
+  if (tema === 'marca') return 'oscuro';
   return tema === 'auto' ? temaDelSistema() : tema;
 }
+
+/**
+ * Lo que se está viendo, con el tema de marca como uno más: lo que necesita
+ * el selector de tres posiciones (claro · marca · oscuro).
+ */
+export function temaVisible(tema: Tema = temaGuardado()): 'claro' | 'marca' | 'oscuro' {
+  return tema === 'marca' ? 'marca' : temaEfectivo(tema);
+}
+
+/** El color de la cabecera en el tema de marca (el de `--bg-header` en marca.css, sin transparencia). */
+const COLOR_CABECERA_MARCA = '#302830';
 
 /**
  * Estampa el esquema en el documento.
@@ -43,13 +87,20 @@ export function temaEfectivo(tema: Tema = temaGuardado()): 'claro' | 'oscuro' {
  * encima de una aplicación negra.
  */
 export function aplicarTema(tema: Tema): void {
-  const efectivo = temaEfectivo(tema);
-  document.documentElement.dataset.theme = efectivo === 'oscuro' ? 'dark' : 'light';
+  // El de marca sólo se pinta donde la cuenta lo tiene.
+  const pedido: Tema = tema === 'marca' && !marcaRecordada() ? 'auto' : tema;
+  const efectivo = temaEfectivo(pedido);
+  const raiz = document.documentElement;
+  raiz.dataset.theme = efectivo === 'oscuro' ? 'dark' : 'light';
+  if (pedido === 'marca') raiz.dataset.marca = 'activa';
+  else delete raiz.dataset.marca;
 
   const meta = document.querySelector('meta[name="theme-color"]');
   // El de la cabecera, para que la barra del sistema y la de la app se
   // lean como una sola franja.
-  if (meta) meta.setAttribute('content', efectivo === 'oscuro' ? '#17181b' : '#ffffff');
+  if (meta) {
+    meta.setAttribute('content', pedido === 'marca' ? COLOR_CABECERA_MARCA : efectivo === 'oscuro' ? '#17181b' : '#ffffff');
+  }
 }
 
 /** Guarda la elección y la aplica. */
@@ -72,8 +123,12 @@ export function guardarTema(tema: Tema): void {
  */
 export const GUION_ANTI_FOGONAZO = `(function(){try{
 var g=localStorage.getItem('${CLAVE_TEMA}');
-var o=g==='oscuro'||(g!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);
-document.documentElement.dataset.theme=o?'dark':'light';
+var m=g==='marca'&&localStorage.getItem('${CLAVE_MARCA}')==='1';
+if(g==='marca'&&!m)g=null;
+var o=m||g==='oscuro'||(g!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);
+var r=document.documentElement;
+r.dataset.theme=o?'dark':'light';
+if(m)r.dataset.marca='activa';
 }catch(e){document.documentElement.dataset.theme='light';}})();`;
 
 /**
@@ -91,7 +146,7 @@ export function suscribirseAlTema(alCambiar: () => void): () => void {
   oyentes.add(alCambiar);
   const medio = window.matchMedia?.('(prefers-color-scheme: dark)');
   const alSistema = () => { if (temaGuardado() === 'auto') { aplicarTema('auto'); alCambiar(); } };
-  const alOtraPestana = (e: StorageEvent) => { if (e.key === CLAVE_TEMA) { aplicarTema(temaGuardado()); alCambiar(); } };
+  const alOtraPestana = (e: StorageEvent) => { if (e.key === CLAVE_TEMA || e.key === CLAVE_MARCA) { aplicarTema(temaGuardado()); alCambiar(); } };
   medio?.addEventListener('change', alSistema);
   window.addEventListener('storage', alOtraPestana);
   return () => {
@@ -104,6 +159,16 @@ export function suscribirseAlTema(alCambiar: () => void): () => void {
 /** El valor que lee `useSyncExternalStore` en el navegador. */
 export function leerTemaEfectivo(): 'claro' | 'oscuro' {
   return temaEfectivo();
+}
+
+/** Lo mismo, pero con el tema de marca como uno más (para el selector de tres posiciones). */
+export function leerTemaVisible(): 'claro' | 'marca' | 'oscuro' {
+  return temaVisible();
+}
+
+/** Avisa a quien esté mirando el tema de que ha cambiado algo que no pasa por `guardarTema`. */
+export function avisarCambioDeTema(): void {
+  for (const avisar of oyentes) avisar();
 }
 
 /**
