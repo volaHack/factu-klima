@@ -1,0 +1,215 @@
+{
+  "id": "02-verifactu-yeray",
+  "titulo": "VeriFactu se aplaza: Yeray y los 50.000 €",
+  "serie": "AVISO",
+  "personaje": "personajes/yeray",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.0,
+    "pausa": 0.42,
+    "pausaEscena": 0.6
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿*VeriFactu* otra vez? Sí. Lo han *aplazado*.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿VERIFACTU"
+          },
+          {
+            "t": "OTRA VEZ?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "agobio",
+        "cambios": [
+          {
+            "en": 3,
+            "pose": "senala"
+          }
+        ]
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo en Canarias"
+      },
+      "sello": {
+        "texto": "APLAZADO",
+        "en": 6,
+        "x": 130,
+        "y": 770,
+        "rot": -9
+      },
+      "dinero": {
+        "n": 10,
+        "semilla": 3
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Ya no es en {2027|dos mil veintisiete}. La nueva fecha es el *{6 oct 2028|seis de octubre de dos mil veintiocho}*, para sociedades y autónomos.",
+      "numeros": [
+        {
+          "texto": "2027",
+          "tachado": true,
+          "en": 4,
+          "hasta": 10
+        },
+        {
+          "pre": "NUEVA FECHA",
+          "texto": "6 OCT\n2028",
+          "max": 150,
+          "en": 10
+        }
+      ],
+      "personaje": {
+        "pose": "piensa",
+        "cambios": [
+          {
+            "en": 5,
+            "pose": "senala"
+          },
+          {
+            "en": 11,
+            "pose": "hola"
+          }
+        ]
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo"
+      },
+      "dinero": {
+        "n": 8,
+        "semilla": 5
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "Pero ojo. Cuando llegue, usar un programa que no cumpla puede costarte *{50.000 €|cincuenta mil euros}* por ejercicio.",
+      "numeros": [
+        {
+          "pre": "MULTA DE",
+          "texto": "50.000 €",
+          "post": "por ejercicio",
+          "en": 12
+        }
+      ],
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo"
+      },
+      "dinero": {
+        "n": 26,
+        "semilla": 11,
+        "en": 12
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Así que no lo dejes para el último día.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "NO LO DEJES",
+            "en": 2,
+            "max": 100
+          },
+          {
+            "t": "PARA EL",
+            "en": 5,
+            "color": "#ffffff",
+            "max": 100
+          },
+          {
+            "t": "ÚLTIMO DÍA",
+            "en": 7,
+            "max": 100
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "piensa",
+        "cambios": [
+          {
+            "en": 7,
+            "pose": "agobio"
+          }
+        ]
+      },
+      "placa": {
+        "nombre": "YERAY",
+        "rol": "Autónomo"
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "*Guarda* este vídeo y mándaselo a quien lleve tus facturas.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "GUÁRDALO",
+            "en": 0
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra",
+        "bajar": 64
+      },
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Enlace en la bio",
+        "marca": true
+      },
+      "dinero": {
+        "n": 18,
+        "semilla": 21
+      }
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Real Decreto-ley 43/2026, BOE de 25/11/2026 (BOE-A-2026-24701): aplaza al 6 de octubre de 2028 la adaptación de los sistemas informáticos de facturación (Veri*Factu). Las fechas anteriores (1 de enero y 1 de julio de 2027) eran las del RDL 15/2025.",
+      "verificado": "2026-12-03",
+      "aviso": "Es un real decreto-ley: a 26/11/2026 estaba pendiente de convalidación en el Congreso. Comprobar en el BOE antes de publicar; si se ha derogado o cambiado la fecha, no publicar."
+    },
+    {
+      "texto": "Art. 201 bis de la Ley General Tributaria (añadido por la Ley 11/2021): la tenencia de sistemas informáticos de facturación que no se ajusten a lo exigido (art. 29.2.j LGT) cuando deban estar certificados se sanciona con 50.000 € por ejercicio (preguntas frecuentes de la AEAT sobre sistemas informáticos de facturación y VERI*FACTU).",
+      "verificado": "2026-12-03",
+      "aviso": "La multa es para quien TIENE el sistema no conforme, cuando la obligación ya sea exigible (desde la nueva fecha). El vídeo dice «cuando llegue»: no dice que se aplique hoy."
+    }
+  ],
+  "publicacion": {
+    "caption": "VeriFactu se aplaza otra vez. 📅\n\nEl Real Decreto-ley 43/2026 (BOE del 25 de noviembre) lo lleva al 6 de octubre de 2028, para sociedades y autónomos. Antes eran el 1 de enero y el 1 de julio de 2027.\n\nTienes más tiempo, pero cuando llegue la fecha, usar un programa de facturación que no cumpla puede costar 50.000 € por ejercicio.\n\n🔖 Guárdalo y 📤 mándaselo a quien lleve tus facturas.\n\nMás en klimafacturas.com/info (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#VeriFactu #Autónomos #Pymes #Canarias #Facturación",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

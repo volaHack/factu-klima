@@ -1,0 +1,9 @@
+# Lo que se genera o pesa demasiado: se rehace con los comandos del README
+.build/
+.voz/
+.venv-voz/
+salida/
+node_modules/
+# Modelos de voz (60 MB cada uno): se descargan, ver voces/LEEME.md
+voces/*.onnx
+voces/*.onnx.json
