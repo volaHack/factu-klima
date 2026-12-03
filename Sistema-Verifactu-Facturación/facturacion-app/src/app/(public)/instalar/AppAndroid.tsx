@@ -6,8 +6,10 @@
  * Lo primero que viene a buscar quien llega a /instalar desde el móvil:
  * el botón de descarga, qué hacer cuando Android pregunta por «orígenes
  * desconocidos» (que es donde la gente se queda) y la promesa que la
- * distingue, contada con un móvil que la enseña: vende sin cobertura y
- * se sincroniza sola en cuanto vuelve.
+ * distingue, contada con un móvil que la enseña: sin cobertura se abre,
+ * se consulta y se prepara, y todo se sincroniza solo en cuanto vuelve.
+ * Lo que NO se puede sin conexión es emitir una factura ni cobrar un ticket
+ * (la huella la genera el servidor al emitir; ver storage.ts): no se promete.
  */
 
 import { useEffect, useState } from 'react';
@@ -19,9 +21,9 @@ import {
 import { APP_ANDROID } from '@/lib/descargas';
 
 const VENTAJAS = [
-  { icono: Database, titulo: 'Tus datos en el teléfono', texto: 'Clientes, productos, ventas y facturas se guardan en el propio móvil. Sin cobertura, todo sigue funcionando.' },
-  { icono: CloudUpload, titulo: 'Se sincroniza sola', texto: 'En cuanto vuelve la red, lo hecho sin conexión sube a tu cuenta en segundos, en orden y sin duplicados.' },
-  { icono: QrCode, titulo: 'Tickets válidos sin línea', texto: 'Cada caja numera en su propia serie: el QR del ticket es el que quedará registrado en Hacienda.' },
+  { icono: Database, titulo: 'Tus datos en el teléfono', texto: 'Clientes, artículos y facturas se guardan en el propio móvil. Sin cobertura puedes consultarlos, preparar facturas como borrador y aparcar ventas en el TPV.' },
+  { icono: CloudUpload, titulo: 'Se sincroniza sola', texto: 'En cuanto vuelve la red, lo preparado sin conexión sube a tu cuenta, en orden y sin duplicados. Hasta entonces solo está en este teléfono.' },
+  { icono: QrCode, titulo: 'Emitir y cobrar, con conexión', texto: 'La huella y el registro Veri*Factu los genera el servidor al emitir. Sin red, la factura espera como borrador y la venta, aparcada; se emiten al volver.' },
   { icono: RefreshCw, titulo: 'Siempre al día', texto: 'La app se actualiza sola cada vez que la abres con conexión. No hay que reinstalar nada.' },
 ];
 
@@ -54,23 +56,23 @@ export default function AppAndroid() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icon-192.png" alt="" width={28} height={28} />
                 <div>
-                  <strong>Caja · TPV</strong>
-                  <span>Hoy · 14 ventas</span>
+                  <strong>Facturas</strong>
+                  <span>Hoy · 3 borradores</span>
                 </div>
               </div>
               <div className="apk-estado">
-                <span className="apk-estado-off"><WifiOff size={12} /> Sin conexión · 3 ventas guardadas</span>
-                <span className="apk-estado-sube"><RefreshCw size={12} /> Subiendo 3 ventas…</span>
+                <span className="apk-estado-off"><WifiOff size={12} /> Sin conexión · 3 borradores guardados</span>
+                <span className="apk-estado-sube"><RefreshCw size={12} /> Subiendo 3 borradores…</span>
                 <span className="apk-estado-ok"><Check size={12} /> Todo sincronizado</span>
               </div>
-              {[['TPVK3F9-0014', 'Venta al público', '12,40'], ['TPVK3F9-0013', 'Bar Pepe', '86,15'], ['TPVK3F9-0012', 'Venta al público', '4,90']].map(([n, c, t], i) => (
+              {[['Borrador · 10:05', 'Taller Haría', '230,00'], ['Borrador · 09:40', 'Bar Pepe', '86,15'], ['Borrador · 09:12', 'Frutería Lola', '12,40']].map(([n, c, t], i) => (
                 <div key={n} className="apk-venta" style={{ animationDelay: `${i * 120}ms` }}>
                   <div><strong>{c}</strong><span>{n}</span></div>
                   <b>{t} €</b>
                   <i className="apk-venta-marca" />
                 </div>
               ))}
-              <div className="apk-cobrar">Cobrar</div>
+              <div className="apk-cobrar">Emitir</div>
             </div>
           </div>
           <div className="apk-chip apk-chip--a"><Database size={13} /> Guardado en el móvil</div>
@@ -80,11 +82,12 @@ export default function AppAndroid() {
         {/* ── El texto y la descarga ── */}
         <div className="apk-copy">
           <h2 id="apk-titulo" className="apk-titulo">
-            Vende con o sin cobertura
+            Trabaja con o sin cobertura
           </h2>
           <p className="apk-lead">
-            La app de KlimaFacturas para móviles y tablets Android. Guarda todo en el teléfono,
-            sigue cobrando si se va la línea y lo sube a tu cuenta en cuanto vuelve.
+            La app de KlimaFacturas para móviles y tablets Android. Guarda tus datos en el teléfono,
+            sigue abriendo y dejándote preparar el trabajo si se va la línea, y lo sube a tu cuenta
+            en cuanto vuelve. Emitir y cobrar tickets necesita conexión.
           </p>
 
           <div className="apk-descarga">
@@ -107,7 +110,7 @@ export default function AppAndroid() {
               <b>Ábrela.</b> Android preguntará si permites instalar apps de Chrome:
               toca <em>Ajustes</em> → activa <em>Permitir</em> → vuelve e instala.
             </li>
-            <li><b>Entra con tu cuenta</b> una vez con conexión. A partir de ahí, funciona también sin ella.</li>
+            <li><b>Entra con tu cuenta</b> una vez con conexión. A partir de ahí se abre también sin ella, para consultar y preparar.</li>
           </ol>
 
           <ul className="apk-ventajas">

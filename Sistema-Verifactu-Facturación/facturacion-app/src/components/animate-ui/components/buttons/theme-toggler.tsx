@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useSyncExternalStore, useRef } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Sun, Moon, Laptop } from 'lucide-react';
 import {
-  guardarTema,
   leerTemaEfectivo,
   leerTemaEnServidor,
   suscribirseAlTema,
   temaGuardado,
   type Tema,
 } from '@/lib/tema';
+import { cambiarTemaConTransicion } from '@/lib/transicionTema';
 
 export interface ThemeTogglerButtonProps {
   variant?: 'default' | 'ghost' | 'outline' | 'minimal' | 'icon';
@@ -33,8 +33,6 @@ export const ThemeTogglerButton: React.FC<ThemeTogglerButtonProps> = ({
   style = {},
   showLabel = false,
 }) => {
-  const isTransitioningRef = useRef(false);
-
   const temaEfectivoActual = useSyncExternalStore(
     suscribirseAlTema,
     leerTemaEfectivo,
@@ -55,108 +53,10 @@ export const ThemeTogglerButton: React.FC<ThemeTogglerButtonProps> = ({
   const temaGuardadoActual: Tema = mounted ? temaGuardado() : modoDefecto;
   const esOscuro = mounted ? temaEfectivoActual === 'oscuro' : false;
 
-  const executeThemeTransition = async (nuevoTema: Tema) => {
-    if (isTransitioningRef.current) return;
-    isTransitioningRef.current = true;
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // Coordenadas del origen de la animación (por defecto: esquina inferior izquierda)
-    let originX = 0;
-    let originY = typeof window !== 'undefined' ? window.innerHeight : 800;
-
-    if (direction === 'top-right-to-bottom-left' && typeof window !== 'undefined') {
-      originX = window.innerWidth;
-      originY = 0;
-    } else if (direction === 'radial' && typeof window !== 'undefined') {
-      originX = window.innerWidth / 2;
-      originY = window.innerHeight / 2;
-    }
-
-    const endRadius = typeof window !== 'undefined'
-      ? Math.hypot(
-          Math.max(originX, window.innerWidth - originX),
-          Math.max(originY, window.innerHeight - originY)
-        )
-      : 1500;
-
-    const hasViewTransition =
-      typeof document !== 'undefined' &&
-      'startViewTransition' in document &&
-      !prefersReducedMotion;
-
-    if (hasViewTransition) {
-      try {
-        const transition = (
-          document as unknown as {
-            startViewTransition: (cb: () => void) => {
-              ready: Promise<void>;
-              finished: Promise<void>;
-            };
-          }
-        ).startViewTransition(() => {
-          guardarTema(nuevoTema);
-        });
-
-        await transition.ready;
-
-        const anim = document.documentElement.animate(
-          {
-            clipPath: [
-              `circle(0px at ${originX}px ${originY}px)`,
-              `circle(${endRadius}px at ${originX}px ${originY}px)`,
-            ],
-          },
-          {
-            duration: 480,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            pseudoElement: '::view-transition-new(root)',
-          }
-        );
-
-        await anim.finished;
-      } catch {
-        guardarTema(nuevoTema);
-      } finally {
-        isTransitioningRef.current = false;
-      }
-    } else if (!prefersReducedMotion && typeof document !== 'undefined') {
-      // Fallback fluido con elemento overlay expansivo para navegadores sin View Transitions
-      try {
-        const targetColor = nuevoTema === 'oscuro' || (nuevoTema === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          ? '#0f1012'
-          : '#f3f4f6';
-
-        const overlay = document.createElement('div');
-        overlay.style.position = 'fixed';
-        overlay.style.inset = '0';
-        overlay.style.zIndex = '999999';
-        overlay.style.pointerEvents = 'none';
-        overlay.style.backgroundColor = targetColor;
-        overlay.style.clipPath = `circle(0px at ${originX}px ${originY}px)`;
-        overlay.style.transition = 'clip-path 450ms cubic-bezier(0.22, 1, 0.36, 1)';
-        document.body.appendChild(overlay);
-
-        // Forzar reflow
-        void overlay.offsetHeight;
-
-        overlay.style.clipPath = `circle(${endRadius}px at ${originX}px ${originY}px)`;
-
-        await new Promise(resolve => setTimeout(resolve, 450));
-        guardarTema(nuevoTema);
-        overlay.remove();
-      } catch {
-        guardarTema(nuevoTema);
-      } finally {
-        isTransitioningRef.current = false;
-      }
-    } else {
-      guardarTema(nuevoTema);
-      isTransitioningRef.current = false;
-    }
-  };
+  // La animación del cambio (el círculo que se abre) vive en
+  // `lib/transicionTema.ts`: es la misma para este botón y para el selector
+  // de tres posiciones de las cuentas con tema de marca.
+  const executeThemeTransition = (nuevoTema: Tema) => cambiarTemaConTransicion(nuevoTema, direction);
 
   const handleToggle = () => {
     // En «automático» sin que «system» sea uno de los modos del botón, se

@@ -9,7 +9,7 @@ import SiteFooter from '@/components/public/SiteFooter';
 import ChainDemo from '@/components/public/ChainDemo';
 import Cinta from '@/components/public/Cinta';
 import Reveal from '@/components/public/Reveal';
-import { PLANS } from '@/lib/plans';
+import { ANNUAL_MONTHS_FREE, PLAN_MOSTRADOR, PLANS } from '@/lib/plans';
 
 /* ------------------------------------------------------------------ *
  * Home.
@@ -34,6 +34,8 @@ import { PLANS } from '@/lib/plans';
  * ------------------------------------------------------------------ */
 
 const PRECIO_ENTRADA = Math.min(...PLANS.map((p) => p.priceMonthly));
+/** «dos», como en la página de Precios. */
+const MESES_GRATIS = ['cero', 'un', 'dos', 'tres', 'cuatro'][ANNUAL_MONTHS_FREE] ?? String(ANNUAL_MONTHS_FREE);
 
 const NORMAS = [
   {
@@ -111,24 +113,32 @@ const FAQS = [
     a: 'SHA-256 convierte el contenido de una factura en 64 caracteres. Cambia un céntimo y salen 64 caracteres completamente distintos. KlimaFacturas calcula la huella de cada factura incluyendo dentro la huella de la anterior, así que los registros quedan encadenados: alterar uno obliga a recalcular todos los que vinieron después, y eso es justo lo que una comprobación detecta.',
   },
   {
+    // El envío no depende del plan: ni el código ni la base de datos lo
+    // limitan a ninguno. Lo único que hace falta es el certificado digital.
     q: '¿KlimaFacturas envía mis facturas a la AEAT?',
-    a: 'El envío directo a la AEAT por Verifactu forma parte del plan Sin límite y necesita tu certificado FNMT cargado en la cuenta. El sellado, el encadenamiento y el QR se generan desde la primera factura en cualquier plan, se envíe o no el registro.',
+    a: 'Sí, en todos los planes. Cada factura y cada ticket se sellan con su huella, se encadenan a la anterior y llevan su QR desde la primera. El envío de los registros a la AEAT (altas y anulaciones) se hace con tu certificado digital cargado en la cuenta: sin certificado, el sellado y el QR funcionan igual y lo único que queda pendiente es el envío.',
   },
   {
     q: '¿El TPV sirve para una tienda o un supermercado?',
-    a: 'Está pensado para venta en mostrador con pantalla táctil: lector de código de barras, atajos de teclado F1–F5, venta libre para lo que no está en catálogo, ticket simplificado y apertura y cierre de caja con su informe de arqueo.',
+    a: `Está pensado para venta en mostrador con pantalla táctil: lector de código de barras, atajos de teclado F1–F5, venta libre para lo que no está en catálogo, ticket simplificado y apertura y cierre de caja con su informe de arqueo. Va incluido en Básico, Pro y Sin límite, donde cada ticket cuenta como una factura de tu límite mensual. Si vendes sobre todo en mostrador, existe además el plan ${PLAN_MOSTRADOR.name} (${PLAN_MOSTRADOR.priceMonthly} €/mes): tickets ilimitados, pero solo el mostrador, sin el resto del programa. Los detalles están en Precios.`,
   },
   {
+    // Lo que dice el código (storage.ts, «sin conexión no se emite», fijado
+    // por storage.emisionSegura.test.ts): sin red se prepara y se aparca,
+    // pero emitir y cobrar un ticket necesita al servidor.
     q: '¿Y si me quedo sin conexión?',
-    a: 'KlimaFacturas es una PWA con base de datos en el propio dispositivo. Sigues emitiendo y cobrando sin línea; las operaciones se encolan y suben solas, en orden y sin duplicar, en cuanto vuelve la conexión.',
+    a: 'La app se abre sin internet y puedes seguir preparando el trabajo, pero emitir necesita conexión. KlimaFacturas es una PWA con base de datos en el propio dispositivo: sin línea consultas tus clientes, artículos y facturas, preparas facturas (como borrador), presupuestos, pedidos y albaranes y, en el TPV, montas el ticket y aparcas la venta. Todo eso se guarda en el dispositivo y sube solo, en orden y sin duplicar, cuando vuelve la conexión. Lo que no se puede sin conexión es emitir una factura ni cobrar un ticket: la huella y el registro Veri*Factu los genera el servidor en el momento de emitir, así que la factura espera como borrador y la venta, aparcada, hasta que hay red.',
   },
   {
     q: '¿Lleva también la contabilidad?',
     a: 'Sí, y sin trabajo extra. Cada factura, compra, gasto, cobro y venta del TPV genera su asiento en el Plan General Contable en el momento en que ocurre. Tienes libro diario, mayor, sumas y saldos, pérdidas y ganancias y balance, y el diario se exporta para tu gestoría. Las nóminas con su Seguridad Social, las amortizaciones y los préstamos se dan de alta una vez y se apuntan solos cada mes.',
   },
   {
+    // Igual que en Precios: lo que se devuelve al cancelar un plan anual
+    // depende de la configuración de Stripe y no se puede comprobar desde
+    // el código, así que no se promete.
     q: '¿Hay permanencia?',
-    a: 'No. Se cancela cuando quieras. Si eliges facturación anual pagas el año por adelantado, y al cancelar se devuelve la parte no consumida prorrateada por meses completos.',
+    a: `No. Pagas mes a mes, o el año entero con ${MESES_GRATIS} meses gratis, y cancelas cuando quieras desde el portal de pagos.`,
   },
   {
     q: '¿Tengo que instalar algo?',
@@ -333,18 +343,21 @@ export default function HomePage() {
       <Reveal className="home-offline">
         <div className="home-offline-copy">
           <h2 className="home-h2 home-h2--light">
-            El día que se cae la línea,<br />sigues cobrando
+            Si se cae la línea,<br />tu trabajo no se pierde
           </h2>
           <p>
-            KlimaFacturas guarda las operaciones en el propio dispositivo. En un puesto de mercado,
-            en una furgoneta de reparto o en un sótano sin cobertura, la caja sigue abriendo,
-            el ticket sigue saliendo y la cadena se sigue formando. Cuando vuelve la línea,
-            todo sube solo y en orden.
+            KlimaFacturas guarda lo que haces en el propio dispositivo. En un puesto de mercado,
+            en una furgoneta de reparto o en un sótano sin cobertura, la app sigue abriendo:
+            consultas tus datos, preparas facturas, albaranes y presupuestos y aparcas ventas en
+            el TPV. Cuando vuelve la línea, todo sube solo y en orden. Emitir una factura o cobrar
+            un ticket sí necesita conexión: el sellado lo genera el servidor en ese momento, y así
+            cada factura entra en la cadena con su número y su huella correctos.
           </p>
           <ul className="home-offline-chips">
             <li>Base de datos local</li>
             <li>Cola de sincronización</li>
             <li>Sin duplicados al reconectar</li>
+            <li>Emitir y cobrar, con conexión</li>
           </ul>
         </div>
         <div className="home-offline-media">
