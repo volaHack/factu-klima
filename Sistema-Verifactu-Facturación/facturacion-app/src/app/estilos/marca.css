@@ -87,8 +87,8 @@
      arriba y a la derecha: así nunca se ve el borde. */
   --tw: 388px;
   --th: 202px;
-  --op: 0.08;
-  --dur: 56s;
+  --op: 0.06;
+  --dur: 64s;
   position: absolute;
   top: 0;
   right: 0;
@@ -109,19 +109,27 @@
 }
 
 .fondo-marca-capa--lejos {
-  --op: 0.06;
+  --op: 0.045;
   background-image: var(--marca-mosaico-b);
 }
 .fondo-marca-capa--medio {
-  --op: 0.10;
+  --op: 0.075;
   background-image: var(--marca-mosaico-a);
   /* Fases distintas: si arrancaran a la vez, cada ciclo las alinearía. */
-  animation-delay: -19s, 0s;
+  animation-delay: -23s, 0s;
 }
-.fondo-marca-capa--cerca {
-  --op: 0.055;
-  background-image: var(--marca-mosaico-b);
-  animation-delay: -37s, 0.2s;
+
+/* Los logotipos se ven sobre todo en los márgenes —el menú, la cabecera
+   de la página, los bordes— y se apagan detrás de la columna de las
+   tarjetas, donde están las cifras: el fondo acompaña sin competir con
+   lo que se lee. La máscara es fija (no se mueve con la deriva). */
+.fondo-marca-logos {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image:
+    radial-gradient(ellipse 62% 70% at 58% 62%, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+  mask-image:
+    radial-gradient(ellipse 62% 70% at 58% 62%, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
 }
 
 /* Hacia arriba y a la derecha, una baldosa exacta por ciclo: el último
@@ -156,8 +164,8 @@
 
 /* Con menos pantalla, menos capas: la tercera, la grande, estorbaría. */
 @media (max-width: 768px) {
-  .fondo-marca-capa--cerca { display: none; }
-  .fondo-marca-capa--medio { --op: 0.09; }
+  .fondo-marca-logos { -webkit-mask-image: none; mask-image: none; }
+  .fondo-marca-capa--medio { --op: 0.06; }
 }
 
 /* Quien ha pedido menos movimiento ve el fondo quieto. */

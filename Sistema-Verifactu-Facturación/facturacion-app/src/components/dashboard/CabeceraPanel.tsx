@@ -42,7 +42,10 @@ export default function CabeceraPanel({ nombre, sector, fecha, siguiente, plan, 
             </li>
           )}
           <li>
-            <Link href="/precios" className="panel-cabeza-enlace">Plan {plan}</Link>
+            <Link href="/precios" className="panel-cabeza-enlace">
+              {/* El nombre ya trae «Plan» delante («Plan Sin límite»): no se repite. */}
+              {/^plan\b/i.test(plan) ? plan : `Plan ${plan}`}
+            </Link>
           </li>
         </ul>
       </div>

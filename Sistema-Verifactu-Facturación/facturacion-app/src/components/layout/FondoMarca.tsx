@@ -4,11 +4,10 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'r
 import { obtenerMosaico, type Mosaico } from '@/lib/marcaFondo';
 import { SIN_MARCA, leerMarca, suscribirseALaMarca } from '@/lib/marca';
 
-/** Las tres capas, de la más lejana a la más cercana, y cuánto se amplía el mosaico en cada una. */
+/** Las dos capas, de la más lejana a la más cercana, y cuánto se amplía el mosaico en cada una. */
 const CAPAS = [
-  { nombre: 'lejos', escala: 0.3 },
-  { nombre: 'medio', escala: 0.5 },
-  { nombre: 'cerca', escala: 0.74 },
+  { nombre: 'lejos', escala: 0.34 },
+  { nombre: 'medio', escala: 0.56 },
 ] as const;
 
 /**
@@ -17,9 +16,9 @@ const CAPAS = [
  * Sólo se pinta en las cuentas con tema de marca y sólo mientras ese tema
  * está activo (la hoja de estilos lo oculta en el resto: ver
  * `estilos/marca.css`). Detrás de todo el contenido, fijo a la pantalla,
- * lleva tres capas del mismo logotipo repetido a distinto tamaño y a
- * distinta velocidad —la de atrás, pequeña y lenta; la de delante, grande y
- * un poco más viva—, que es lo que da profundidad sin añadir ni un solo
+ * lleva dos capas del mismo logotipo repetido a distinto tamaño y a
+ * distinta velocidad —la de atrás, pequeña y lenta; la de delante, más
+ * grande—, que es lo que da profundidad sin añadir ni un solo
  * elemento que distraiga. Se desliza en diagonal, hacia arriba y a la
  * derecha, tan despacio que se nota el movimiento sin que nada reclame la
  * mirada.
@@ -53,20 +52,22 @@ export default function FondoMarca() {
 
   return (
     <div className="fondo-marca" aria-hidden="true" data-listo={listo ? '1' : '0'} style={estilo}>
-      {CAPAS.map(capa => (
-        <div
-          key={capa.nombre}
-          className={`fondo-marca-capa fondo-marca-capa--${capa.nombre}`}
-          // El tamaño de la baldosa de cada capa, en píxeles enteros: la
-          // animación la desplaza justo una baldosa, y con decimales el
-          // navegador la redondea de otra forma al pintarla y se vería un
-          // saltito cada vez que el bucle vuelve a empezar.
-          style={listo ? ({
-            '--tw': `${Math.round(mosaico.ancho * capa.escala)}px`,
-            '--th': `${Math.round(mosaico.alto * capa.escala)}px`,
-          } as CSSProperties) : undefined}
-        />
-      ))}
+      <div className="fondo-marca-logos">
+        {CAPAS.map(capa => (
+          <div
+            key={capa.nombre}
+            className={`fondo-marca-capa fondo-marca-capa--${capa.nombre}`}
+            // El tamaño de la baldosa de cada capa, en píxeles enteros: la
+            // animación la desplaza justo una baldosa, y con decimales el
+            // navegador la redondea de otra forma al pintarla y se vería un
+            // saltito cada vez que el bucle vuelve a empezar.
+            style={listo ? ({
+              '--tw': `${Math.round(mosaico.ancho * capa.escala)}px`,
+              '--th': `${Math.round(mosaico.alto * capa.escala)}px`,
+            } as CSSProperties) : undefined}
+          />
+        ))}
+      </div>
       <div className="fondo-marca-velo" />
     </div>
   );
