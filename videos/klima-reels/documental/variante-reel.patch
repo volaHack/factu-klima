@@ -204,7 +204,7 @@ diff -ruN -x vendor -x ESCENAS.md documental/lib/v2.js reel/lib/v2.js
      if (cur.ctx.length) {
 diff -ruN -x vendor -x ESCENAS.md documental/motor.html reel/motor.html
 --- documental/motor.html	2026-11-26 12:00:00.000000000 +0000
-+++ reel/motor.html	2026-12-04 12:56:39.749946743 +0000
++++ reel/motor.html	2026-12-04 13:33:01.810191277 +0000
 @@ -83,7 +83,7 @@
  </header>
  <div class="app">
@@ -219,7 +219,7 @@ diff -ruN -x vendor -x ESCENAS.md documental/motor.html reel/motor.html
     MOTOR DE VIDEO — escenas animadas en canvas + narración + MP4
     ================================================================ */
 -const W = 1920, H = 1080, FPS = 30, SAFE_R = 230, SAFE_T = 210; // zona libre para el logo (arriba a la derecha)
-+const W = 1080, H = 1920, GY = 760, CAPY = 1385, FPS = 30, SAFE_R = 230, SAFE_T = 210; // zona libre para el logo (arriba a la derecha)
++const W = 1080, H = 1920, GY = (window.KLIMA_GY || 760), CAPY = (window.KLIMA_CAPY || 1385), FPS = 30, SAFE_R = 230, SAFE_T = 210; // zona libre para el logo (arriba a la derecha)
  const DEFAULT_THEME = {
    bg:'#0b1626', bg2:'#16294a', ink:'#f2ead8', muted:'#8fa3bf', accent:'#e0b04f', accent2:'#d9674a',
    sea:'#0d1d33', land:'#29496f', landStroke:'#4f75a8', paper:'#efe6d2', paperInk:'#2a2118',
@@ -234,7 +234,7 @@ diff -ruN -x vendor -x ESCENAS.md documental/motor.html reel/motor.html
    try {
 diff -ruN -x vendor -x ESCENAS.md documental/motor.py reel/motor.py
 --- documental/motor.py	2026-11-26 12:00:00.000000000 +0000
-+++ reel/motor.py	2026-12-04 12:56:44.439725542 +0000
++++ reel/motor.py	2026-12-04 13:33:10.990467081 +0000
 @@ -35,7 +35,7 @@
  from nucleo.estilo import palabras_sinteticas, guardar_jpg  # noqa: E402
  from nucleo.rutas import FF, perfil, salida_dir, leer_texto # noqa: E402
@@ -253,7 +253,16 @@ diff -ruN -x vendor -x ESCENAS.md documental/motor.py reel/motor.py
    await preRender(t); render(x, t); const b = await c.convertToBlob({ type: 'image/jpeg', quality: q });
    return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); }); }"""
  
-@@ -177,12 +177,12 @@
+@@ -133,6 +133,8 @@
+         self.b = self.pw.chromium.launch(headless=True, args=["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--force-color-profile=srgb"])
+         self.page = self.b.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=1)
+         errores = []; self.page.on("pageerror", lambda e: errores.append(str(e)))
++        lay = P.guion.get("layout") or {}   # KLIMA: "layout": {"gy": 700, "capy": 1200} sube gráficos y subtítulo (deja sitio al avatar)
++        if lay: self.page.add_init_script(f"window.KLIMA_GY = {int(lay.get('gy', 760))}; window.KLIMA_CAPY = {int(lay.get('capy', 1385))};")
+         self.page.goto(f"http://127.0.0.1:{port}/motor.html?proyecto=__proyecto.json", wait_until="load")
+         self.page.wait_for_function("window.__ready === true", timeout=120000)
+         self.page.evaluate(f"() => {{ voiceEnd = () => {P.fin_s - COLA:.3f}; }}")       # la voz manda: el video dura lo que dura la voz
+@@ -177,12 +179,12 @@
        const q = [[x0 - m.actualBoundingBoxLeft, y0 - m.actualBoundingBoxAscent], [x0 + m.actualBoundingBoxRight, y0 + m.actualBoundingBoxDescent]].map(([a, c]) => [tr.a * a + tr.c * c + tr.e, tr.b * a + tr.d * c + tr.f]);
        cur.push({ t, x1: Math.min(q[0][0], q[1][0]), y1: Math.min(q[0][1], q[1][1]), x2: Math.max(q[0][0], q[1][0]), y2: Math.max(q[0][1], q[1][1]) }); }
      return orig[i].call(this, txt, x0, y0, mw); });
@@ -268,7 +277,7 @@ diff -ruN -x vendor -x ESCENAS.md documental/motor.py reel/motor.py
      """Zona segura HORIZONTAL (YouTube), medida en el propio motor: cada 0.25 s se registra la caja de cada texto visible (alfa > 0.3)
      y ninguno puede quedar a menos de 60 px de los lados, 50 px de arriba ni abajo de y=1020 (ahí va la barra de YouTube) por más de
      `transitorio_s` seguidos. Los textos que pasan de largo (fuera del cuadro) no cuentan. Los fondos a sangre sí pueden tocar los bordes."""
-@@ -192,7 +192,7 @@
+@@ -192,7 +194,7 @@
          run = run + 1 if b else 0; mx = max(mx, run)
          if b: malos.append(dict(t=t, textos=[(c["t"][:30], round(c["x1"]), round(c["y1"]), round(c["x2"]), round(c["y2"])) for c in b[:3]]))
      return dict(muestras=len(ts), con_texto_en_borde=len(malos), tramo_s=mx * .25, ejemplos=malos[:5], ok=mx * .25 <= transitorio_s,
