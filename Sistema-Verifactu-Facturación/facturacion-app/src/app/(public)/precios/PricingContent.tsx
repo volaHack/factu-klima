@@ -45,6 +45,8 @@ import { ArrowRight, Check, Copy, Loader2, Minus, Plus } from 'lucide-react';
 import { ANNUAL_MONTHS_FREE, PLANS, PLAN_MOSTRADOR, getPlan, type PlanFacturacionId, type PlanId } from '@/lib/plans';
 import SiteNav from '@/components/public/SiteNav';
 import SiteFooter from '@/components/public/SiteFooter';
+import EstudioMotion from '@/components/public/estudio/EstudioMotion';
+import Partido from '@/components/public/estudio/Partido';
 import TipModal from '@/components/ui/TipModal';
 import s from './precios.module.css';
 
@@ -105,6 +107,16 @@ const INCLUIDO: { titulo: string; texto: string }[] = [
   { titulo: 'Acceso para tu gestoría', texto: 'Ve tus libros en solo lectura, con tu permiso.' },
   { titulo: 'Tus datos, protegidos', texto: 'Aislados por empresa y descargables cuando quieras.' },
 ];
+
+const GARANTIAS = [
+  'El programa completo en todos los planes',
+  'Sin permanencia',
+  'Se abre y se prepara también sin conexión',
+  'Registro Veri*Factu y envío a la AEAT',
+];
+
+/** Retraso de la llegada al cargar ([data-llega], estudio.css). */
+const llega = (ms: number) => ({ '--llega': `${ms}ms` }) as React.CSSProperties;
 
 /** Las filas de la comparativa que valen lo mismo en los tres planes. */
 const IGUAL_EN_LOS_TRES = [
@@ -331,10 +343,11 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
     ciclo === 'monthly' ? p.priceMonthly : p.priceAnnual / 12;
   const ahorroAnual = (p: { priceMonthly: number; priceAnnual: number }) => p.priceMonthly * 12 - p.priceAnnual;
 
-  const botonPlan = (planId: PlanId, texto: string, principal = false) => (
+  const botonPlan = (planId: PlanId, texto: string, principal = false, iman = false) => (
     <button
       type="button"
       className={`${s.cta} ${principal ? s.ctaPrincipal : ''}`}
+      data-iman={iman ? '' : undefined}
       onClick={() => void elegir(planId)}
       disabled={cargando !== null}
       aria-busy={cargando === planId}
@@ -346,25 +359,25 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
   return (
     <div className={`site-page ${s.page}`}>
       <SiteNav />
+      <EstudioMotion />
 
       {/* ─── Lo que se compra y cuánto cuesta, juntos ─── */}
       <header className={`${s.wrap} ${s.hero}`}>
-        <h1 className={s.heroTitle}>
-          Factura, cobra y vende desde un <em className="accent-serif">solo</em> programa
-        </h1>
-        <p className={s.heroSub}>
+        <Partido as="h1" entrada="carga" className={s.heroTitle} texto="Factura, cobra y vende desde un *solo* programa" />
+        <p className={s.heroSub} data-llega="" style={llega(420)}>
           KlimaFacturas junta lo que hoy tienes repartido entre el programa de facturas, la hoja de cobros
           y la caja del mostrador. Todos los planes llevan el programa entero: solo eliges cuánto
           facturas al mes y qué soporte quieres.
         </p>
         <ul className={s.garantias}>
-          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> El programa completo en todos los planes</li>
-          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Sin permanencia</li>
-          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Se abre y se prepara también sin conexión</li>
-          <li><Check size={15} strokeWidth={2.25} aria-hidden="true" /> Registro Veri*Factu y envío a la AEAT</li>
+          {GARANTIAS.map((g, i) => (
+            <li key={g} data-llega="" style={llega(560 + i * 70)}>
+              <Check size={15} strokeWidth={2.25} aria-hidden="true" /> {g}
+            </li>
+          ))}
         </ul>
 
-        <div className={s.controles}>
+        <div className={s.controles} data-llega="" style={llega(760)}>
           <div className={s.toggle} data-ciclo={ciclo} role="group" aria-label="Forma de pago">
             <span className={s.toggleFondo} aria-hidden="true" />
             <button type="button" className={s.toggleBtn} aria-pressed={ciclo === 'monthly'} onClick={() => setCiclo('monthly')}>
@@ -377,7 +390,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           <p className={s.promo}>
             <span>Oferta de lanzamiento: <strong>−50{NBSP}% el primer mes</strong> con el código</span>
             <button type="button" className={s.cupon} data-estado={cupon} onClick={() => void copiarCupon()} title="Copiar el código para pegarlo al pagar">
-              <code>{CUPON}</code>
+              <code data-descifra="">{CUPON}</code>
               <span className={s.cuponEstado}>
                 {cupon === 'ok' ? <><Check size={13} aria-hidden="true" /> Copiado</> : cupon === 'fallo' ? 'Cópialo a mano' : <><Copy size={13} aria-hidden="true" /> Copiar</>}
               </span>
@@ -409,6 +422,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
                 className={`${s.plan} ${destacado ? s.planDestacado : ''} ${planDeLaUrl === plan.id ? s.planElegido : ''}`}
                 style={{ '--n': n } as React.CSSProperties}
                 aria-label={`Plan ${plan.name}`}
+                data-foco="luz"
               >
                 <div className={s.planCabeza}>
                   <h2 className={s.planNombre}>{plan.name}</h2>
@@ -452,7 +466,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           })}
         </div>
 
-        <p className={s.incluyeLinea}>
+        <p className={s.incluyeLinea} data-sube="">
           Los tres planes incluyen sellado Veri*Factu con QR, envío a la AEAT, TPV, cobro online, contabilidad e
           informes fiscales. En el TPV, cada ticket cuenta como una factura de tu límite mensual; si solo vendes en
           mostrador, mira el <a href="#otros-planes" className={s.link}>plan TPV</a>. Precios sin impuestos.{' '}
@@ -462,10 +476,10 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
 
       {/* ─── Los dos casos que no se miden en facturas al mes ─── */}
       <section className={`${s.wrap} ${s.section}`} id="otros-planes">
-        <h2 className={s.h2}>Dos planes para dos formas de trabajar</h2>
-        <p className={s.lead}>¿Vendes en mostrador o llevas las cuentas de otros?</p>
-        <div className={s.otros}>
-          <article className={s.otro}>
+        <Partido className={s.h2} texto="Dos planes para dos formas de *trabajar*" />
+        <p className={s.lead} data-sube="">¿Vendes en mostrador o llevas las cuentas de otros?</p>
+        <div className={s.otros} data-sube="hijos">
+          <article className={s.otro} data-foco="luz">
             <div className={s.otroCabeza}>
               <h3 className={s.otroNombre}>{PLAN_MOSTRADOR.name}</h3>
               <span className={s.otroPrecio}>
@@ -495,7 +509,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
             </div>
           </article>
 
-          <article className={s.otro}>
+          <article className={s.otro} data-foco="luz">
             <div className={s.otroCabeza}>
               <h3 className={s.otroNombre}>Gestoría</h3>
               <span className={s.pronto}>Próximamente</span>
@@ -521,12 +535,12 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
 
       {/* ─── ¿Qué plan necesito? ─── */}
       <section className={`${s.wrap} ${s.section}`} id="que-plan">
-        <h2 className={s.h2}>¿Qué plan necesito?</h2>
-        <p className={s.lead}>
+        <Partido className={s.h2} texto="¿Qué plan *necesito*?" />
+        <p className={s.lead} data-sube="">
           Elige según cómo es tu negocio. Todos llevan lo mismo: lo que cambia es cuánto facturas y qué
           soporte quieres tener al lado.
         </p>
-        <div className={s.perfiles}>
+        <div className={s.perfiles} data-sube="hijos">
           {([
             { quien: 'Autónomo o pequeño negocio', plan: 'basico', texto: 'Facturas a tus clientes cada semana y quieres dejar el Excel o el programa de siempre. Con 25 al mes tienes para algo más de una factura por día laborable.' },
             { quien: 'Negocio en crecimiento', plan: 'pro', texto: 'Facturas casi a diario, tienes a alguien más en el equipo o empiezas a cobrar online. Con 100 al mes y soporte prioritario, es el que mejor encaja en la mayoría de negocios.' },
@@ -534,7 +548,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           ] as { quien: string; plan: PlanFacturacionId; texto: string }[]).map(p => {
             const plan = PLANS.find(x => x.id === p.plan)!;
             return (
-              <article key={p.plan} className={`${s.perfil} ${p.plan === RECOMENDADO ? s.perfilRecomendado : ''}`}>
+              <article key={p.plan} className={`${s.perfil} ${p.plan === RECOMENDADO ? s.perfilRecomendado : ''}`} data-foco="luz">
                 <p className={s.perfilQuien}>{p.quien}</p>
                 <p className={s.perfilPlan}>
                   {plan.name}
@@ -548,7 +562,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
             );
           })}
         </div>
-        <p className={s.perfilesPie}>
+        <p className={s.perfilesPie} data-sube="">
           ¿Tienes un bar, una tienda o una peluquería y vendes sobre todo en mostrador? Mira el{' '}
           <a href="#otros-planes" className={s.link}>plan TPV</a>: los tickets no cuentan.
         </p>
@@ -556,12 +570,12 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
 
       {/* ─── El valor ─── */}
       <section className={`${s.wrap} ${s.section}`}>
-        <h2 className={s.h2}>No pagas por facturas. Pagas por <em className="accent-serif">tiempo</em>.</h2>
-        <p className={s.lead}>
+        <Partido className={s.h2} texto="No pagas por facturas. Pagas por *tiempo*." />
+        <p className={s.lead} data-sube="">
           Un programa de facturas solo hace facturas. KlimaFacturas junta en un sitio todo lo que pasa entre que vendes
           y cobras: lo apuntas una vez y no vuelves a copiarlo en otro lado.
         </p>
-        <div className={s.valor}>
+        <div className={s.valor} data-reglas="">
           <div className={s.valorItem}>
             <h3>Menos horas de papeleo</h3>
             <p>Facturas en segundos desde el ordenador o el móvil, con tus clientes y artículos traídos de tu programa anterior y una factura con el diseño de tu oficio.</p>
@@ -576,18 +590,20 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
           </div>
         </div>
 
-        <div className={s.antes}>
+        {/* Al bajar, cada pega del programa de siempre se tacha y se
+            enciende la que la sustituye, fila a fila (EstudioMotion). */}
+        <div className={s.antes} data-tacha="" data-sube="">
           <div className={s.antesCol}>
             <h3>Con un programa de los de siempre</h3>
-            <ul>
+            <ul data-tacha-de="">
               {['Instalado en el ordenador de la oficina', 'Las copias de seguridad, cosa tuya', 'Los cobros, en una hoja aparte', 'El mostrador, con otra caja y otro programa', 'A tu gestoría, archivos por correo cada trimestre'].map(t => (
-                <li key={t} className={s.antesNo}><Minus size={16} aria-hidden="true" /><span>{t}</span></li>
+                <li key={t} className={s.antesNo}><Minus size={16} aria-hidden="true" /><span><span className={s.tachable}>{t}</span></span></li>
               ))}
             </ul>
           </div>
           <div className={s.antesCol}>
             <h3>Con KlimaFacturas</h3>
-            <ul>
+            <ul data-tacha-a="">
               {['En el navegador, el móvil y el ordenador; sin conexión se abre y se prepara', 'Copia completa de tus datos en un clic, cuando quieras', 'Cobro con tarjeta desde la factura y avisos de lo vencido', 'TPV incluido, con tickets sellados y su QR', 'Tu gestoría entra a ver tus libros con tu permiso'].map(t => (
                 <li key={t} className={s.antesSi}><Check size={16} aria-hidden="true" /><span>{t}</span></li>
               ))}
@@ -598,9 +614,9 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
 
       {/* ─── Incluido en todos ─── */}
       <section className={`${s.wrap} ${s.section}`} id="incluido">
-        <h2 className={s.h2}>Incluido en todos los planes</h2>
-        <p className={s.lead}>El programa entero, en los tres: nada de funciones reservadas al plan caro. Pagas por volumen y por soporte; el resto va siempre.</p>
-        <dl className={s.ficha}>
+        <Partido className={s.h2} texto="Incluido en *todos* los planes" />
+        <p className={s.lead} data-sube="">El programa entero, en los tres: nada de funciones reservadas al plan caro. Pagas por volumen y por soporte; el resto va siempre.</p>
+        <dl className={s.ficha} data-reglas="">
           {INCLUIDO.map(f => (
             <div key={f.titulo} className={s.fichaItem}>
               <dt>{f.titulo}</dt>
@@ -612,8 +628,8 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
 
       {/* ─── Comparativa ─── */}
       <section className={`${s.wrap} ${s.section}`} id="comparativa">
-        <h2 className={s.h2}>Lo que cambia y lo que no</h2>
-        <div className={s.tablaCaja}>
+        <Partido className={s.h2} texto="Lo que cambia y lo que *no*" />
+        <div className={s.tablaCaja} data-sube="" data-dibuja="0.028">
           <table className={s.tabla}>
             <caption className="sr-only">Comparativa de los planes Básico, Pro y Sin límite</caption>
             <colgroup><col /><col /><col /><col /></colgroup>
@@ -670,14 +686,18 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
       {/* ─── Por qué empezar ahora, sin inventar plazos ─── */}
       <section className={`${s.wrap} ${s.section}`}>
         <div className={s.ahora}>
+          {/* El vino empieza como tarjeta y se abre hasta los bordes de la
+              pantalla al bajar (--abre, EstudioMotion). Sin movimiento se
+              queda como tarjeta. */}
+          <span className={s.ahoraFondo} data-expande="" aria-hidden="true" />
           <div>
-            <h2 className={s.h2}>Adaptarse con calma sale mejor que hacerlo con prisa</h2>
-            <p className={s.lead}>
+            <Partido className={s.h2} texto="Adaptarse con calma sale mejor que hacerlo con *prisa*" />
+            <p className={s.lead} data-sube="">
               Veri*Factu (RD 1007/2023) y la factura electrónica entre empresas (Ley 18/2022, «Crea y Crece») ya son ley.
               Cuándo te obligan lo marca el calendario oficial, que ya se ha movido más de una vez: tu asesor te dirá qué fecha te corresponde.
             </p>
           </div>
-          <ul className={s.ahoraLista}>
+          <ul className={s.ahoraLista} data-sube="hijos">
             <li><Check size={18} aria-hidden="true" /><span>Lo que lleva tiempo no es el programa: es pasar tus clientes, revisar tus series, cargar el certificado y que todo el equipo sepa hacerlo.</span></li>
             <li><Check size={18} aria-hidden="true" /><span>Hecho ahora, lo haces a tu ritmo. Hecho la última semana, se hace con prisas.</span></li>
             <li><Check size={18} aria-hidden="true" /><span>Y mientras tanto ya ganas lo que ahorras: menos horas de papeleo y cobros con enlace de pago.</span></li>
@@ -689,10 +709,10 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
       <section className={`${s.wrap} ${s.section}`} id="preguntas">
         <div className={s.faqRejilla}>
           <div className={s.faqCabeza}>
-            <h2 className={s.h2}>Preguntas frecuentes</h2>
-            <p className={s.lead}>Lo que más nos preguntan antes de pagar.</p>
+            <Partido className={s.h2} texto="Preguntas *frecuentes*" />
+            <p className={s.lead} data-sube="">Lo que más nos preguntan antes de pagar.</p>
           </div>
-          <div className={s.faq}>
+          <div className={s.faq} data-sube="hijos">
             {FAQ.map((f, i) => {
               const abierta = faqAbierta === i;
               return (
@@ -721,15 +741,15 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
       </section>
 
       {/* ─── Cierre ─── */}
-      <div className={`${s.wrap} ${s.cierre}`} ref={cierreRef}>
-        <h2 className={s.h2}>Deja tu facturación lista esta semana</h2>
+      <div className={`${s.wrap} ${s.cierre}`} ref={cierreRef} data-acerca="">
+        <Partido className={s.h2} texto="Deja tu facturación lista esta *semana*" />
         <p className={s.lead}>
           Crea tu cuenta gratis, trae tus clientes y prepara tu primera factura. Pagas solo cuando activas un plan,
           y cancelas cuando quieras.
         </p>
         <div className={s.cierreBotones}>
-          {botonPlan(recomendado.id, `Empezar con ${recomendado.name}`, true)}
-          <Link href="/login?modo=registro" className={s.cta}>Crear mi cuenta gratis</Link>
+          {botonPlan(recomendado.id, `Empezar con ${recomendado.name}`, true, true)}
+          <Link href="/login?modo=registro" className={s.cta} data-iman="">Crear mi cuenta gratis</Link>
         </div>
       </div>
 

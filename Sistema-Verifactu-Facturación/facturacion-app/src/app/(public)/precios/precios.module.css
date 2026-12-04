@@ -10,10 +10,12 @@
  * Reglas de esta página:
  *  - El rosa es para lo que se pulsa y lo recomendado. Nada más.
  *  - Una sola elevación por objeto: borde fino o sombra, nunca los dos.
- *  - Un único movimiento con autoría: las cifras ruedan, dígito a dígito,
- *    al pasar de mensual a anual, como el visor de una caja registradora.
- *    El resto del movimiento responde a algo que hace la persona.
- *  - Nada aparece «al hacer scroll»: lo que está en la página está visible.
+ *  - Las cifras ruedan, dígito a dígito: al llegar (desde vacío hasta el
+ *    precio) y al pasar de mensual a anual, como el visor de una caja.
+ *  - El movimiento de estudio es el de la home (EstudioMotion + estudio.css):
+ *    titulares que suben palabra a palabra, la comparativa que se marca
+ *    sola, lo viejo que se tacha, el vino que se abre a sangre. Sin
+ *    JavaScript o con menos movimiento, la página está entera y quieta.
  */
 
 .page {
@@ -46,8 +48,10 @@
 .page ::selection { background: color-mix(in srgb, var(--pr-accent) 24%, transparent); color: var(--pr-ink); }
 .page :focus-visible { outline: 2px solid var(--pr-accent); outline-offset: 3px; }
 
-.wrap { width: 100%; max-width: var(--pr-max); margin: 0 auto; padding: 0 24px; }
+.wrap { width: 100%; max-width: var(--pr-max); margin: 0 auto; padding: 0 24px; --pr-pad: 24px; }
 .section { padding-top: 120px; }
+/* Las anclas (#planes, #comparativa…) no quedan debajo de la barra fija. */
+.page [id] { scroll-margin-top: 88px; }
 
 .h2 {
   margin: 0;
@@ -82,7 +86,31 @@
 
 /* ─── Cabecera ─────────────────────────────────────────────────────── */
 
-.hero { padding-top: 112px; text-align: center; }
+.hero { position: relative; isolation: isolate; padding-top: 112px; text-align: center; }
+/* Una luz rosa, muy abierta, detrás de las tarjetas: les da un sitio
+   donde posarse sin pintar un fondo. Respira despacio. */
+.hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 300px;
+  width: min(1200px, 130vw);
+  height: 720px;
+  translate: -50% 0;
+  background:
+    radial-gradient(50% 50% at 50% 52%, color-mix(in srgb, var(--pr-accent) 12%, transparent) 0%, transparent 100%),
+    radial-gradient(34% 40% at 24% 66%, color-mix(in srgb, var(--pr-wine) 6%, transparent) 0%, transparent 100%),
+    radial-gradient(30% 36% at 78% 42%, color-mix(in srgb, var(--pr-accent) 7%, transparent) 0%, transparent 100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero::before { animation: prRespira 14s ease-in-out infinite alternate; }
+}
+@keyframes prRespira {
+  from { transform: scale(1) translateY(0); opacity: 0.85; }
+  to { transform: scale(1.08) translateY(-18px); opacity: 1; }
+}
 
 .heroTitle {
   margin: 0 auto;
@@ -93,7 +121,7 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.heroTitle em { letter-spacing: -0.02em; padding-right: 0.04em; }
+.heroTitle :global(.accent-serif) { letter-spacing: -0.02em; }
 
 .heroSub {
   margin: 20px auto 0;
@@ -221,7 +249,7 @@
 .alertaPlan {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px;
   background: var(--pr-paper); border: 1px solid var(--pr-accent);
-  animation: prLlega 420ms var(--pr-ease) both;
+  animation: prLlega 420ms var(--pr-ease) backwards;
 }
 .alertaPlan .cta { width: auto; margin: 0; min-height: 40px; }
 
@@ -244,17 +272,62 @@
   border-radius: var(--pr-radius);
   border: 1px solid var(--pr-line);
   background: var(--pr-paper);
-  /* Llegan una detrás de otra, una sola vez: son una lista. */
-  animation: prLlega 620ms var(--pr-ease) both;
-  animation-delay: calc(var(--n, 0) * 70ms + 60ms);
+  /* Llegan una detrás de otra, una sola vez: son una lista. Se levantan
+     de la mesa (un poco de giro en X) y se posan. `backwards` y no
+     `both`: al terminar, la animación suelta el transform para que la
+     inclinación bajo el puntero (EstudioMotion, [data-foco]) lo use. */
+  transform-origin: 50% 100%;
+  animation: prLlega 1050ms var(--pr-ease) backwards;
+  animation-delay: calc(var(--n, 0) * 110ms + 300ms);
 }
+/* Bajo el puntero la tarjeta se levanta un poco (con `translate`, que no
+   choca con el `transform` de la llegada) y la luz la sigue por dentro
+   ([data-foco], estudio.css). Sin giro 3D: el texto girado se pinta
+   peor, y aquí se leen precios. */
+@media (hover: hover) and (pointer: fine) {
+  .plan, .otro { transition: translate 520ms var(--pr-ease), border-color 320ms ease; }
+  .plan:hover, .otro:hover { translate: 0 -5px; border-color: var(--pr-line-strong); }
+  .planDestacado:hover, .planElegido:hover { border-color: var(--pr-accent); }
+}
+/* El contenido por encima de la luz del puntero. */
+.plan > *, .otro > *, .perfil > * { position: relative; z-index: 1; }
 .planElegido { border-color: var(--pr-accent); }
 .planDestacado { border-color: var(--pr-accent); background: color-mix(in srgb, var(--pr-accent) 2.5%, var(--pr-paper)); }
 @media (min-width: 961px) {
   .planDestacado { margin-top: -14px; padding-top: 44px; }
 }
 
-@keyframes prLlega { from { opacity: 0; transform: translateY(10px); } }
+@keyframes prLlega { from { opacity: 0; transform: perspective(1200px) translateY(46px) rotateX(10deg); } }
+
+/* El recomendado lleva una luz que recorre su borde, despacio. Es un
+   anillo de 1,5 px recortado con máscara: no tapa nada de dentro. */
+@property --pr-giro { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.planDestacado::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--pr-giro),
+    transparent 0deg,
+    color-mix(in srgb, var(--pr-accent) 90%, #fff) 34deg,
+    transparent 96deg,
+    transparent 190deg,
+    color-mix(in srgb, var(--pr-wine) 55%, transparent) 236deg,
+    transparent 290deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .planDestacado::before { animation: prGiro 7s linear infinite; }
+}
+@keyframes prGiro { to { --pr-giro: 360deg; } }
 
 .planCabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .planNombre { margin: 0; font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.01em; }
@@ -295,6 +368,17 @@
   transition-delay: calc(var(--i, 0) * 45ms);
 }
 .tira > span { display: block; height: 1em; line-height: 1; text-align: center; }
+/* Al llegar, cada rodillo de las tarjetas arranca vacío y corre hasta su
+   cifra (de 0 al dígito), de derecha a izquierda y tarjeta tras tarjeta.
+   `backwards`: terminada, la tira vuelve a su transform propio, que es
+   exactamente donde acaba, y el cambio mensual/anual sigue rodando. */
+@media (prefers-reduced-motion: no-preference) {
+  .planes .tira {
+    animation: prRueda 1300ms var(--pr-ease) backwards;
+    animation-delay: calc(520ms + var(--n, 0) * 110ms + var(--i, 0) * 90ms);
+  }
+}
+@keyframes prRueda { from { transform: translateY(1.05em); } }
 .coma { display: inline-block; width: 0.3em; overflow: hidden; transition: width 420ms var(--pr-ease), opacity 260ms ease; }
 .comaOculta { width: 0; opacity: 0; }
 
@@ -351,7 +435,7 @@
 /* ─── TPV y gestoría ───────────────────────────────────────────────── */
 
 .otros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 40px; }
-.otro { display: flex; flex-direction: column; padding: 28px; border-radius: var(--pr-radius); border: 1px solid var(--pr-line); background: var(--pr-paper); }
+.otro { position: relative; display: flex; flex-direction: column; padding: 28px; border-radius: var(--pr-radius); border: 1px solid var(--pr-line); background: var(--pr-paper); }
 .otroCabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .otroNombre { margin: 0; font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.01em; }
 .otroPrecio { display: inline-flex; align-items: flex-end; gap: 3px; font-weight: 600; white-space: nowrap; --pr-cifra: 1.625rem; }
@@ -376,7 +460,7 @@
   margin-top: 44px; border-radius: var(--pr-radius); border: 1px solid var(--pr-line);
   background: var(--pr-paper); overflow: hidden;
 }
-.perfil { display: flex; flex-direction: column; padding: 28px; }
+.perfil { position: relative; display: flex; flex-direction: column; padding: 28px; }
 .perfil + .perfil { border-left: 1px solid var(--pr-line); }
 .perfilRecomendado { background: var(--pr-tint); }
 .perfilQuien { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--pr-ink-3); }
@@ -395,7 +479,20 @@
 /* ─── Valor ────────────────────────────────────────────────────────── */
 
 .valor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 48px; }
-.valorItem { padding-top: 18px; border-top: 1px solid var(--pr-line-strong); }
+/* La regla de arriba es un trazo que se dibuja (--regla, de 0 a 1, lo
+   anima EstudioMotion con [data-reglas]); sin movimiento está entera. */
+.valorItem { position: relative; padding-top: 18px; }
+.valorItem::before, .fichaItem::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--pr-line-strong);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--regla, 1));
+}
 .valorItem h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; }
 .valorItem p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--pr-ink-2); text-wrap: pretty; }
 
@@ -408,13 +505,20 @@
 .antesCol li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: 15px; line-height: 1.5; }
 .antesCol li svg { margin-top: 3px; }
 .antesNo { color: var(--pr-ink-2); }
+/* El tachado de lo viejo: un fondo de 1,5 px que crece con --tacha. Va en
+   un span en línea, así que cruza también la segunda línea si el texto
+   se parte (las líneas de un elemento en línea se pintan como una sola). */
+.tachable {
+  background: linear-gradient(var(--pr-ink-3), var(--pr-ink-3)) no-repeat 0 62% / calc(var(--tacha, 0) * 100%) 1.5px;
+}
 .antesNo svg { color: var(--pr-ink-3); }
 .antesSi svg { color: var(--pr-accent); }
 
 /* ─── Incluido: una ficha técnica, no una cuadrícula de iconos ─────── */
 
 .ficha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; margin: 44px 0 0; }
-.fichaItem { padding: 16px 0 18px; border-top: 1px solid var(--pr-line); }
+.fichaItem { position: relative; padding: 16px 0 18px; }
+.fichaItem::before { background: var(--pr-line); }
 .fichaItem dt { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .fichaItem dd { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--pr-ink-2); }
 
@@ -443,8 +547,28 @@
 /* ─── Por qué ahora ────────────────────────────────────────────────── */
 
 .ahora {
+  position: relative; isolation: isolate;
   display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: center;
-  padding: 52px; border-radius: var(--pr-radius); background: var(--pr-wine); color: #fff;
+  padding: 52px; border-radius: var(--pr-radius); color: #fff;
+}
+/* El fondo vino mide toda la pantalla de ancho y se recorta a la tarjeta;
+   con --abre en 1 el recorte desaparece y llega a los bordes. El hueco
+   a cada lado es lo que separa la tarjeta del borde de la pantalla. */
+.ahoraFondo {
+  --hueco: calc(50% - min(var(--pr-max) / 2 - var(--pr-pad), 50% - var(--pr-pad)));
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  background:
+    url('/img/grano.png'),
+    radial-gradient(90% 140% at 88% 0%, #6a2539, transparent 62%),
+    radial-gradient(70% 120% at 0% 100%, #2c0d17, transparent 60%),
+    var(--pr-wine);
+  clip-path: inset(0 calc((1 - var(--abre, 0)) * var(--hueco)) round calc((1 - var(--abre, 0)) * var(--pr-radius)));
 }
 .ahora .h2 { color: #fff; }
 /* El texto secundario, teñido del mismo vino-rosa, no gris. */
@@ -480,7 +604,7 @@
 
 /* ─── Cierre ───────────────────────────────────────────────────────── */
 
-.cierre { padding: 136px 0 80px; text-align: center; }
+.cierre { padding: 136px var(--pr-pad) 80px; text-align: center; transform-origin: 50% 0%; }
 .cierre .h2, .cierre .lead { margin-left: auto; margin-right: auto; }
 .cierreBotones { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
 .cierreBotones .cta { width: auto; min-width: 230px; margin-top: 0; }
@@ -521,7 +645,7 @@
 
 @media (max-width: 720px) {
   .page { --pr-cifra: 3rem; padding-bottom: 76px; }
-  .wrap { padding: 0 16px; }
+  .wrap { padding: 0 16px; --pr-pad: 16px; }
   .section { padding-top: 88px; }
   .hero { padding-top: 100px; }
   .heroSub { margin-top: 16px; font-size: 1rem; }
@@ -549,7 +673,7 @@
   .tablaCtas { display: none; }
   .ahora { padding: 32px 22px; }
   .faqRespuesta { padding-right: 6px; }
-  .cierre { padding: 96px 0 56px; }
+  .cierre { padding: 96px var(--pr-pad) 56px; }
   .cierreBotones .cta { width: 100%; }
   .barra { display: flex; }
 }
@@ -558,7 +682,7 @@
    nada llega desde abajo. Lo que comunica estado (color, opacidad) se
    queda. */
 @media (prefers-reduced-motion: reduce) {
-  .plan, .alertaPlan { animation: none; }
+  .plan, .alertaPlan, .hero::before { animation: none; }
   .tira, .rodillo, .coma, .toggleFondo, .barra, .faqPanel, .faqRespuesta, .cta, .cta svg, .perfilAccion svg { transition-property: opacity, color, background-color, border-color; }
   .faqRespuesta { transform: none; }
 }

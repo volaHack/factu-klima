@@ -9,7 +9,8 @@ import {
 
 import SiteNav from '@/components/public/SiteNav';
 import SiteFooter from '@/components/public/SiteFooter';
-import Reveal from '@/components/public/Reveal';
+import EstudioMotion from '@/components/public/estudio/EstudioMotion';
+import Partido from '@/components/public/estudio/Partido';
 import { APP_ANDROID } from '@/lib/descargas';
 
 import AppAndroid from './AppAndroid';
@@ -23,6 +24,12 @@ import AppAndroid from './AppAndroid';
  * imprimir y pegar al lado de la caja (hoja de estilos de impresión, no
  * una imagen)— y el motivo, contado sin rodeos, de por qué esto no está
  * en Google Play ni en la App Store.
+ *
+ * El movimiento es el de la home (EstudioMotion): el billete sale de la
+ * boca de una impresora de tiques, línea a línea, al cargar; el móvil de
+ * la app pasa de «sin conexión» a «todo sincronizado» según se baja; los
+ * titulares suben palabra a palabra. Sin JavaScript o con menos
+ * movimiento, todo está en su sitio y quieto.
  * ------------------------------------------------------------------ */
 
 function resolveAppUrl(): string {
@@ -33,6 +40,9 @@ function resolveAppUrl(): string {
 }
 
 type Platform = 'android' | 'ios' | 'windows';
+
+/** Retraso de la llegada al cargar ([data-llega], estudio.css). */
+const llega = (ms: number) => ({ '--llega': `${ms}ms` }) as React.CSSProperties;
 
 /** Detecta la plataforma real del visitante para abrir directamente en su pestaña. */
 function detectPlatform(): Platform {
@@ -101,24 +111,23 @@ export default function InstalarContent() {
   return (
     <div className="site-page instalar-page">
       <SiteNav />
+      <EstudioMotion />
 
       {/* ───────────────────────── Héroe ───────────────────────── */}
       <header className="instalar-hero">
         <div className="instalar-hero-copy">
-          <h1 className="instalar-title">
-            Tu acceso a KlimaFacturas, listo<br />para imprimir
-          </h1>
-          <p className="instalar-lead">
+          <Partido as="h1" entrada="carga" className="instalar-title" texto={'Tu acceso a KlimaFacturas, listo\npara *imprimir*'} />
+          <p className="instalar-lead" data-llega="" style={llega(420)}>
             App para Android en un toque, y en iPhone y Windows desde el navegador.
             Guarda los datos en el dispositivo, se abre y te deja preparar el trabajo
             aunque te quedes sin conexión, y lo sincroniza todo en cuanto vuelve.
           </p>
 
-          <div className="instalar-hero-actions">
-            <a href="#android" className="btn-primary btn-lg">
+          <div className="instalar-hero-actions" data-llega="" style={llega(580)}>
+            <a href="#android" className="btn-primary btn-lg" data-iman="">
               <Download size={17} /> App para Android
             </a>
-            <button type="button" className="btn-ghost btn-lg" onClick={() => window.print()}>
+            <button type="button" className="btn-ghost btn-lg" onClick={() => window.print()} data-iman="">
               <Printer size={17} /> Imprimir el cartel del QR
             </button>
           </div>
@@ -127,8 +136,12 @@ export default function InstalarContent() {
         {/* El billete de acceso — no es una tarjeta más: es el mismo objeto
             que imprime el TPV, con su troquel y su línea de picado,
             prestado para la instalación en vez de para una venta. */}
-        <div className="instalar-ticket-wrap">
-          <div className="instalar-ticket">
+        <div className="instalar-ticket-wrap" data-paralaje="-36">
+          {/* La boca de la impresora: el billete sale de aquí al cargar,
+              a saltos de línea, como un tique de verdad (CSS). */}
+          <div className="instalar-impresora" aria-hidden="true"><span /></div>
+          <div className="instalar-ticket-salida">
+          <div className="instalar-ticket" data-foco="">
             <div className="instalar-ticket-main">
               <div className="instalar-ticket-qr-frame">
                 {qrDataUrl ? (
@@ -164,6 +177,7 @@ export default function InstalarContent() {
               <span className="instalar-ticket-stub-text">ACCESO · SIN TIENDA</span>
             </div>
           </div>
+          </div>
         </div>
       </header>
 
@@ -171,8 +185,16 @@ export default function InstalarContent() {
 
       {/* ─────────────── Pasos por plataforma ─────────────── */}
       <section id="pasos" className="instalar-platforms" aria-labelledby="pasos-title">
-        <h2 id="pasos-title" className="instalar-h2 instalar-pasos-title">Tres toques y ya está</h2>
-        <div className="instalar-switcher" role="tablist" aria-label="Elige tu dispositivo">
+        <Partido id="pasos-title" className="instalar-h2 instalar-pasos-title" texto="Tres toques y ya *está*" />
+        <div
+          className="instalar-switcher"
+          role="tablist"
+          aria-label="Elige tu dispositivo"
+          data-sube=""
+          style={{ '--sel': Math.max(0, PLATFORMS.findIndex((p) => p.id === platform)) } as React.CSSProperties}
+        >
+          {/* La pastilla del activo se desliza de una pestaña a otra. */}
+          <span className="instalar-switcher-pastilla" aria-hidden="true" />
           {PLATFORMS.map((p) => (
             <button
               key={p.id}
@@ -188,9 +210,9 @@ export default function InstalarContent() {
           ))}
         </div>
 
-        <div className="instalar-panel" role="tabpanel">
+        <div className="instalar-panel" role="tabpanel" data-sube="">
           {platform === 'android' && (
-            <ol className="instalar-panel-steps">
+            <ol key="android" className="instalar-panel-steps">
               <li>
                 <a href={APP_ANDROID.ruta} download><b>Descarga la app</b></a> ({APP_ANDROID.tamanoMb.toLocaleString('es-ES')} MB).
               </li>
@@ -199,7 +221,7 @@ export default function InstalarContent() {
             </ol>
           )}
           {platform === 'ios' && (
-            <ol className="instalar-panel-steps">
+            <ol key="ios" className="instalar-panel-steps">
               <li>Abre esta página en <b>Safari</b> — no funciona desde Chrome en iOS.</li>
               <li>Toca <b>Compartir</b> ⎋ en la barra inferior.</li>
               <li>Elige <b>«Añadir a pantalla de inicio»</b>.</li>
@@ -213,7 +235,7 @@ export default function InstalarContent() {
               nada, es web»— justo debajo del titular que lo dice.
               En Windows se instala como en el móvil: desde el navegador. */}
           {platform === 'windows' && (
-            <ol className="instalar-panel-steps">
+            <ol key="windows" className="instalar-panel-steps">
               <li>Abre esta página en <b>Edge</b> o <b>Chrome</b>.</li>
               <li>Pulsa el icono de <b>instalar</b> que aparece a la derecha de la barra de direcciones.</li>
               <li>
@@ -226,9 +248,9 @@ export default function InstalarContent() {
       </section>
 
       {/* ─────────────── Por qué no hay tienda ─────────────── */}
-      <Reveal className="instalar-porque">
-        <h2 className="instalar-h2">¿Por qué se descarga aquí y no en Google Play?</h2>
-        <div className="instalar-porque-grid">
+      <section className="instalar-porque">
+        <Partido className="instalar-h2" texto="¿Por qué se descarga *aquí* y no en Google Play?" />
+        <div className="instalar-porque-grid" data-reglas="">
           <div>
             <h3>Porque no hace falta esperar a nadie</h3>
             <p>
@@ -252,12 +274,11 @@ export default function InstalarContent() {
             </p>
           </div>
         </div>
-      </Reveal>
+      </section>
 
       {/* ─────────────── Offline ─────────────── */}
-      <Reveal className="instalar-offline">
-        <div className="instalar-offline-media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+      <section className="instalar-offline">
+        <div className="instalar-offline-media" data-cortina="suave">
           {/* La foto es cuadrada (1024×1024). Estaba declarada 1200×800:
               el navegador reservaba un hueco 3:2, llegaba la imagen y
               empujaba todo lo de abajo. Y las dos «variantes» eran el
@@ -265,6 +286,7 @@ export default function InstalarContent() {
               .webp, servido tal cual al móvil en la página que existe
               justo para instalarla en el móvil. Ahora son WebP de verdad:
               48 KB en teléfono, 90 KB en pantalla grande. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/img/movil-1024.webp"
             srcSet="/img/movil-640.webp 640w, /img/movil-1024.webp 1024w"
@@ -277,20 +299,20 @@ export default function InstalarContent() {
           />
         </div>
         <div className="instalar-offline-copy">
-          <span className="instalar-offline-icon"><WifiOff size={18} /></span>
-          <h2 className="instalar-h2">Instalada, se abre sin línea</h2>
-          <p>
+          <span className="instalar-offline-icon" data-sube=""><WifiOff size={18} /></span>
+          <Partido className="instalar-h2" texto="Instalada, se abre sin *línea*" />
+          <p data-sube="">
             Una vez instalada, la aplicación no depende de la cobertura para abrir: consultas
             tus datos, preparas facturas (como borrador), presupuestos, pedidos y albaranes y, en
             el TPV, aparcas ventas. Lo que preparas se guarda en el dispositivo y, cuando vuelve
             la conexión, sube solo, en orden y sin duplicarse. Emitir una factura o cobrar un ticket
             sí necesita conexión: el sellado Veri*Factu lo genera el servidor en ese momento.
           </p>
-          <Link href="/precios" className="home-inline-link">
+          <Link href="/precios" className="home-inline-link" data-sube="">
             Ver planes y precios
           </Link>
         </div>
-      </Reveal>
+      </section>
 
       <SiteFooter />
 
