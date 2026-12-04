@@ -14,3 +14,6 @@ __pycache__/
 /clips/
 personajes/avatar/habla/
 personajes/pegatinas/*.png
+personajes/reparto/
+personajes/fondos/
+personajes/props/

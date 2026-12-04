@@ -50,3 +50,44 @@ reel de 1 M también es animación 2D); fue el gancho y la voz.
   acelerar, una pequeña promoción de pago del reel que mejor retenga.
 - **Reels de prueba (Trial Reels)**: Instagram los enseña solo a quien no te sigue. Sirven para probar dos ganchos del
   mismo vídeo sin gastar a los seguidores.
+
+## Análisis fotograma a fotograma de @autonomos.info (4/12/2026, segunda ronda)
+
+Cuatro reels vistos segundo a segundo con vidIQ: los tres que pasó el usuario y el de 1 millón.
+
+| Reel | Reproducciones | Tema | Tipo de tensión |
+|---|---|---|---|
+| Monitorio (Carlos, electricista) | **1.000.000** | Un cliente no te paga y te deja en visto | Villano claro (el moroso) + solución que haces tú solo |
+| Seguro médico desgrava | 247.000 | Dinero que te devuelven | «Tu gestor no te lo ha contado» |
+| Administrativo FP (Rubén, reformas) | 16.500 | Contratar barato | Pierdes obras por no coger el teléfono |
+| Franquicia del IVA (Sergio, fontanero) | 17.500 | Promesa del PP | «En Europa sí, en España no» + política |
+| Cuota cero (Toni, pintor) | 7.100 | Vox vs. PP | Política pura |
+
+**Conclusión clave: la polémica política NO es lo que más llega** (7–17 mil). Lo que explota es **un villano con el que
+todo autónomo se identifica** (el cliente moroso, Hacienda, el gestor que no te avisa) y **una salida que puedes usar tú
+mañana**. La pregunta que provoca comentarios sale de ahí («¿te parece justo?»), no de los partidos.
+
+### Lo que da «vida» a sus vídeos (y ahora tiene el motor de escenarios)
+
+1. **Escenarios ilustrados**, no fondos abstractos: azotea de noche con lluvia, oficina, juzgado, salón, edificio de Hacienda.
+2. **Personaje con nombre y oficio que actúa** (tiembla, se agobia, celebra) y **otros personajes**: el moroso con gafas de sol,
+   la asesora que trae la solución, el de Hacienda.
+3. **Objetos que hacen cosas**: la factura recibe el sello IMPAGADA/COBRADA con golpe de cámara, el burofax vuela hasta el
+   moroso, los billetes vuelan a Hacienda y vuelven.
+4. **Titular fijo arriba** durante todo el vídeo (pregunta en blanco + promesa en color) y **placas con la cifra** que cuentan.
+5. **2–3 estímulos por segundo**: cámara que se acerca, temblores en los golpes, lluvia, destellos, rayos que giran.
+6. **Música alegre de fondo constante** (que baja cuando habla la voz) y **un efecto de sonido en cada acción**.
+7. **Cierre enseñando el gesto**: un móvil con el perfil, el dedo pulsa «Seguir» y luego «Enviar» a amigos con oficio.
+8. **Estructura**: problema con cifra (0–3 s) → agravio (el villano gana) → pregunta que divide → giro («lo que casi nadie te
+   cuenta») → 3 pasos → final feliz con la cifra recuperada → Klima en una frase → «síguenos y mándaselo a…».
+
+### Temas con tensión del lado de la facturación (verificar cada norma en el BOE antes de producir)
+
+1. **Hacienda te cobra el IVA de facturas que no has cobrado** — y cómo recuperarlo (LIVA art. 80.Cuatro). ✔ verificado, en producción.
+2. **50.000 € de multa por usar un programa de facturación que no cumple** (Ley 11/2021 antifraude; VeriFactu).
+3. **«¿Me lo haces sin IVA?»**: qué te juegas tú cuando el cliente te lo pide.
+4. **Las grandes empresas te pagan a 90 días aunque la ley dice 60** (Ley 3/2004) y qué puedes cobrarles.
+5. **Cobrar más de 1.000 € en efectivo a una empresa te puede costar una multa** (Ley 11/2021).
+6. **Facturar «sin ser autónomo» porque ganas poco**: el mito del salario mínimo.
+7. **Bizum y Hacienda**: qué ve Hacienda de tus cobros por el móvil.
+8. **Cuánto tiempo tienes que guardar las facturas** (4 años de Hacienda frente a 6 del Código de Comercio).
