@@ -10,7 +10,7 @@
 //   "escala": 0.55, "dx": 0, "dy": -650                                        ← más pequeña y desplazada (px), para no tapar texto
 // ]
 // "archivo" se busca en el proyecto y, si no está, en videos/klima-reels/clips. Los tiempos salen de palabras.json (la voz real).
-// Los sonidos (biblioteca de sfx de la plantilla, ver motor/mezcla.py) se mezclan bajos y el resultado vuelve a −14 LUFS / −1 dBTP.
+// Cada sonido dura como mucho "corta" s (1,6 por defecto, con fundido) para no pisar la voz. Los sonidos (biblioteca de sfx de la plantilla, ver motor/mezcla.py) se mezclan bajos y el resultado vuelve a −14 LUFS / −1 dBTP.
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -53,10 +53,10 @@ capas.forEach((c, i) => {
 f.push(`${v}format=yuv420p[vout]`);
 if (sonidos.length) {
   const n0 = 1 + capas.length;
-  sonidos.forEach((c, j) => f.push(`[${n0 + j}:a]adelay=${Math.round(Math.max(0, c.t - 0.05) * 1000)}:all=1,volume=${c.vol ?? 0.5}[s${j}]`));
+  sonidos.forEach((c, j) => f.push(`[${n0 + j}:a]atrim=0:${c.corta ?? 1.6},afade=t=out:st=${(c.corta ?? 1.6) - 0.4}:d=0.4,adelay=${Math.round(Math.max(0, c.t - 0.05) * 1000)}:all=1,volume=${c.vol ?? 0.5}[s${j}]`));
   f.push(`[0:a]${sonidos.map((_, j) => `[s${j}]`).join('')}amix=inputs=${sonidos.length + 1}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[aout]`);
 } else f.push('[0:a]anull[aout]');
-args.push('-filter_complex', f.join(';'), '-map', '[vout]', '-map', '[aout]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19',
+args.push('-filter_complex', f.join(';'), '-map', '[vout]', '-map', '[aout]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22',
   '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', salida);
 const r = spawnSync('ffmpeg', args, { stdio: 'inherit' });
 if (r.status !== 0) throw new Error('ffmpeg falló al componer las capas');

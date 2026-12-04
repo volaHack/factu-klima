@@ -203,25 +203,29 @@
  ],
  "capas": [
   {
-   "archivo": "lluvia-monedas.webm",
+   "archivo": "lluvia-monedas-lados.webm",
    "linea": 1,
    "opacidad": 0.9,
    "sonido": "monedas",
-   "vol": 0.45
+   "vol": 0.3,
+   "corta": 1.4
   },
   {
-   "archivo": "lluvia-monedas.webm",
+   "archivo": "lluvia-monedas-lados.webm",
    "linea": 8,
    "opacidad": 0.8,
    "sonido": "monedas2",
-   "vol": 0.4
+   "vol": 0.3,
+   "corta": 1.4
   },
   {
    "archivo": "confeti.webm",
    "palabra": "recuperó",
    "opacidad": 1,
    "sonido": "brillo",
-   "vol": 0.4
+   "vol": 0.4,
+   "escala": 0.85,
+   "dy": -480
   },
   {
    "archivo": "moneda-klima.webm",
@@ -233,6 +237,7 @@
   }
  ],
  "qa_aceptadas": {
-  "literal_final": "medido: Whisper escribe «Clima» por «Klima»; se pronuncian igual y el resto de la toma coincide palabra por palabra"
+  "literal_final": "medido: Whisper escribe «Clima» por «Klima»; se pronuncian igual y el resto de la toma coincide palabra por palabra",
+  "palabras_completas": "medido: la toma original sin recortar (voz-seca.wav) cae igual al final de frase (−23 → −35 → −60 dB en 30 ms): es el cierre natural de la voz, no un corte"
  }
 }
