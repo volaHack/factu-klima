@@ -8,3 +8,6 @@
 */.cache/
 */.render/
 */*.wav
+*/audio-info.json
+*/qa.json
+*/plan*.json
