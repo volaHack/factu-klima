@@ -3,6 +3,7 @@
 //
 //   node motor/voz.mjs reels/03-igic-canarias.json                       → voz local (Piper) + tiempos
 //   node motor/voz.mjs reels/03-igic-canarias.json --audio mi-voz.mp3    → usa una voz ya grabada (p. ej. ElevenLabs) y solo la alinea
+//   node motor/voz.mjs reels/X.json --voicebox                            → voz humana con Voicebox (servidor local, perfil «Narrador Klima»)
 //   node motor/voz.mjs reels/02-….json --rehacer                           → no reutiliza lo que ya había
 //
 // Resultado en .voz/<id>/: voz.wav (mono 48 kHz), voz.tiempos.json y texto.txt (lo que se le da a la voz).
@@ -77,7 +78,34 @@ export async function generarVoz(spec, { audio = null, rehacer = false } = {}) {
   const r = spawnSync(PY, [resolve(RAIZ, 'motor/alinear.py'), resolve(dir, 'voz.wav'), resolve(dir, 'texto.txt'), resolve(dir, 'voz.tiempos.json')], { encoding: 'utf8', stdio: ['ignore', 'inherit', 'inherit'] });
   if (r.status !== 0) throw new Error('Falló la alineación de la voz');
   writeFileSync(marca, huella);
+  writeFileSync(resolve(dir, 'proveedor.txt'), audio ? 'externa' : 'piper');
   return dir;
+}
+
+// VOICEBOX (github.com/jamiepine/voicebox): estudio de voz local y abierto. Usamos su motor Qwen VoiceDesign (pesos
+// Apache-2.0, uso comercial) con un perfil diseñado: hombre de unos 35 años, castellano neutro, narrador cercano de
+// redes. El servidor se arranca con:
+//   cd ~/herramientas/voicebox && . backend/venv/bin/activate && python -m backend.main --port 17493 --data-dir ~/herramientas/voicebox-data
+// En CPU tarda unos 6 minutos por reel. El audio sale un 8 % más rápido (atempo 1.08): el ritmo de los reels que funcionan.
+const VB = process.env.VOICEBOX_URL ?? 'http://127.0.0.1:17493';
+export async function vozVoicebox(spec) {
+  const texto = textoVoz(tokensDeGuion(spec));
+  const perfiles = await (await fetch(`${VB}/profiles`)).json();
+  const perfil = perfiles.find((p) => p.name === (spec.voz?.perfil ?? 'Narrador Klima'));
+  if (!perfil) throw new Error('No existe el perfil de Voicebox «Narrador Klima»: créalo (ver SISTEMA.md)');
+  const r = await (await fetch(`${VB}/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile_id: perfil.id, text: texto, language: 'es', engine: 'qwen_voice_design', model_size: '1.7B', seed: spec.voz?.semilla ?? 7 }) })).json();
+  for (;;) {
+    await new Promise((ok) => setTimeout(ok, 15000));
+    const t = await (await fetch(`${VB}/generate/${r.id}/status`)).text();
+    if (/"status":\s*"completed"/.test(t)) break;
+    if (/"status":\s*"(failed|error|cancelled)"/.test(t)) throw new Error('Voicebox falló: ' + t.slice(0, 300));
+  }
+  const dir = carpetaVoz(spec); mkdirSync(dir, { recursive: true });
+  const bruto = resolve(dir, 'voicebox.wav');
+  writeFileSync(bruto, Buffer.from(await (await fetch(`${VB}/audio/${r.id}`)).arrayBuffer()));
+  const rapido = resolve(dir, 'voicebox-r.wav');
+  ejecuta('ffmpeg', ['-v', 'error', '-y', '-i', bruto, '-af', `atempo=${spec.voz?.ritmo ?? 1.08}`, '-ar', '48000', rapido]);
+  return rapido;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -91,7 +119,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   for (const g of guiones) {
     const spec = JSON.parse(readFileSync(resolve(g), 'utf8'));
-    const dir = await generarVoz(spec, { audio, rehacer: args.includes('--rehacer') });
+    const externa = args.includes('--voicebox') ? await vozVoicebox(spec) : audio;
+    const dir = await generarVoz(spec, { audio: externa, rehacer: args.includes('--rehacer') || args.includes('--voicebox') });
     console.log(`✓ voz de ${spec.id} → ${dir}`);
   }
 }

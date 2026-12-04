@@ -1,0 +1,193 @@
+{
+  "id": "10-40-euros-factura",
+  "titulo": "480 € que Dani no cobró",
+  "serie": "DINERO",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.0,
+    "pausa": 0.3,
+    "pausaEscena": 0.35
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.42
+  },
+  "cola": 0.8,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "Dani es fontanero. Este año ha perdido *{480 €|cuatrocientos ochenta euros}*. Y no lo sabe.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "+480 €",
+            "color": "#ffd23f"
+          },
+          {
+            "t": "SIN COBRAR",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "DANI",
+        "rol": "Fontanero autónomo"
+      },
+      "dinero": {
+        "n": 18,
+        "semilla": 5
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Doce facturas que le pagaron *tarde*. Y por cada una, la ley le daba *{40 €|cuarenta euros}* más.",
+      "numeros": [
+        {
+          "pre": "POR CADA FACTURA",
+          "texto": "+40 €",
+          "post": "pagada tarde",
+          "en": 12
+        }
+      ],
+      "personaje": {
+        "pose": "agobio",
+        "cambios": [
+          {
+            "en": 12,
+            "pose": "sorpresa"
+          }
+        ]
+      },
+      "placa": {
+        "nombre": "DANI",
+        "rol": "Fontanero autónomo"
+      },
+      "dinero": {
+        "n": 12,
+        "semilla": 8,
+        "en": 12
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "vino",
+      "habla": "Funciona así. Uno: una empresa tiene como mucho *{60 días|sesenta días}* para pagarte. Dos: si se pasa, le reclamas {40 €|cuarenta euros} por factura y los intereses. Tres: se lo pides por escrito.",
+      "titulo": [
+        "EN 3 PASOS"
+      ],
+      "items": [
+        {
+          "t": "Plazo máximo: 60 días",
+          "sub": "Entre empresas y autónomos",
+          "en": 2
+        },
+        {
+          "t": "Si se pasa: 40 € + intereses",
+          "sub": "Por cada factura",
+          "en": 11
+        },
+        {
+          "t": "Pídelo por escrito",
+          "sub": "Correo o burofax",
+          "en": 23
+        }
+      ],
+      "marca": "num"
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Dani lo reclamó y recuperó los *{480 €|cuatrocientos ochenta euros}*.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "RECUPERADOS",
+            "en": 3,
+            "max": 110
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "DANI",
+        "rol": "Fontanero autónomo"
+      },
+      "sello": {
+        "texto": "COBRADO",
+        "en": 4,
+        "x": 140,
+        "y": 800,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 26,
+        "semilla": 13,
+        "en": 3
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "En *Klima*, cada factura vencida te avisa sola.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "TE AVISA",
+            "en": 4,
+            "max": 120
+          },
+          {
+            "t": "SOLA",
+            "en": 6,
+            "color": "#ffffff",
+            "max": 120
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "hola"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "Síguenos y *mándaselo* a un autónomo.",
+      "grande": "SÍGUENOS",
+      "sub": "y mándaselo a un autónomo",
+      "iconos": [
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Ley 3/2004 de lucha contra la morosidad: art. 4, plazo máximo de pago de 60 días naturales entre empresas (incluidos autónomos); art. 7, intereses de demora; art. 8, indemnización fija de 40 € por costes de cobro, que se debe sin necesidad de reclamación expresa.",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "Dani perdió 480 € este año sin saberlo 💸\n\nCuando una empresa (o un autónomo) te paga una factura tarde, la Ley 3/2004 te da derecho a 40 € por cada factura, más los intereses de demora. El plazo máximo para pagarte es de 60 días.\n\n1️⃣ Mira cuándo vencía la factura\n2️⃣ Si te pagaron tarde: 40 € + intereses por factura\n3️⃣ Pídelo por escrito\n\n¿Cuántas facturas te pagaron tarde este año? 👇\n\n📤 Mándaselo a un autónomo que cobre tarde.\n\nklimafacturas.com\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#autonomos #facturas #emprendedores #pymes #morosidad",
+    "thumb_offset_ms": 600,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

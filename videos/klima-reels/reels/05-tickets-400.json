@@ -12,9 +12,9 @@
   "musica": {
     "pista": "gracia--sneaky-snitch.mp3",
     "desde": 4,
-    "vol": 0.5
+    "vol": 0.42
   },
-  "cola": 1.7,
+  "cola": 0.8,
   "escenas": [
     {
       "tipo": "toon",

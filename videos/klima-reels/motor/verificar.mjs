@@ -72,6 +72,15 @@ else {
   else mal('Comprobación de diseño', `${cuenta[0]} errores y ${cuenta[1]} avisos (salida ${salida}): mira ${comp}`);
 }
 
+// la voz: la de Piper suena robótica y con acento mexicano, y es lo primero que hace pasar de largo (70 % de saltos en el
+// primer reel). Solo se publica con una voz humana (Voicebox) o grabada.
+if (spec.voz) {
+  const prov = resolve(RAIZ, '.voz', id, 'proveedor.txt');
+  const p = existsSync(prov) ? readFileSync(prov, 'utf8').trim() : 'piper';
+  if (p === 'piper') mal('Voz humana', 'la voz es la de Piper (robótica): genera la buena con node motor/voz.mjs reels/' + id + '.json --voicebox');
+  else ok('Voz humana', 'voz natural (Voicebox o grabada)');
+}
+
 // el oído: Whisper transcribe el MP4 y lo compara con el guion; librosa mide silencios, saturación y ritmo (motor/oir.py)
 if (spec.voz && existsSync(mp4)) {
   const { parsear, vozLimpia } = await import('./habla.mjs');

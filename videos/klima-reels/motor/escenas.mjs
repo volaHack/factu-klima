@@ -257,9 +257,17 @@ async function puntos(e, c) {
     html += `<div class="item" id="${c.id}-i${i}" data-rol="tarjeta" style="top:${y}px;height:${it.alto}px">
       <div class="num ${e.marca === 'check' ? 'chk' : ''}">${marca}</div>
       <div class="itx"><b style="font-size:${textoPx}px;line-height:${Math.round(textoPx * 1.08)}px">${it.lineas.map(esc).join('<br>')}</b>${it.subL.length ? `<small>${it.subL.map(esc).join('<br>')}</small>` : ''}</div></div>`;
-    const tt = 0.7 + (L.length ? 0.35 : 0) + i * paso;
+    // con `en` (índice de palabra), la tarjeta entra justo cuando la voz la dice
+    const tt = it.en != null && c.tokens[it.en] ? Math.max(0.3, c.tokens[it.en].ini - 0.05) : 0.7 + (L.length ? 0.35 : 0) + i * paso;
     c.A(`#${c.id}-i${i}`, { x: -140, opacity: 0, rotation: -3 }, { x: 0, opacity: 1, rotation: i % 2 ? 1 : -1, duration: 0.4, ease: 'back.out(1.5)' }, tt);
     c.sfx(e.marca === 'check' ? 'clic' : 'pop', tt + 0.05, 0.55);
+    // foco: la tarjeta que se está contando late a mitad de su explicación y las anteriores se apagan un poco,
+    // así la vista sigue a la voz y la escena nunca se queda quieta más de 2 s
+    if (e.foco !== false) {
+      c.A(`#${c.id}-i${i}`, { scale: 1 }, { scale: 1.045, duration: 0.18, ease: 'power2.out', yoyo: true, repeat: 1, immediateRender: false }, tt + 1.7);
+      c.A(`#${c.id}-i${i}`, { scale: 1 }, { scale: 1.045, duration: 0.18, ease: 'power2.out', yoyo: true, repeat: 1, immediateRender: false }, tt + 3.3);
+      for (let k = 0; k < i; k++) c.A(`#${c.id}-i${k}`, { opacity: 1 }, { opacity: 0.55, duration: 0.25, immediateRender: false }, tt);
+    }
     y += it.alto + gap;
   });
   return { html: html + fuente(c, e) };
