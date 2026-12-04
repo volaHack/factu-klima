@@ -3,7 +3,7 @@
 import json,sys,time,urllib.request as u,subprocess
 VB='http://127.0.0.1:17493'; txt=open(sys.argv[1]).read().strip(); out=sys.argv[2]
 ps=json.load(u.urlopen(VB+'/profiles')); p=[x for x in ps if x['name']==(sys.argv[3] if len(sys.argv)>3 else 'Narrador Klima H')][0]
-req=u.Request(VB+'/generate',data=json.dumps({'profile_id':p['id'],'text':txt,'language':'es','engine':'qwen_voice_design','model_size':'1.7B','seed':7}).encode(),headers={'content-type':'application/json'})
+req=u.Request(VB+'/generate',data=json.dumps({'profile_id':p['id'],'text':txt,'language':'es','engine':'qwen_voice_design','model_size':'1.7B','seed':7,**({'instruct':__import__('os').environ['VB_ESTILO']} if __import__('os').environ.get('VB_ESTILO') else {})}).encode(),headers={'content-type':'application/json'})
 r=json.load(u.urlopen(req)); print('id',r['id'],flush=True)
 while True:
     time.sleep(15); s=u.urlopen(VB+f"/generate/{r['id']}/status").read().decode()

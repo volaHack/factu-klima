@@ -51,8 +51,8 @@ const compartir = (enviados) => telefono(`
 
 const P = {
   factura: factura(null),
-  'factura-impagada': factura(['IMPAGADA', ROJO]),
-  'factura-cobrada': factura(['COBRADA', VERDE]),
+  'factura-impagada': factura(['IMPAGADA', ROJO, 60]),
+  'factura-cobrada': factura(['COBRADA', VERDE, 64]),
   'factura-rectificativa': factura(['RECTIFICATIVA', AZUL, 50]),
   burofax: { w: 560, h: 420, svg: `<rect x="40" y="60" width="480" height="320" rx="28" fill="#fffaf6" stroke="${T}" stroke-width="${L}"/>
     <path d="M48,74 L280,240 L512,74" fill="none" stroke="${T}" stroke-width="${L}" stroke-linejoin="round"/>
