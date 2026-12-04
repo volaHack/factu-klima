@@ -1,0 +1,167 @@
+{
+  "id": "06-plazo-factura",
+  "titulo": "¿Hasta cuándo puedes hacer una factura?",
+  "serie": "PLAZOS",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Haces las facturas *cuando te acuerdas*?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿FACTURAS",
+            "max": 96
+          },
+          {
+            "t": "CUANDO TE",
+            "color": "#ffffff",
+            "max": 96
+          },
+          {
+            "t": "ACUERDAS?",
+            "max": 96
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "piensa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "TARDE",
+        "en": 4,
+        "x": 130,
+        "y": 800,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "fecha",
+      "fondo": "crudo",
+      "habla": "Si tu cliente es una empresa o un autónomo, la factura tiene que salir *antes del día 16* del mes siguiente.",
+      "mes": "ENERO",
+      "anio": "2027",
+      "dia": "15",
+      "semana": "viernes",
+      "pie": "Para lo de diciembre"
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "Si es un particular, la factura se hace *en el momento*.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "PARTICULAR:",
+            "en": 3
+          },
+          {
+            "t": "AL MOMENTO",
+            "en": 7,
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "senala"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "compara",
+      "fondo": "rosa",
+      "habla": "Así que no: no vale hacerlo todo a fin de año. *Cada mes*, antes del día 16.",
+      "a": {
+        "rotulo": "MITO",
+        "t": "Lo facturo todo a fin de año"
+      },
+      "b": {
+        "rotulo": "REALIDAD",
+        "t": "Cada mes, antes del día 16",
+        "sub": "Si tu cliente es empresa o autónomo"
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Con *Klima*, la factura sale en un minuto, desde el móvil.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "EN UN",
+            "en": 4,
+            "max": 120
+          },
+          {
+            "t": "MINUTO",
+            "en": 6,
+            "color": "#ffffff",
+            "max": 120
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien factura una vez al año.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien factura una vez al año",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Reglamento de facturación (RD 1619/2012), art. 11: si el destinatario es empresario o profesional, la factura se expide antes del día 16 del mes siguiente a aquel en que se devengó el impuesto; en los demás casos, en el momento de la operación.",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Haces las facturas cuando te acuerdas? 📅\n\nSi tu cliente es una empresa o un autónomo, la factura tiene que salir antes del día 16 del mes siguiente. Si es un particular, en el momento (art. 11 del Reglamento de facturación).\n\nAsí que no: no vale hacerlo todo a fin de año.\n\n🔖 Guárdalo y 📤 mándaselo a quien factura una vez al año.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Plazos #Canarias #Pymes",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

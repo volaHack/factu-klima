@@ -7,3 +7,7 @@ node_modules/
 # Modelos de voz (60 MB cada uno): se descargan, ver voces/LEEME.md
 voces/*.onnx
 voces/*.onnx.json
+.fuentes-ttf/
+clips/*.mp4
+media/
+__pycache__/

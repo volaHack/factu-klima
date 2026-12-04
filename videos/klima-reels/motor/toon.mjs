@@ -292,13 +292,15 @@ async function subtitulosHTML(c) {
       .join('')}</div></div>`;
     c.instantes.push(toks[ix[ix.length - 1]].ini + 0.32);
     const ent = Math.max(0, primeraT - 0.05);
-    c.A(`#${pid}`, { opacity: 0, y: 16, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: 'power2.out' }, ent);
-    if (!esUltima) c.A(`#${pid}`, { opacity: 1 }, { opacity: 0, duration: 0.06, immediateRender: false }, Math.max(toks[ix[ix.length - 1]].ini + 0.14, Math.min(ultimaT + 0.2, (sig ?? ultimaT + 0.4) - 0.1)));
+    // La caja aparece ya opaca (si se funde, durante ese instante el texto no se lee sobre los rayos) y solo se asienta.
+    c.A(`#${pid}`, { opacity: 0 }, { opacity: 1, duration: 0.01 }, ent);
+    c.A(`#${pid}`, { y: 16, scale: 0.94 }, { y: 0, scale: 1, duration: 0.14, ease: 'power2.out' }, ent);
+    if (!esUltima) c.A(`#${pid}`, { opacity: 1 }, { opacity: 0, duration: 0.01, immediateRender: false }, Math.max(toks[ix[ix.length - 1]].ini + 0.14, Math.min(ultimaT + 0.2, (sig ?? ultimaT + 0.4) - 0.1)));
     ix.forEach((i, k) => {
       const t = toks[i];
       const w = `#${c.id}-w${i}`;
       // por decir: tenue; al decirse: se enciende con un pequeño golpe; ya dicha: algo apagada (la caja de selección se queda)
-      c.A(w, { opacity: 0.6, scale: 1, y: 0 }, { opacity: 1, scale: 1.13, y: -3, duration: 0.08, ease: 'power2.out' }, t.ini);
+      c.A(w, { opacity: 0.68, scale: 1, y: 0 }, { opacity: 1, scale: 1.13, y: -3, duration: 0.08, ease: 'power2.out' }, t.ini);
       c.A(w, { scale: 1.13, y: -3 }, { scale: 1, y: 0, duration: 0.12, ease: 'power2.inOut', immediateRender: false }, t.ini + 0.08);
       if (!t.emph) {
         const apaga = k < ix.length - 1 ? Math.max(toks[ix[k + 1]].ini, t.ini + 0.21) : Math.max(Math.min(c.d - 0.3, t.fin + 0.2), t.ini + 0.21);

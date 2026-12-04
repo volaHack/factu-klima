@@ -1,0 +1,62 @@
+[
+ {
+  "nombre": "hola",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ },
+ {
+  "nombre": "senala",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ },
+ {
+  "nombre": "piensa",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ },
+ {
+  "nombre": "agobio",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ },
+ {
+  "nombre": "sorpresa",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ },
+ {
+  "nombre": "celebra",
+  "ancho": 800,
+  "alto": 860,
+  "cabeza": {
+   "cx": 400,
+   "top": 162,
+   "w": 345
+  }
+ }
+]

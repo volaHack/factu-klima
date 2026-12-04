@@ -108,6 +108,8 @@ export async function construir(rutaGuion) {
       tokens: (e._tokens ?? []).map((k) => ({ mostrar: k.mostrar, emph: k.emph, ini: redondea(k.ini - t0), fin: redondea(k.fin - t0) })),
       poses,
       personaje,
+      raiz: RAIZ,
+      dir,
       instantes: [], // momentos «asentados» (todo ha entrado ya) para comprobar y fotografiar
       primera: i === 0, // la primera escena ya está entera en el fotograma 0
       conFuente: Boolean(e.fuente),

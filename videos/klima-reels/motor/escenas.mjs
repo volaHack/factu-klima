@@ -206,7 +206,7 @@ async function fecha(e, c) {
   const hPie = e.pie ? 70 : 0;
   const y0 = centrar(c, alto + hPie);
   const x = COL.x + (COL.w - ancho) / 2;
-  let html = `<div class="cal" id="${c.id}-cal" data-rol="tarjeta" style="left:${x}px;top:${y0}px;width:${ancho}px">
+  let html = `<div class="cal" id="${c.id}-cal" data-rol="tarjeta" data-hold style="left:${x}px;top:${y0}px;width:${ancho}px">
     <div class="cal-ar"><i></i><i></i></div>
     <div class="cal-top"><span>${esc(e.mes)} ${esc(e.anio)}</span></div>
     <div class="cal-dia" id="${c.id}-dia">${esc(e.dia)}</div>
@@ -282,7 +282,7 @@ async function compara(e, c) {
   const yB = y0 + hA + gap;
   let html = `<div class="cmp cmp-a" id="${c.id}-a" data-rol="tarjeta" style="top:${y0}px;height:${hA}px"><span class="rot rot-a">${esc(e.a.rotulo)}</span>
     <div class="cmp-t" style="font-size:${px}px;line-height:${lh}px;top:84px"><span class="tx-a">${aL.map(esc).join('<br>')}<i class="tach" id="${c.id}-tc"></i></span></div></div>`;
-  html += `<div class="cmp cmp-b" id="${c.id}-b" data-rol="tarjeta" style="top:${yB}px;height:${hB}px"><span class="rot rot-b">${esc(e.b.rotulo)}</span>
+  html += `<div class="cmp cmp-b" id="${c.id}-b" data-rol="tarjeta" data-hold style="top:${yB}px;height:${hB}px"><span class="rot rot-b">${esc(e.b.rotulo)}</span>
     <div class="cmp-t" style="font-size:${px}px;line-height:${lh}px;top:84px">${bL.map(esc).join('<br>')}</div>
     ${bS.length ? `<div class="cmp-s" style="top:${84 + bL.length * lh + 14}px">${bS.map(esc).join('<br>')}</div>` : ''}</div>`;
   c.A(`#${c.id}-a`, { x: -760 }, { x: 0, duration: 0.45, ease: 'power3.out' }, 0.15);
@@ -390,8 +390,8 @@ async function cadena(e, c) {
     malas.push({ ...r, i: imp, h, prev });
     prev = h;
   });
-  const alto = 164;
-  const conex = 52;
+  const alto = 156;
+  const conex = 118;
   const H = regs.length * alto + (regs.length - 1) * conex;
   const y0 = centrar(c, H, -10);
   let html = '';
@@ -410,7 +410,7 @@ async function cadena(e, c) {
       html += `<div class="enl" id="${c.id}-e${k}" style="top:${top + alto}px;height:${conex}px"><svg viewBox="0 0 40 52" width="40" height="52"><rect x="12" y="2" width="16" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="6"/><rect x="12" y="24" width="16" height="26" rx="8" fill="none" stroke="currentColor" stroke-width="6"/></svg></div>`;
     }
   });
-  html += `<div class="sello" id="${c.id}-sl" data-rol="pegatina" style="top:${y0 + (tocado.n + 1) * (alto + conex) - 60}px">CADENA ROTA</div>`;
+  html += `<div class="sello" id="${c.id}-sl" data-rol="pegatina" style="top:${y0 + tocado.n * (alto + conex) + alto + Math.round(conex / 2) - 44}px">CADENA ROTA</div>`;
   const t2 = e.tCambio ?? Math.max(2.6, c.d * 0.55);
   regs.forEach((_, k) => {
     c.A(`#${c.id}-b${k}`, { x: -90, opacity: 0, rotation: -2 }, { x: 0, opacity: 1, rotation: k % 2 ? 0.8 : -0.8, duration: 0.4, ease: 'back.out(1.4)' }, 0.25 + k * 0.4);
@@ -423,7 +423,7 @@ async function cadena(e, c) {
     }
   });
   c.sfx('golpe', t2, 0.7);
-  c.A(`#${c.id}-sl`, { scale: 2.2, opacity: 0, rotation: -18 }, { scale: 1, opacity: 1, rotation: -8, duration: 0.35, ease: 'power4.out' }, t2 + 0.6);
+  c.A(`#${c.id}-sl`, { scale: 2.2, opacity: 0, rotation: -18 }, { scale: 1, opacity: 1, rotation: -4, duration: 0.35, ease: 'power4.out' }, t2 + 0.6);
   c.sfx('golpe', t2 + 0.62, 0.9);
   return { html: html + fuente(c, e) };
 }
@@ -583,12 +583,40 @@ async function cta(e, c) {
   return { html, sinMarca: true };
 }
 
+
+// ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// CLIP: un vídeo hecho FUERA del motor y metido tal cual, a pantalla completa (1080×1920): una gráfica de Manim, un
+// plano 3D de Blender, una simulación de física de Rapier o un efecto de pixelfx. El clip se dibuja ya pensando en la
+// zona segura. Si dura menos que la escena, se queda en su último fotograma (una imagen que el motor saca con ffmpeg).
+//   archivo (ruta desde la raíz del motor; se copia solo), rotulo (líneas opcionales encima), pie
+// ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+async function clip(e, c) {
+  const { spawnSync } = await import('node:child_process');
+  const { basename, resolve: res } = await import('node:path');
+  const { cpSync } = await import('node:fs');
+  const nombre = basename(e.archivo);
+  const ultimo = nombre.replace(/\.[a-z0-9]+$/i, '-fin.png');
+  cpSync(res(c.raiz, e.archivo), res(c.dir, 'assets', nombre));
+  spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-sseof', '-0.1', '-i', res(c.raiz, e.archivo), '-frames:v', '1', res(c.dir, 'assets', ultimo)]);
+  const pr = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', res(c.raiz, e.archivo)], { encoding: 'utf8' });
+  const durClip = Math.max(0.1, Number(pr.stdout) || c.d);
+  const vd = Math.min(durClip, c.d);
+  let html = `<img class="clip-fondo" src="assets/${esc(ultimo)}" data-layout-ignore alt="">`;
+  html += `<video class="clip-v" id="${c.id}-v" src="assets/${esc(nombre)}" muted playsinline data-start="0" data-duration="${vd.toFixed(3)}" data-layout-ignore data-hold></video>`;
+  if (e.rotulo) {
+    const L = await medirLineas(c, e.rotulo, { max: 110, min: 60 });
+    html += htmlLineas(c, L, Math.max(400, e.top ?? 400), { visible: c.primera }).html;
+  }
+  if (e.sonido) c.sfx(e.sonido, e.sonidoEn ?? 0.2, 0.6);
+  return { html: html + fuente(c, e), sinMarca: e.sinMarca ?? false };
+}
+
 const ICONOS = {
   guardar: '<svg viewBox="0 0 24 24" width="62" height="62"><path d="M6.5 3.2h11a1 1 0 0 1 1 1v16.6l-6.5-4.4-6.5 4.4V4.2a1 1 0 0 1 1-1z" fill="none" stroke="#2b0d18" stroke-width="2.3" stroke-linejoin="round"/></svg>',
   enviar: '<svg viewBox="0 0 24 24" width="62" height="62"><path d="M21.2 2.8 2.8 10l6.9 3 3 6.9z" fill="none" stroke="#2b0d18" stroke-width="2.3" stroke-linejoin="round"/><path d="M21.2 2.8 9.7 13" fill="none" stroke="#2b0d18" stroke-width="2.3" stroke-linecap="round"/></svg>',
   comentar: '<svg viewBox="0 0 24 24" width="62" height="62"><path d="M4 5.5h16v10.5H10.5L6 20v-4H4z" fill="none" stroke="#2b0d18" stroke-width="2.3" stroke-linejoin="round"/></svg>',
 };
-export const ESCENAS = { titular, antesahora, fecha, puntos, compara, factura, cadena, encuesta, captura, chat, cta };
+export const ESCENAS = { titular, antesahora, fecha, puntos, compara, factura, cadena, encuesta, captura, chat, cta, clip };
 
 /** Prepara una escena: añade marca, decoración y animación de la decoración. */
 export function envolverEscena(e, c, resultado) {
@@ -602,6 +630,7 @@ export function envolverEscena(e, c, resultado) {
 // CSS de todas las escenas. Las variables (--tx, --acento…) las pone cada escena según su fondo.
 export const CSS_ESCENAS = `
 .esc{position:absolute;inset:0;overflow:hidden;color:var(--tx);font-family:Plex,system-ui,sans-serif}
+.clip-fondo,.clip-v{position:absolute;left:0;top:0;width:1080px;height:1920px;object-fit:cover}
 .marca{position:absolute;left:${COL.x}px;top:300px;height:52px;display:flex;align-items:center;gap:14px;font:700 36px/1 Plex;color:var(--tx);letter-spacing:-.01em}
 .marca .k{width:52px;height:52px}
 .etq{position:absolute;left:${COL.x}px;display:inline-block;font:600 34px/1 PlexMono;letter-spacing:.08em;text-transform:uppercase;padding:13px 26px 12px;border-radius:999px;background:var(--acento);color:#2b0d18;transform:rotate(-2deg);z-index:5}
@@ -691,7 +720,7 @@ export const CSS_ESCENAS = `
 .b-p{top:122px;color:#6b5d63}
 .b-h span,.b-p span{display:inline-block;width:150px;font:500 24px/1 Plex;color:#9c9296;letter-spacing:.04em;text-transform:uppercase}
 .enl{position:absolute;left:${COL.x + 300}px;width:40px;color:#ffd23f;z-index:3}
-.sello{position:absolute;left:${COL.x + 40}px;font:800 78px/1 Bric;letter-spacing:-.02em;color:#d6402c;background:#fff;border:9px solid #d6402c;border-radius:16px;padding:10px 28px 14px;transform:rotate(-8deg);z-index:8;white-space:nowrap}
+.sello{position:absolute;left:${COL.x + 70}px;font:800 54px/1 Bric;letter-spacing:-.02em;color:#d6402c;background:#fff;border:7px solid #d6402c;border-radius:14px;padding:8px 24px 10px;transform:rotate(-4deg);z-index:8;white-space:nowrap}
 /* captura */
 .movil{position:absolute;background:#0e0a0c;border-radius:64px;padding:18px;box-shadow:0 40px 80px var(--sombra);z-index:2}
 .pant{width:100%;border-radius:46px;overflow:hidden;background:#f4f0f2}

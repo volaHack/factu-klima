@@ -1,0 +1,177 @@
+{
+  "id": "07-numeracion",
+  "titulo": "¿Borras facturas? Así no",
+  "serie": "ERROR",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Borras una factura mal hecha y *reutilizas el número*?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿BORRAS"
+          },
+          {
+            "t": "FACTURAS?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "NO",
+        "en": 5,
+        "x": 140,
+        "y": 770,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "Van *seguidas* y sin huecos. Si una está mal, no se borra: se rectifica.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "SIN",
+            "en": 1
+          },
+          {
+            "t": "HUECOS",
+            "en": 4,
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "senala"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "RECTIFICA",
+        "en": 13,
+        "x": 130,
+        "y": 800,
+        "rot": 7
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "Puedes tener *series*: una para tus ventas y otra para las rectificativas. Cada una, seguida.",
+      "titulo": [
+        "USA",
+        "SERIES"
+      ],
+      "items": [
+        {
+          "t": "Serie A: tus ventas"
+        },
+        {
+          "t": "Serie R: rectificativas"
+        },
+        {
+          "t": "Cada serie, seguida",
+          "sub": "2026-001, 2026-002, 2026-003…"
+        }
+      ],
+      "marca": "num",
+      "paso": 1.8
+    },
+    {
+      "tipo": "cadena",
+      "fondo": "vino",
+      "habla": "Y con VeriFactu, cada factura lleva la huella de la anterior. Si tocas una, *se nota*."
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "*Klima* numera solo y no deja huecos.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "NUMERA",
+            "en": 1,
+            "max": 120
+          },
+          {
+            "t": "SOLO",
+            "en": 2,
+            "color": "#ffffff",
+            "max": 120
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien borra facturas.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien borra facturas",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Reglamento de facturación (RD 1619/2012), art. 6.1.a: número y, en su caso, serie, correlativos; se permiten series distintas. Art. 15: los errores se corrigen con factura rectificativa, en una serie específica.",
+      "verificado": "2026-12-04"
+    },
+    {
+      "texto": "VeriFactu (RD 1007/2023): cada registro de facturación incluye la huella (hash) del anterior. Obligatorio desde el 6 de octubre de 2028 según el RDL 43/2026.",
+      "verificado": "2026-12-04",
+      "aviso": "Fecha de VeriFactu de un real decreto-ley pendiente de convalidación: comprobar en el BOE antes de publicar."
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Borras una factura mal hecha y reutilizas el número? ❌\n\nLas facturas van numeradas seguidas, sin huecos (art. 6 del Reglamento de facturación). Una mal hecha no se borra: se corrige con una factura rectificativa, en su propia serie.\n\nY con VeriFactu cada factura llevará la huella de la anterior: si tocas una, se nota.\n\n🔖 Guárdalo y 📤 mándaselo a quien borra facturas.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #VeriFactu #Canarias #Pymes",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puerta de calidad de un reel ya renderizado: nada se publica si falla una de estas comprobaciones.
 //
-//   node motor/verificar.mjs 02-verifactu-yeray            → imprime una tabla ✓ / ✗ / ⚠ y sale con 1 si algo FALLA
+//   node motor/verificar.mjs 03-igic-canarias            → imprime una tabla ✓ / ✗ / ⚠ y sale con 1 si algo FALLA
 //
 // ✗ = falla (no se publica). ⚠ = hay que mirarlo a mano antes de publicar (no bloquea). Lo que mira:
 //   · formato del MP4 (1080×1920, H.264/yuv420p, 30 fps, AAC 48 kHz, duración y tamaño que admite Instagram)
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const id = process.argv[2];
 if (!id) {
-  console.error('Uso: node motor/verificar.mjs <id-del-reel>   (p. ej. 02-verifactu-yeray)');
+  console.error('Uso: node motor/verificar.mjs <id-del-reel>   (p. ej. 03-igic-canarias)');
   process.exit(2);
 }
 const guion = resolve(RAIZ, 'reels', id + '.json');
@@ -70,6 +70,30 @@ else {
   const cuenta = [...t.matchAll(/(\d+) error\(s\), (\d+) warning\(s\)/g)].reduce((a, m) => [a[0] + Number(m[1]), a[1] + Number(m[2])], [0, 0]);
   if (salida === 0 && cuenta[0] === 0 && cuenta[1] === 0) ok('Comprobación de diseño', 'hyperframes check --strict: 0 errores, 0 avisos (zona segura de Reels/TikTok/Shorts, desbordes, contraste, lectura, tapados)');
   else mal('Comprobación de diseño', `${cuenta[0]} errores y ${cuenta[1]} avisos (salida ${salida}): mira ${comp}`);
+}
+
+// el oído: Whisper transcribe el MP4 y lo compara con el guion; librosa mide silencios, saturación y ritmo (motor/oir.py)
+if (spec.voz && existsSync(mp4)) {
+  const { parsear, vozLimpia } = await import('./habla.mjs');
+  const { writeFileSync: wf } = await import('node:fs');
+  const txt = resolve(dirBuild, 'dicho.txt');
+  wf(txt, spec.escenas.map((e) => vozLimpia(parsear(e.habla ?? ''))).join(' '));
+  const plan = JSON.parse(readFileSync(resolve(dirBuild, 'plan.json'), 'utf8'));
+  const tj = resolve(dirBuild, 'cortes.json');
+  wf(tj, JSON.stringify(plan.escenas.map((e) => e.t0)));
+  const r = spawnSync(resolve(RAIZ, '.venv-voz/bin/python'), [resolve(RAIZ, 'motor/oir.py'), mp4, txt, tj], { encoding: 'utf8' });
+  let o = null; try { o = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* se informa abajo */ }
+  if (!o) mal('Oído (Whisper)', `no se pudo transcribir: ${(r.stderr || '').slice(-200)}`);
+  else {
+    wf(resolve(dirBuild, 'oido.json'), JSON.stringify(o, null, 1));
+    if (o.prohibidas.length) mal('Voz limpia', `la voz dice «${o.prohibidas.join('», «')}»`);
+    else if (o.parecido < 0.85) mal('Voz limpia', `lo que se oye se parece un ${Math.round(o.parecido * 100)} % al guion (mín. 85 %): mira ${resolve(dirBuild, 'oido.json')}`);
+    else ok('Voz limpia', `Whisper oye el guion al ${Math.round(o.parecido * 100)} %, sin símbolos leídos`);
+    if (o.saturadas > 0) mal('Saturación', `${o.saturadas} muestras saturadas`);
+    if (o.huecos?.length) ojo('Silencios', `huecos de más de 1,2 s en ${o.huecos.map((h) => h.join('–') + ' s').join(', ')}`);
+    else if (o.huecos) ok('Silencios', 'sin huecos raros en la voz (librosa)');
+    if (o.ritmo) ok('Ritmo', `música a ${o.ritmo.bpm} BPM; los cambios de escena caen a ${o.ritmo.cortes_a_golpe_ms} ms de media de un golpe`);
+  }
 }
 
 // texto de publicación

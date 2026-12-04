@@ -1,8 +1,8 @@
 {
-  "id": "03-igic-yeray",
-  "titulo": "IVA en Canarias: el error de Yeray",
+  "id": "03-igic-canarias",
+  "titulo": "IVA en Canarias: el error más caro",
   "serie": "ERROR",
-  "personaje": "personajes/yeray",
+  "personaje": "personajes/avatar",
   "voz": {
     "modelo": "voces/es_MX-claude-high.onnx",
     "velocidad": 1.04,
@@ -35,8 +35,8 @@
         "pose": "sorpresa"
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo en Lanzarote"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Lanzarote"
       },
       "sello": {
         "texto": "ERROR",
@@ -53,16 +53,16 @@
     {
       "tipo": "toon",
       "fondo": "solrosa",
-      "habla": "Yeray lo hizo *un año entero*. Hasta que un cliente le dijo: esto está mal.",
+      "habla": "Este autónomo lo hizo *un año entero*. Hasta que un cliente le dijo: esto está mal.",
       "titulo": {
         "lineas": [
           {
             "t": "UN AÑO",
-            "en": 3
+            "en": 4
           },
           {
             "t": "ENTERO",
-            "en": 5,
+            "en": 6,
             "color": "#ffffff"
           }
         ]
@@ -71,18 +71,18 @@
         "pose": "piensa",
         "cambios": [
           {
-            "en": 9,
+            "en": 10,
             "pose": "agobio"
           }
         ]
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "sello": {
         "texto": "MAL",
-        "en": 13,
+        "en": 14,
         "x": 130,
         "y": 800,
         "rot": 7
@@ -94,8 +94,8 @@
     {
       "tipo": "factura",
       "fondo": "crudo",
-      "habla": "En Canarias no hay IVA. Se pone *IGIC*, y el tipo general es el *{7 %|siete por ciento}*.",
-      "emisor": "Yeray Reformas",
+      "habla": "En Canarias no existe el IVA. Se pone *IGIC*, y el tipo general es el *{7 %|siete por ciento}*.",
+      "emisor": "Reformas Lanzarote",
       "mal": {
         "l": "IVA 21 %",
         "i": "54,60",
@@ -125,8 +125,8 @@
         "pose": "sorpresa"
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "dinero": {
         "n": 26,
@@ -155,7 +155,7 @@
         }
       ],
       "marca": "check",
-      "paso": 2.5
+      "paso": 1.9
     },
     {
       "tipo": "toon",
@@ -191,7 +191,7 @@
     {
       "tipo": "cta",
       "fondo": "solvino",
-      "habla": "*Guárdalo* y mándaselo a ese amigo que sigue poniendo IVA.",
+      "habla": "¡*Guárdalo*! Y mándaselo a ese amigo que sigue poniendo IVA.",
       "grande": "GUÁRDALO",
       "sub": "y mándaselo a quien aún pone IVA",
       "iconos": [

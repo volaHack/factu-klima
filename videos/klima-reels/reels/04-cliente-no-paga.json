@@ -1,0 +1,185 @@
+{
+  "id": "04-cliente-no-paga",
+  "titulo": "Te deben una factura: 40 € más intereses",
+  "serie": "COBRAR",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Un cliente te debe una factura desde hace *dos meses*?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿TE DEBEN"
+          },
+          {
+            "t": "UNA FACTURA?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "agobio"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "IMPAGADA",
+        "en": 7,
+        "x": 130,
+        "y": 770,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 8,
+        "semilla": 2
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "Si es una empresa o un autónomo, la ley le da *{60 días|sesenta días}* como mucho para pagarte.",
+      "numeros": [
+        {
+          "pre": "PLAZO MÁXIMO",
+          "texto": "60 DÍAS",
+          "post": "entre empresas",
+          "en": 10
+        }
+      ],
+      "personaje": {
+        "pose": "senala"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Pasado el plazo, le puedes reclamar *{40 €|cuarenta euros}* por factura, además de los intereses.",
+      "numeros": [
+        {
+          "pre": "POR CADA FACTURA",
+          "texto": "+40 €",
+          "post": "y los intereses",
+          "en": 7
+        }
+      ],
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 22,
+        "semilla": 9,
+        "en": 7
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "¿Y si sigue sin pagar? El *proceso monitorio*. Lo pides tú, con un formulario, sin abogado ni procurador.",
+      "titulo": [
+        "¿SIGUE SIN",
+        "PAGAR?"
+      ],
+      "items": [
+        {
+          "t": "Proceso monitorio",
+          "sub": "En el juzgado de su domicilio"
+        },
+        {
+          "t": "Con un formulario"
+        },
+        {
+          "t": "Sin abogado ni procurador"
+        }
+      ],
+      "marca": "check",
+      "paso": 1.9
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Con *Klima*, si lo activas, el recordatorio de pago le llega solo cuando la factura vence.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "EL AVISO",
+            "en": 6,
+            "max": 110
+          },
+          {
+            "t": "LE LLEGA SOLO",
+            "en": 11,
+            "color": "#ffffff",
+            "max": 110
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien siempre cobra tarde.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien siempre cobra tarde",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Ley 3/2004 de lucha contra la morosidad, art. 4: entre empresas el plazo de pago no puede superar 60 días naturales. Art. 8: indemnización fija de 40 € por costes de cobro, además de los intereses de demora (art. 7).",
+      "verificado": "2026-12-04"
+    },
+    {
+      "texto": "Ley de Enjuiciamiento Civil, arts. 812-814: el proceso monitorio se inicia con una petición (hay formulario) y para presentarla no hace falta abogado ni procurador (art. 814.2).",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Un cliente te debe una factura? 💸\n\nEntre empresas y autónomos, la ley (Ley 3/2004) fija un máximo de 60 días para pagar. Pasado el plazo puedes reclamar 40 € por factura por los costes de cobro, además de los intereses de demora.\n\n¿Sigue sin pagar? El proceso monitorio: lo pides tú, con un formulario, sin abogado ni procurador.\n\n🔖 Guárdalo y 📤 mándaselo a quien siempre cobra tarde.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Morosidad #Canarias #Pymes",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

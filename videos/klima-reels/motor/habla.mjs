@@ -27,8 +27,29 @@ export function parsear(habla) {
     crudos.push(s.slice(i, j));
     i = j;
   }
-  return crudos.map(token);
+  // Una marca *…* puede abarcar varias palabras («*un año entero*»): se reparte palabra a palabra para que la voz
+  // no lea nunca un asterisco y el subtítulo resalte todas.
+  let abierta = false;
+  const marcados = crudos.map((c) => {
+    let x = c;
+    const empieza = /^[¿¡(«“]*\*/.test(x) && !abierta;
+    if (empieza) { x = x.replace(/^([¿¡(«“]*)\*/, '$1'); abierta = true; }
+    const cierra = abierta && /\*[.,;:!?)…»”]*$/.test(x);
+    if (cierra) x = x.replace(/\*([.,;:!?)…»”]*)$/, '$1');
+    const dentro = abierta;
+    if (cierra) abierta = false;
+    if (!dentro) return x;
+    const m = x.match(/^([¿¡(«“]*)(.*?)([.,;:!?)…»”]*)$/);
+    return `${m[1]}*${m[2]}*${m[3]}`;
+  });
+  if (abierta) throw new Error(`Falta cerrar un asterisco en: ${s}`);
+  return marcados.map(token);
 }
+
+// Cómo se DICEN las siglas (la voz lee «IVA» letra a letra o a trozos). Solo cambia lo que se dice; el subtítulo
+// sigue poniendo la sigla. Comprobado oyendo la voz y transcribiéndola con Whisper.
+const PRONUNCIA = { IVA: 'iva', IGIC: 'igic', IRPF: 'i erre pe efe', NIF: 'nif' };
+const pronunciar = (w) => w.replace(/[A-ZÁÉÍÓÚÑ]{2,}/g, (sig) => PRONUNCIA[sig] ?? sig);
 
 function token(raw) {
   let cuerpo = raw;
@@ -46,9 +67,16 @@ function token(raw) {
   if (b) { mostrar = b[1]; decir = b[2]; }
   return {
     mostrar: pre + mostrar + post,
-    decir: (pre + decir + post).split(/\s+/).filter(Boolean),
+    decir: pronunciar(pre + decir + post).split(/\s+/).filter(Boolean),
     emph,
   };
+}
+
+/** Para comprobar un guion: el texto de la voz nunca lleva asteriscos ni llaves. */
+export function vozLimpia(tokens) {
+  const t = textoVoz(tokens);
+  if (/[*{}|]/.test(t)) throw new Error(`La voz leería un símbolo: «${t}»`);
+  return t;
 }
 
 /** El texto para la voz (frases con su puntuación, para que haga las pausas donde toca). */

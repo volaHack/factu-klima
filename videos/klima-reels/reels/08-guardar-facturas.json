@@ -1,0 +1,136 @@
+{
+  "id": "08-guardar-facturas",
+  "titulo": "¿Cuántos años guardar las facturas?",
+  "serie": "OJO",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Tiras las facturas *de hace unos años*?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿LAS"
+          },
+          {
+            "t": "TIRAS?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "agobio"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "ESPERA",
+        "en": 4,
+        "x": 130,
+        "y": 930,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "clip",
+      "archivo": "clips/lluvia-facturas.mp4",
+      "habla": "Hacienda puede revisarte *{4 años|cuatro años}*. Y el Código de Comercio pide guardarlas *{6 años|seis años}*.",
+      "rotulo": [
+        "GUÁRDALAS",
+        "6 AÑOS"
+      ]
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "Las que emites y las que recibes. En papel o en digital, pero que se puedan leer.",
+      "titulo": [
+        "TODAS"
+      ],
+      "items": [
+        "Las que emites",
+        "Las que recibes",
+        {
+          "t": "En papel o en digital",
+          "sub": "Que se puedan leer y encontrar"
+        }
+      ],
+      "marca": "check",
+      "paso": 1.15
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "En *Klima* están todas guardadas y las encuentras en segundos.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "TODAS",
+            "en": 4,
+            "max": 120
+          },
+          {
+            "t": "A MANO",
+            "en": 7,
+            "color": "#ffffff",
+            "max": 120
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien tiene las facturas en una caja.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien las tiene en una caja",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Ley General Tributaria, art. 66: Hacienda puede comprobar y liquidar durante 4 años. Código de Comercio, art. 30: los empresarios conservan libros, correspondencia y justificantes 6 años. Reglamento de facturación (RD 1619/2012), art. 19: hay que conservar las facturas emitidas y recibidas, en papel o en formato electrónico.",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Tiras las facturas de hace unos años? 📦\n\nHacienda puede revisarte 4 años (art. 66 de la Ley General Tributaria) y el Código de Comercio pide guardar los justificantes 6 años (art. 30).\n\nLas que emites y las que recibes, en papel o en digital, pero que se puedan leer.\n\n🔖 Guárdalo y 📤 mándaselo a quien tiene las facturas en una caja.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Hacienda #Canarias #Pymes",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

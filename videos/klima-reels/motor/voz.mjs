@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // La voz de un reel: del guion (`habla` de cada escena) sale el audio y el segundo de cada palabra.
 //
-//   node motor/voz.mjs reels/02-verifactu-yeray.json                       → voz local (Piper) + tiempos
-//   node motor/voz.mjs reels/02-verifactu-yeray.json --audio mi-voz.mp3    → usa una voz ya grabada (p. ej. ElevenLabs) y solo la alinea
+//   node motor/voz.mjs reels/03-igic-canarias.json                       → voz local (Piper) + tiempos
+//   node motor/voz.mjs reels/03-igic-canarias.json --audio mi-voz.mp3    → usa una voz ya grabada (p. ej. ElevenLabs) y solo la alinea
 //   node motor/voz.mjs reels/02-….json --rehacer                           → no reutiliza lo que ya había
 //
 // Resultado en .voz/<id>/: voz.wav (mono 48 kHz), voz.tiempos.json y texto.txt (lo que se le da a la voz).
@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsear, textoVoz } from './habla.mjs';
+import { parsear, vozLimpia as textoVoz } from './habla.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PY = resolve(RAIZ, '.venv-voz/bin/python');

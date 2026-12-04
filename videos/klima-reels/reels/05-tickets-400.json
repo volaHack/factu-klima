@@ -1,0 +1,173 @@
+{
+  "id": "05-tickets-400",
+  "titulo": "El tope del ticket: 400 €",
+  "serie": "OJO",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿Das *tickets* de más de {400 €|cuatrocientos euros}?",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿TICKETS DE"
+          },
+          {
+            "t": "+400 €?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "sorpresa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 10,
+        "semilla": 6
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solvino",
+      "habla": "El ticket es una *factura simplificada*, y tiene un tope: {400 €|cuatrocientos euros}, con el impuesto incluido.",
+      "numeros": [
+        {
+          "pre": "TOPE DEL TICKET",
+          "texto": "400 €",
+          "post": "con impuesto",
+          "en": 11
+        }
+      ],
+      "personaje": {
+        "pose": "senala"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "En algunos sectores sube a {3.000 €|tres mil euros}: comercio, hostelería, peluquerías y algunos más.",
+      "titulo": [
+        "HASTA",
+        "3.000 €"
+      ],
+      "items": [
+        "Comercio al por menor",
+        "Hostelería y restauración",
+        {
+          "t": "Peluquerías y estética",
+          "sub": "Y otros (art. 4 del Reglamento)"
+        }
+      ],
+      "marca": "check",
+      "paso": 1.6
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "Y si una empresa te pide *factura completa*, se la tienes que hacer.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿TE PIDE",
+            "en": 3
+          },
+          {
+            "t": "FACTURA?",
+            "en": 6,
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "piensa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "En el TPV de *Klima*, el ticket pasa a factura completa sin volver a escribir nada.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "DEL TICKET",
+            "en": 3,
+            "max": 110
+          },
+          {
+            "t": "A FACTURA",
+            "en": 7,
+            "color": "#ffffff",
+            "max": 110
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien tenga una tienda o un bar.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien tenga una tienda o un bar",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Reglamento de facturación (RD 1619/2012), art. 4: la factura simplificada se permite hasta 400 € (impuesto incluido) y hasta 3.000 € en ventas al por menor, hostelería y restauración, peluquerías e institutos de belleza y otros servicios que enumera. Art. 2.2: hay que expedir factura completa cuando el destinatario es empresario o profesional y la pide. En Canarias el reglamento de gestión del IGIC (Decreto 268/2011) remite a este mismo reglamento estatal: los topes son iguales, con el IGIC incluido (AEAT, manual del IVA 2026, «Facturas simplificadas»; sede del Gobierno de Canarias, trámite 2236).",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "¿Das tickets de más de 400 €? 🧾\n\nEl ticket es una factura simplificada y tiene un tope: 400 € con el impuesto incluido. En comercio, hostelería, peluquerías y algunos sectores más sube a 3.000 € (art. 4 del Reglamento de facturación).\n\nY si tu cliente es una empresa y te pide factura completa, se la tienes que hacer.\n\n🔖 Guárdalo y 📤 mándaselo a quien tenga una tienda o un bar.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Hostelería #Comercio #Canarias",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "id": "09-datos-factura",
+  "titulo": "Los datos que no pueden faltar",
+  "serie": "LISTA",
+  "personaje": "personajes/avatar",
+  "voz": {
+    "modelo": "voces/es_MX-claude-high.onnx",
+    "velocidad": 1.04,
+    "pausa": 0.36,
+    "pausaEscena": 0.5
+  },
+  "musica": {
+    "pista": "gracia--sneaky-snitch.mp3",
+    "desde": 4,
+    "vol": 0.5
+  },
+  "cola": 1.7,
+  "escenas": [
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "¿A tu factura le falta *uno de estos datos*? Entonces está incompleta.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "¿TE FALTA"
+          },
+          {
+            "t": "ALGO?",
+            "color": "#ffffff"
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "piensa"
+      },
+      "placa": {
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
+      },
+      "sello": {
+        "texto": "INCOMPLETA",
+        "en": 9,
+        "x": 130,
+        "y": 800,
+        "rot": -8
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "rosa",
+      "habla": "Número y fecha. Tu nombre, tu NIF y tu domicilio. Y los de tu cliente.",
+      "titulo": [
+        "1 · QUIÉN"
+      ],
+      "items": [
+        "Número, serie y fecha",
+        "Tu nombre, NIF y domicilio",
+        {
+          "t": "Los de tu cliente",
+          "sub": "El NIF, si es empresa o autónomo"
+        }
+      ],
+      "marca": "num",
+      "paso": 1.35
+    },
+    {
+      "tipo": "puntos",
+      "fondo": "vino",
+      "habla": "Qué has hecho y el precio. El tipo de impuesto y la cuota. Y la fecha del trabajo, si es otra.",
+      "titulo": [
+        "2 · QUÉ"
+      ],
+      "items": [
+        "Qué has hecho y el precio",
+        "Tipo de impuesto y cuota",
+        {
+          "t": "Fecha del trabajo",
+          "sub": "Si no es la de la factura"
+        }
+      ],
+      "marca": "num",
+      "paso": 1.45
+    },
+    {
+      "tipo": "clip",
+      "archivo": "clips/factura-ok.mp4",
+      "habla": "Con todo eso, *factura completa*."
+    },
+    {
+      "tipo": "toon",
+      "fondo": "solrosa",
+      "habla": "*Klima* los pone todos solo: tú eliges el cliente y el importe.",
+      "titulo": {
+        "lineas": [
+          {
+            "t": "LOS PONE",
+            "en": 3,
+            "max": 120
+          },
+          {
+            "t": "TODOS",
+            "en": 4,
+            "color": "#ffffff",
+            "max": 120
+          }
+        ]
+      },
+      "personaje": {
+        "pose": "celebra"
+      },
+      "placa": {
+        "nombre": "klima.io",
+        "rol": "Facturación para autónomos",
+        "marca": true
+      },
+      "dinero": {
+        "n": 0
+      }
+    },
+    {
+      "tipo": "cta",
+      "fondo": "solvino",
+      "habla": "¡*Guárdalo*! Y mándaselo a quien hace las facturas a mano.",
+      "grande": "GUÁRDALO",
+      "sub": "y mándaselo a quien hace las facturas a mano",
+      "iconos": [
+        "guardar",
+        "enviar"
+      ],
+      "enlace": "klimafacturas.com"
+    }
+  ],
+  "fuentes": [
+    {
+      "texto": "Reglamento de facturación (RD 1619/2012), art. 6: número y serie, fecha, nombre y NIF del expedidor y, en su caso, del destinatario, domicilios, descripción de las operaciones, tipo impositivo, cuota, y fecha de la operación si es distinta de la de expedición.",
+      "verificado": "2026-12-04"
+    }
+  ],
+  "publicacion": {
+    "caption": "Si a tu factura le falta uno de estos datos, está incompleta ✅\n\n1️⃣ Número, serie y fecha\n2️⃣ Tu nombre, NIF y domicilio\n3️⃣ Los de tu cliente (el NIF, si es empresa o autónomo)\n4️⃣ Qué has hecho y el precio\n5️⃣ Tipo de impuesto y cuota\n6️⃣ Fecha del trabajo, si no es la de la factura\n\n(Art. 6 del Reglamento de facturación)\n\n🔖 Guárdalo y 📤 mándaselo a quien hace las facturas a mano.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Canarias #Pymes #Emprender",
+    "thumb_offset_ms": 1500,
+    "voz_sintetica": true,
+    "is_ai_generated": true,
+    "share_to_feed": true
+  }
+}

@@ -1,8 +1,8 @@
 {
-  "id": "02-verifactu-yeray",
-  "titulo": "VeriFactu se aplaza: Yeray y los 50.000 €",
+  "id": "02-verifactu-aplazado",
+  "titulo": "VeriFactu se aplaza: los 50.000 €",
   "serie": "AVISO",
-  "personaje": "personajes/yeray",
+  "personaje": "personajes/avatar",
   "voz": {
     "modelo": "voces/es_MX-claude-high.onnx",
     "velocidad": 1.0,
@@ -41,8 +41,8 @@
         ]
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo en Canarias"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "sello": {
         "texto": "APLAZADO",
@@ -88,8 +88,8 @@
         ]
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "dinero": {
         "n": 8,
@@ -112,8 +112,8 @@
         "pose": "sorpresa"
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "dinero": {
         "n": 26,
@@ -155,8 +155,8 @@
         ]
       },
       "placa": {
-        "nombre": "YERAY",
-        "rol": "Autónomo"
+        "nombre": "AUTÓNOMO",
+        "rol": "en Canarias"
       },
       "dinero": {
         "n": 0

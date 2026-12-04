@@ -11,10 +11,10 @@ de KlimaFacturas. Está hecho con [HyperFrames](https://github.com/heygen-com/hy
 
 ```bash
 cd videos/klima-reels
-node motor/voz.mjs reels/02-verifactu-yeray.json                       # 1. voz (Piper) + segundo de cada palabra
-node motor/build.mjs reels/02-verifactu-yeray.json --comprobar --fotos # 2. monta, comprueba (estricto) y fotografía
-node motor/build.mjs reels/02-verifactu-yeray.json --render            # 3. MP4 en salida/
-node motor/verificar.mjs 02-verifactu-yeray                            # 4. puerta de calidad (✓/✗/⚠)
+node motor/voz.mjs reels/03-igic-canarias.json                       # 1. voz (Piper) + segundo de cada palabra
+node motor/build.mjs reels/03-igic-canarias.json --comprobar --fotos # 2. monta, comprueba (estricto) y fotografía
+node motor/build.mjs reels/03-igic-canarias.json --render            # 3. MP4 en salida/
+node motor/verificar.mjs 03-igic-canarias                            # 4. puerta de calidad (✓/✗/⚠)
 ```
 
 Las fotos de `--fotos` quedan en `.build/<id>/fotos/` (con hojas de contactos): se miran antes de dar el visto bueno.
@@ -31,7 +31,7 @@ Cada escena lleva `habla`, que es a la vez lo que se dice y lo que se ve en los 
 
 Con la voz hecha, la **duración de cada escena sale de las palabras** (no se escribe a mano). El resto de campos de la escena
 `toon`: `fondo` (`solrosa`/`solvino`), `titulo.lineas`, `numeros` (con `en` = palabra en que entra, `tachado`, `pre`, `post`),
-`personaje.pose` y `personaje.cambios`, `placa`, `sello`, `iconos`, `dinero`. Mira `reels/02-verifactu-yeray.json`.
+`personaje.pose` y `personaje.cambios`, `placa`, `sello`, `iconos`, `dinero`. Mira `reels/03-igic-canarias.json`.
 
 ## Zona segura
 
@@ -54,7 +54,9 @@ recorta cada pose de una hoja con fondo liso, quita el fondo, añade el contorno
 las poses queden con la cabeza en el mismo sitio y del mismo tamaño). El último argumento son los huecos de fondo encerrados
 (entre brazo y cara) que hay que borrar: `DEPURAR=1` lista los candidatos con sus coordenadas.
 
-**Licencia: mira `personajes/yeray/LICENCIA.md` antes de publicar.**
+El personaje de los reels es el **avatar de Klima** (`personajes/avatar`), dibujado en vectores por `node motor/avatar.mjs`: obra propia, uso comercial sin restricciones. `motor/personaje.cjs` queda para recortar hojas de otros personajes con licencia comercial.
+
+El sistema completo (las 11 fases y las 7 herramientas: Lemo-Opuscar, Manim, pixelfx, librosa, ShotCraft, Blender y Rapier) está en [`SISTEMA.md`](SISTEMA.md).
 
 ## Requisitos
 
@@ -71,6 +73,7 @@ Node 22, `ffmpeg`/`ffprobe`, Chromium de Playwright, y un entorno de Python con 
 | Voz Piper `es_MX-claude-high` | Apache-2.0 | nada; se publica con la etiqueta de contenido hecho con IA |
 | Tipografías (Bricolage Grotesque, IBM Plex, Caveat, Lilita One) | SIL OFL | licencias en `fonts/` |
 | GSAP (`vendor/gsap.min.js`) | licencia estándar gratuita de GSAP | — |
-| Personaje Yeray | **uso personal (plan gratuito de Magnific)** | **resolver antes de publicar** |
+| Avatar de Klima (`personajes/avatar`) | obra propia | nada |
+| Clips de Manim, pixelfx, Blender y Rapier | MIT / GPL de las herramientas; los clips son obra propia | nada |
 
 No están en el repositorio: `.build/`, `salida/`, `.voz/`, `.venv-voz/` y los modelos de voz.
