@@ -4,13 +4,13 @@ import bpy, sys, math, subprocess, tempfile
 args = sys.argv[1:]; salida = args[0]; seg = float(args[1]) if len(args) > 1 else 3.0
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene; s.render.engine = 'BLENDER_WORKBENCH'
-sh = s.display.shading; sh.light = 'STUDIO'; s.view_settings.view_transform = 'Standard'; sh.color_type = 'TEXTURE'; sh.show_object_outline = True
+sh = s.display.shading; sh.light = 'MATCAP'; sh.studio_light = 'metal_shiny.exr'; s.view_settings.view_transform = 'Standard'; sh.color_type = 'TEXTURE'; sh.show_object_outline = True
 sh.object_outline_color = (0.17, 0.05, 0.09); sh.show_specular_highlight = True; sh.show_cavity = True
 s.render.resolution_x, s.render.resolution_y, s.render.fps = 1080, 1920, 30; s.render.film_transparent = True
 n = int(seg * 30); s.frame_start, s.frame_end = 1, n
 def mat(nm, rgb): m = bpy.data.materials.new(nm); m.diffuse_color = (*rgb, 1); m.metallic = 0.0; m.roughness = .3; return m
 bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=1, depth=.2); c = bpy.context.object
-c.data.materials.append(mat('oro', (1, .8, .22)))
+c.data.materials.append(mat('oro', (1, .7, .12)))
 for zz in (.1, -.1):
     bpy.ops.mesh.primitive_torus_add(major_radius=.86, minor_radius=.045); t0 = bpy.context.object
     t0.data.materials.append(mat('aro', (.86, .55, .08))); t0.parent = c; t0.location = (0, 0, zz)

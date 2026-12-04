@@ -9,13 +9,13 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
 s.render.engine = 'BLENDER_WORKBENCH'
 sh = s.display.shading
-sh.light = 'STUDIO'; sh.show_specular_highlight = True; s.view_settings.view_transform = 'Standard'; sh.color_type = 'MATERIAL'; sh.show_object_outline = True; sh.object_outline_color = (0.17, 0.05, 0.09)
+sh.light = 'MATCAP'; sh.studio_light = 'metal_shiny.exr'; s.view_settings.view_transform = 'Standard'; sh.color_type = 'MATERIAL'; sh.show_object_outline = True; sh.object_outline_color = (0.17, 0.05, 0.09)
 sh.show_cavity = False
 s.render.resolution_x, s.render.resolution_y, s.render.fps = 1080, 1920, 30
 s.render.film_transparent = True
 s.frame_start, s.frame_end = 1, len(D['fotogramas'])
 def mat(n, rgb): m = bpy.data.materials.new(n); m.diffuse_color = (*rgb, 1); m.metallic = 0.0; m.roughness = 0.3; return m
-ORO, CANTO, VINO = mat('oro', (1, .84, .3)), mat('canto', (.93, .6, .12)), mat('vino', (.55, .08, .22))
+ORO, CANTO, VINO = mat('oro', (1, .7, .12)), mat('canto', (.9, .52, .08)), mat('vino', (.55, .08, .22))
 monedas = []
 for i in range(D['n']):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=.42, depth=.1); c = bpy.context.object

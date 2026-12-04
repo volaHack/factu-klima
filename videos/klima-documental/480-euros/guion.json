@@ -17,7 +17,8 @@
     "surface": "krosa",
     "transition": "cut",
     "countTime": 0.9,
-    "at": 0.0
+    "at": 0.0,
+    "size": 380
    }
   },
   {
@@ -193,7 +194,8 @@
     "text": "Síguenos",
     "sub": "y mándaselo a un autónomo",
     "surface": "krosa"
-   }
+   },
+   "cap": false
   }
  ],
  "fuentes": [
@@ -209,7 +211,7 @@
   },
   {
    "archivo": "lluvia-monedas.webm",
-   "linea": 10,
+   "linea": 8,
    "opacidad": 0.8,
    "sonido": "monedas2",
    "vol": 0.4
@@ -224,10 +226,13 @@
   {
    "archivo": "moneda-klima.webm",
    "linea": 17,
-   "escala": 0.55,
-   "dy": -650,
+   "escala": 0.38,
+   "dy": -11,
    "sonido": "campana",
    "vol": 0.35
   }
- ]
+ ],
+ "qa_aceptadas": {
+  "literal_final": "medido: Whisper escribe «Clima» por «Klima»; se pronuncian igual y el resto de la toma coincide palabra por palabra"
+ }
 }
