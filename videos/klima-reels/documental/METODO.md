@@ -40,12 +40,28 @@ El motor del kit dibuja la historia; encima se componen, con ffmpeg y vídeos co
 | Sonidos | Moneda, «ding», barrido | Recetas de sonido de Video ShotCraft |
 | Dirección | Gancho de cifra, una idea por plano | Guías de Lemo-Opuscar («Caption News») |
 
+## Avatar presentador y pegatinas (v2, tras la corrección del 4/12)
+
+- **Avatar** (`motor/avatar.mjs` → `personajes/avatar/habla/`): el presentador sin nombre de Klima, abajo a la izquierda. Cada pose
+  tiene tres bocas (cerrada, media, abierta) y parpadeo. `motor/clips/animar-capa.py` abre la boca según la energía de la voz real
+  en cada fotograma, parpadea cada 3–4,5 s, respira, salta con los golpes de voz y hace «pop» al cambiar de pose
+  (`guion.json → "avatar": {"x","y","escala","poses":[{"linea"|"palabra","pose"}]}`). La insignia de la sudadera es el icono oficial.
+- **Pegatinas** (`motor/pegatinas.mjs` → `personajes/pegatinas/`): 18 iconos propios en el mismo estilo (factura, reloj, calendario,
+  balanza, calculadora, sobre, campana, bolsa, moneda, alerta, check, interrogación, destello, flecha, corazón, porcentaje, móvil, billete).
+  Entran con rebote en su palabra, flotan y salen al cambiar de escena (`"pegatinas": [{"img","palabra"|"linea"|"en","x","y","tam","giro","sonido","hasta"}]`).
+  Una grande por escena abajo a la derecha (x 810, y 1480) + una pequeña de apoyo (x 975, y 1290) + destellos junto a las cifras.
+- **Distribución con avatar** (`"layout": {"gy": 680, "capy": 1190}`): gráficos alrededor de y = 680, subtítulo en y ≈ 1040–1190,
+  franja de abajo para el avatar y las pegatinas.
+- **Voz de hombre**: perfil Voicebox «Narrador Klima H» (tono medio ≈ 100–125 Hz). El perfil viejo «Narrador Klima» sonaba a
+  mujer (233 Hz). Antes de usar una voz, medir el tono: si pasa de 150 Hz no es voz de hombre.
+
 ## El encargo de cada reel (plantilla de prompt)
 
 > Haz el reel «<tema>» para @klima.io con el método documental vertical.
 > Protagonista con nombre y oficio, una cifra de dinero real en el fotograma 0, historia en 5 tiempos (problema → giro → 3 pasos →
 > final feliz → Klima en una frase + «Síguenos»), 25–35 s. Cada dato con su norma y URL del BOE. Voz Voicebox «Narrador Klima» en una
-> sola toma. Superficies: problema en kvino, cifra en krosa, explicación en kcrema, premio en kamarillo; nunca dos iguales seguidas.
+> sola toma (perfil «Narrador Klima H», voz de hombre). Avatar presentador abajo a la izquierda que habla y gesticula, una pegatina
+> por escena y destellos junto a las cifras. Superficies: problema en kvino, cifra en krosa, explicación en kcrema, premio en kamarillo; nunca dos iguales seguidas.
 > Capas: monedas 3D en el gancho, confeti en el premio, moneda K al cerrar. Revisa cada prueba con tus ojos y no entregues sin la hoja completa.
 
 ## Flujo (un reel cada vez, de principio a fin)
@@ -55,11 +71,12 @@ K=~/.claude/skills/documental-animado; PY=~/.venvs/documental-animado/bin/python
 mkdir -p videos/klima-documental/<tema> && cp <guion> videos/klima-documental/<tema>/guion.json
 $PY $M <proyecto> escenas                      # escenas con su segundo
 $PY $M <proyecto> prueba 0.5 2 4 6 9           # revision/prueba.jpg: mirarla ANTES de la voz
-python videos/klima-reels/documental/voicebox.py <proyecto>/voz-texto.txt <proyecto>/audio/voicebox.wav   # toma corrida, atempo 1.08
+python videos/klima-reels/documental/voicebox.py <proyecto>/voz-texto.txt <proyecto>/audio/voicebox.wav   # toma corrida, voz de hombre, atempo 1.08
 $PY $K/instalar/voz_propia.py <proyecto> <proyecto>/audio/voicebox.wav      # voz.wav + palabras.json + verificación literal
 $PY $M <proyecto> secuencia <t> 12             # cada transición, 12 cuadros seguidos
 $PY $M <proyecto> render --fps 30              # final/<proyecto>.mp4 + hoja + qa.json (ok: true)
-node motor/clips/componer.mjs <proyecto>       # capas 3D/efectos encima + etiqueta, sale el MP4 de publicación
+~/herramientas/venv-media/bin/python motor/clips/animar-capa.py <proyecto>   # avatar que habla + pegatinas (capa con alfa)
+node motor/clips/componer.mjs <proyecto>       # avatar, monedas 3D, confeti y moneda Klima encima → final/<proyecto>-reel.mp4
 node motor/verificar.mjs --mp4 <final>         # puerta de calidad de siempre (Whisper, sonoridad, zona segura)
 ```
 
@@ -74,3 +91,7 @@ node motor/verificar.mjs --mp4 <final>         # puerta de calidad de siempre (W
 7. Logos nunca dibujados con código.
 8. Ningún nombre de cliente real: los protagonistas son inventados y se dice en el texto que es un ejemplo.
 9. Cuando el usuario corrige algo, se convierte en regla aquí.
+10. (4/12) Voz SIEMPRE de hombre: medir el tono medio antes de usarla (< 150 Hz).
+11. (4/12) Siempre hay avatar presentador que habla con la voz y cambia de gesto en cada escena.
+12. (4/12) Muchos elementos: ninguna escena sin pegatina; la franja de abajo nunca queda vacía.
+13. Las animaciones hechas del kit («motion») no sirven en vertical (salen cortadas y con iconos de YouTube): no usarlas.

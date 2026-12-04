@@ -12,3 +12,5 @@ clips/*.mp4
 media/
 __pycache__/
 /clips/
+personajes/avatar/habla/
+personajes/pegatinas/*.png

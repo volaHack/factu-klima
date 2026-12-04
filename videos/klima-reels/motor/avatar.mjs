@@ -15,6 +15,9 @@ const OUT = resolve(RAIZ, 'personajes/avatar');
 const W = 800, H = 860, DY = 100; // lienzo; todo se dibuja en coordenadas «base» y se baja DY
 const TINTA = '#2b0d18', PIEL = '#d39a6a', PIEL_S = '#b97c4f', PELO = '#2a1720', SUD = '#ff5a93', SUD_S = '#e2336b', AMA = '#ffd23f', MEJ = '#f07a8f';
 const L = 11; // grosor de la tinta
+// Insignia de la sudadera: el icono OFICIAL de Klima (public/icon-512.png), nunca un logo dibujado con código
+import { readFileSync } from 'node:fs';
+const ICONO = 'data:image/png;base64,' + readFileSync(resolve(RAIZ, '../../Sistema-Verifactu-Facturación/facturacion-app/public/icon-512.png')).toString('base64');
 
 const brazo = (d) => `<path d="${d}" fill="none" stroke="${TINTA}" stroke-width="${62 + L}" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="${d}" fill="none" stroke="${SUD}" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -32,8 +35,9 @@ const cuerpo = () => `
   <path d="M372,440 L362,560 M428,440 L438,560" stroke="${AMA}" stroke-width="12" stroke-linecap="round"/>
   <circle cx="362" cy="566" r="11" fill="${AMA}" stroke="${TINTA}" stroke-width="6"/><circle cx="438" cy="566" r="11" fill="${AMA}" stroke="${TINTA}" stroke-width="6"/>
   <path d="M250,700 Q400,730 550,700" fill="none" stroke="${SUD_S}" stroke-width="10" stroke-linecap="round"/>
-  <g transform="translate(505,470) rotate(8)"><rect x="-34" y="-34" width="68" height="68" rx="16" fill="#fff" stroke="${TINTA}" stroke-width="8"/>
-    <path d="M-12,-20 V20 M-12,2 L14,-20 M-4,-4 L16,20" stroke="${TINTA}" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="20" cy="-22" r="6" fill="${SUD_S}"/></g>`;
+  <g transform="translate(505,470) rotate(8)"><clipPath id="ic"><rect x="-34" y="-34" width="68" height="68" rx="16"/></clipPath>
+    <image href="${ICONO}" x="-34" y="-34" width="68" height="68" clip-path="url(#ic)"/>
+    <rect x="-34" y="-34" width="68" height="68" rx="16" fill="none" stroke="#fff" stroke-width="5"/></g>`;
 
 const CARAS = {
   feliz:    { ceja: 'M318,205 Q350,188 380,202 M420,202 Q450,188 482,205', boca: `<path d="M352,300 Q400,350 448,300 Z" fill="#7a1b33" stroke="${TINTA}" stroke-width="${L}" stroke-linejoin="round"/><path d="M372,322 Q400,340 428,322" fill="none" stroke="${MEJ}" stroke-width="10" stroke-linecap="round"/>`, ojos: 'normal' },
@@ -48,8 +52,12 @@ const ojos = (tipo) => {
   const ry = tipo === 'grande' ? 36 : 30, py = tipo === 'arriba' ? -12 : 2, r = tipo === 'grande' ? 11 : 14;
   return [350, 450].map((x) => `<ellipse cx="${x}" cy="245" rx="26" ry="${ry}" fill="#fff" stroke="${TINTA}" stroke-width="${L - 2}"/><circle cx="${x + 3}" cy="${245 + py}" r="${r}" fill="${TINTA}"/><circle cx="${x + 8}" cy="${238 + py}" r="5" fill="#fff"/>`).join('');
 };
-const cabeza = (cara) => {
-  const c = CARAS[cara];
+const BOCAS = {
+  m: `<ellipse cx="400" cy="314" rx="24" ry="14" fill="#7a1b33" stroke="${TINTA}" stroke-width="${L}"/>`,
+  a: `<path d="M362,298 Q400,292 438,298 Q446,350 400,356 Q354,350 362,298 Z" fill="#7a1b33" stroke="${TINTA}" stroke-width="${L}" stroke-linejoin="round"/><path d="M378,340 Q400,326 422,340" fill="${MEJ}" stroke="none"/>`,
+};
+const cabeza = (cara, boca = null, parpadeo = false) => {
+  const c = { ...CARAS[cara], ...(boca ? { boca: BOCAS[boca] } : {}), ...(parpadeo ? { ojos: 'cerrados' } : {}) };
   return `
   <rect x="360" y="330" width="80" height="70" fill="${PIEL_S}" stroke="${TINTA}" stroke-width="${L}"/>
   <circle cx="262" cy="258" r="28" fill="${PIEL}" stroke="${TINTA}" stroke-width="${L}"/><circle cx="538" cy="258" r="28" fill="${PIEL}" stroke="${TINTA}" stroke-width="${L}"/>
@@ -74,8 +82,8 @@ const POSES = {
   celebra:  { cara: 'euforia',  brazos: [['M240,420 Q120,300 178,70', ['puno', 178, 58, 0]], ['M560,420 Q680,300 622,70', ['puno', 622, 58, 0]]] },
 };
 
-const svgPose = (p) => {
-  const capas = cuerpo() + cabeza(p.cara) + p.brazos.map(([d, m]) => brazo(d) + (m ? mano(m[1], m[2], m[0], m[3]) : '')).join('');
+const svgPose = (p, boca = null, parpadeo = false) => {
+  const capas = cuerpo() + cabeza(p.cara, boca, parpadeo) + p.brazos.map(([d, m]) => brazo(d) + (m ? mano(m[1], m[2], m[0], m[3]) : '')).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs><filter id="peg" x="-10%" y="-10%" width="120%" height="120%">
     <feMorphology in="SourceAlpha" operator="dilate" radius="10" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in" result="b"/>
@@ -93,6 +101,13 @@ for (const [nombre, p] of Object.entries(POSES)) {
   await pag.locator('svg').screenshot({ path: resolve(OUT, `${nombre}.png`), omitBackground: true });
   // la cabeza (óvalo de la cara): centro x 400, ancho 280; el pelo empieza en y≈62 (más DY del lienzo)
   meta.push({ nombre, ancho: W, alto: H, cabeza: { cx: 400, top: 62 + DY, w: 345 } });
+}
+// HABLA: cada pose con tres bocas (c = la suya, m = media, a = abierta) y con los ojos abiertos (o) o en parpadeo (x).
+// Con esto motor/clips/animar-capa.py mueve la boca con la voz real y parpadea.
+mkdirSync(resolve(OUT, 'habla'), { recursive: true });
+for (const [nombre, p] of Object.entries(POSES)) for (const boca of ['c', 'm', 'a']) for (const ojo of ['o', 'x']) {
+  await pag.setContent(`<html><body style="margin:0;background:transparent">${svgPose(p, boca === 'c' ? null : boca, ojo === 'x')}</body></html>`);
+  await pag.locator('svg').screenshot({ path: resolve(OUT, 'habla', `${nombre}-${boca}-${ojo}.png`), omitBackground: true });
 }
 await nav.close();
 writeFileSync(resolve(OUT, 'poses.json'), JSON.stringify(meta, null, 1));

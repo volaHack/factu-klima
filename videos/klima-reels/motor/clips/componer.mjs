@@ -41,6 +41,8 @@ const capas = (g.capas ?? []).map((c) => ({ ...c, t: Math.max(0, +(cuando(c) - (
 const args = ['-v', 'error', '-y', '-i', base];
 for (const c of capas) args.push('-c:v', 'libvpx-vp9', '-i', c.ruta);   // decodificador con alfa
 const sonidos = capas.filter((c) => c.sonido);
+// una capa puede traer sus propios sonidos (p. ej. los «pop» de las pegatinas que escribe animar-capa.py)
+for (const c of capas) if (c.sonidos) for (const s of JSON.parse(readFileSync(resolve(proy, c.sonidos), 'utf8'))) sonidos.push({ t: s.t, sonido: s.sonido, vol: s.vol, corta: s.corta ?? 0.8 });
 for (const c of sonidos) args.push('-i', resolve(SFX, `${c.sonido}.mp3`));
 
 let v = '[0:v]', f = [];

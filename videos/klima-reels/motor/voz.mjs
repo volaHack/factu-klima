@@ -91,8 +91,8 @@ const VB = process.env.VOICEBOX_URL ?? 'http://127.0.0.1:17493';
 export async function vozVoicebox(spec) {
   const texto = textoVoz(tokensDeGuion(spec));
   const perfiles = await (await fetch(`${VB}/profiles`)).json();
-  const perfil = perfiles.find((p) => p.name === (spec.voz?.perfil ?? 'Narrador Klima'));
-  if (!perfil) throw new Error('No existe el perfil de Voicebox «Narrador Klima»: créalo (ver SISTEMA.md)');
+  const perfil = perfiles.find((p) => p.name === (spec.voz?.perfil ?? 'Narrador Klima H'));
+  if (!perfil) throw new Error('No existe el perfil de Voicebox «Narrador Klima H»: créalo (ver SISTEMA.md)');
   const r = await (await fetch(`${VB}/generate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile_id: perfil.id, text: texto, language: 'es', engine: 'qwen_voice_design', model_size: '1.7B', seed: spec.voz?.semilla ?? 7 }) })).json();
   for (;;) {
     await new Promise((ok) => setTimeout(ok, 15000));

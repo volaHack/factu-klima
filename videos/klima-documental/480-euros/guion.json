@@ -203,6 +203,11 @@
  ],
  "capas": [
   {
+   "archivo": "final/capa-avatar.webm",
+   "en": 0,
+   "sonidos": "final/capa-avatar.sonidos.json"
+  },
+  {
    "archivo": "lluvia-monedas-lados.webm",
    "linea": 1,
    "opacidad": 0.9,
@@ -224,20 +229,266 @@
    "opacidad": 1,
    "sonido": "brillo",
    "vol": 0.4,
-   "escala": 0.85,
-   "dy": -480
+   "escala": 0.6,
+   "dy": -519,
+   "dx": 80
   },
   {
    "archivo": "moneda-klima.webm",
    "linea": 17,
-   "escala": 0.38,
-   "dy": -11,
+   "escala": 0.34,
+   "dy": -603,
    "sonido": "campana",
    "vol": 0.35
   }
  ],
  "qa_aceptadas": {
-  "literal_final": "medido: Whisper escribe «Clima» por «Klima»; se pronuncian igual y el resto de la toma coincide palabra por palabra",
-  "palabras_completas": "medido: la toma original sin recortar (voz-seca.wav) cae igual al final de frase (−23 → −35 → −60 dB en 30 ms): es el cierre natural de la voz, no un corte"
- }
+  "literal_final": "medido: Whisper escribe «Danny» por «Dani» y «Conclima» por «Con Klima»; se pronuncian igual y el resto coincide palabra por palabra",
+  "palabras_completas": "medido: la toma original sin recortar (voz-seca.wav) cae igual al final de frase (−30 → −56 dB en 40 ms): es el cierre natural de la voz, no un corte",
+  "transitorios": "medido: en 14,6 s es el ataque de la «c» de «cuatrocientos» (la voz arranca ahí; igual en la toma sin tocar voz-seca.wav), no un golpe"
+ },
+ "layout": {
+  "gy": 680,
+  "capy": 1190
+ },
+ "avatar": {
+  "x": -10,
+  "y": 1225,
+  "escala": 0.7,
+  "poses": [
+   {
+    "linea": 1,
+    "pose": "sorpresa"
+   },
+   {
+    "linea": 2,
+    "pose": "agobio"
+   },
+   {
+    "linea": 4,
+    "pose": "piensa"
+   },
+   {
+    "linea": 6,
+    "pose": "senala"
+   },
+   {
+    "linea": 8,
+    "pose": "sorpresa"
+   },
+   {
+    "linea": 9,
+    "pose": "senala"
+   },
+   {
+    "linea": 11,
+    "pose": "hola"
+   },
+   {
+    "linea": 12,
+    "pose": "senala"
+   },
+   {
+    "linea": 15,
+    "pose": "celebra"
+   },
+   {
+    "linea": 17,
+    "pose": "hola"
+   },
+   {
+    "linea": 19,
+    "pose": "celebra"
+   }
+  ]
+ },
+ "pegatinas": [
+  {
+   "img": "alerta",
+   "linea": 1,
+   "giro": -8,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "destello",
+   "linea": 1,
+   "x": 960,
+   "y": 430,
+   "tam": 120,
+   "brillo": true
+  },
+  {
+   "img": "destello",
+   "linea": 1,
+   "x": 110,
+   "y": 880,
+   "tam": 80,
+   "brillo": true
+  },
+  {
+   "img": "interrogacion",
+   "palabra": "saberlo",
+   "giro": 6,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "factura",
+   "linea": 4,
+   "giro": -10,
+   "sonido": "hoja",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "reloj",
+   "palabra": "tarde",
+   "x": 975,
+   "y": 1290,
+   "tam": 170,
+   "giro": 14,
+   "sonido": "pop"
+  },
+  {
+   "img": "balanza",
+   "linea": 6,
+   "giro": 4,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "moneda",
+   "linea": 8,
+   "giro": -6,
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "destello",
+   "linea": 8,
+   "x": 950,
+   "y": 430,
+   "tam": 110,
+   "brillo": true
+  },
+  {
+   "img": "calculadora",
+   "linea": 9,
+   "giro": 8,
+   "sonido": "clic",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "destello",
+   "linea": 10,
+   "x": 120,
+   "y": 430,
+   "tam": 100,
+   "brillo": true
+  },
+  {
+   "img": "calendario",
+   "palabra": "días",
+   "giro": -6,
+   "sonido": "pop",
+   "hasta": {
+    "palabra": "Dos,"
+   },
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "porcentaje",
+   "palabra": "intereses",
+   "giro": 8,
+   "sonido": "pop",
+   "hasta": {
+    "palabra": "Tres,"
+   },
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "sobre",
+   "palabra": "escrito",
+   "giro": -5,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "bolsa",
+   "linea": 15,
+   "giro": -8,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "check",
+   "palabra": "recuperó",
+   "x": 975,
+   "y": 1290,
+   "tam": 160,
+   "giro": 10
+  },
+  {
+   "img": "destello",
+   "linea": 15,
+   "x": 110,
+   "y": 420,
+   "tam": 100,
+   "brillo": true
+  },
+  {
+   "img": "campana",
+   "linea": 17,
+   "giro": 10,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "movil",
+   "palabra": "avisa",
+   "x": 975,
+   "y": 1290,
+   "tam": 160,
+   "giro": -8,
+   "sonido": "clic"
+  },
+  {
+   "img": "corazon",
+   "linea": 19,
+   "giro": -6,
+   "sonido": "pop",
+   "x": 810,
+   "y": 1480,
+   "tam": 290
+  },
+  {
+   "img": "destello",
+   "linea": 19,
+   "x": 950,
+   "y": 430,
+   "tam": 110,
+   "brillo": true
+  }
+ ]
 }
