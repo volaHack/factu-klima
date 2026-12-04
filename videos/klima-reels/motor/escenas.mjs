@@ -718,7 +718,7 @@ export const CSS_ESCENAS = `
 .b-h,.b-p{position:absolute;left:30px;font:600 30px/1 PlexMono;color:#2a2326}
 .b-h{top:84px}
 .b-p{top:122px;color:#6b5d63}
-.b-h span,.b-p span{display:inline-block;width:150px;font:500 24px/1 Plex;color:#9c9296;letter-spacing:.04em;text-transform:uppercase}
+.b-h span,.b-p span{display:inline-block;width:170px;font:600 28px/1 Plex;color:#7d7176;letter-spacing:.04em;text-transform:uppercase}
 .enl{position:absolute;left:${COL.x + 300}px;width:40px;color:#ffd23f;z-index:3}
 .sello{position:absolute;left:${COL.x + 70}px;font:800 54px/1 Bric;letter-spacing:-.02em;color:#d6402c;background:#fff;border:7px solid #d6402c;border-radius:14px;padding:8px 24px 10px;transform:rotate(-4deg);z-index:8;white-space:nowrap}
 /* captura */

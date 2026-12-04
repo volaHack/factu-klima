@@ -19,7 +19,7 @@
     {
       "tipo": "toon",
       "fondo": "solrosa",
-      "habla": "¿A tu factura le falta *uno de estos datos*? Entonces está incompleta.",
+      "habla": "¿Le falta *algo* a tu factura? Entonces está incompleta.",
       "titulo": {
         "lineas": [
           {
@@ -40,7 +40,7 @@
       },
       "sello": {
         "texto": "INCOMPLETA",
-        "en": 9,
+        "en": 8,
         "x": 130,
         "y": 800,
         "rot": -8
@@ -83,7 +83,7 @@
         }
       ],
       "marca": "num",
-      "paso": 1.45
+      "paso": 1.8
     },
     {
       "tipo": "clip",
