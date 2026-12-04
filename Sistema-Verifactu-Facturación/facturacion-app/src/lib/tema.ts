@@ -121,7 +121,8 @@ export function guardarTema(tema: Tema): void {
  * Va como texto porque se inyecta en el <head> con dangerouslySetInnerHTML
  * y tiene que ejecutarse de forma síncrona, antes del primer pintado.
  *
- * En la home marca además `data-estudio="on"`: la CSS deja ya en su sitio
+ * En la home, /precios e /instalar marca además `data-estudio="on"`: la
+ * CSS deja ya en su sitio
  * de salida lo que el movimiento va a hacer entrar (ver EstudioMotion),
  * así no se ve un titular entero que desaparece y vuelve a entrar. Si el
  * JavaScript no llega en cuatro segundos, la marca se apaga y la página
@@ -136,8 +137,9 @@ var r=document.documentElement;
 r.dataset.theme=o?'dark':'light';
 if(m)r.dataset.marca='activa';
 }catch(e){document.documentElement.dataset.theme='light';}
-try{var h=document.documentElement;
-if(location.pathname==='/'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){h.dataset.estudio='on';setTimeout(function(){if(h.dataset.estudio==='on')h.dataset.estudio='off';},4000);}
+try{var h=document.documentElement,p=location.pathname;
+if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,-1);
+if((p==='/'||p==='/precios'||p==='/instalar')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){h.dataset.estudio='on';setTimeout(function(){if(h.dataset.estudio==='on')h.dataset.estudio='off';},4000);}
 }catch(e){}})();`;
 
 /**

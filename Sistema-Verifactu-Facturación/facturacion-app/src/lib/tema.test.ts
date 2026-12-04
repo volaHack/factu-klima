@@ -115,7 +115,7 @@ describe('guion anti-fogonazo', () => {
   });
 });
 
-describe('guion anti-fogonazo · marca del movimiento de la home', () => {
+describe('guion anti-fogonazo · marca del movimiento de las páginas públicas', () => {
   afterEach(() => {
     vi.useRealTimers();
     delete (globalThis as { location?: unknown }).location;
@@ -141,10 +141,20 @@ describe('guion anti-fogonazo · marca del movimiento de la home', () => {
     expect(dataset.estudio).toBe('listo');
   });
 
-  it('fuera de la home, o pidiendo menos movimiento, no marca nada', () => {
-    montarNavegador();
-    Object.assign(globalThis, { location: { pathname: '/precios' } });
-    expect(correrGuion().estudio).toBeUndefined();
+  it('también en /precios e /instalar (con o sin barra final)', () => {
+    for (const pathname of ['/precios', '/instalar', '/instalar/']) {
+      montarNavegador();
+      Object.assign(globalThis, { location: { pathname } });
+      expect(correrGuion().estudio).toBe('on');
+    }
+  });
+
+  it('en el resto de páginas, o pidiendo menos movimiento, no marca nada', () => {
+    for (const pathname of ['/login', '/precios/otra', '/preciosx', '/panel']) {
+      montarNavegador();
+      Object.assign(globalThis, { location: { pathname } });
+      expect(correrGuion().estudio).toBeUndefined();
+    }
 
     // El mock responde lo mismo a cualquier media query: con «oscuro»
     // también dice que sí a prefers-reduced-motion.

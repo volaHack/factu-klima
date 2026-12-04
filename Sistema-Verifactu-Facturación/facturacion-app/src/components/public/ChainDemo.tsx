@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link2, Link2Off, PenLine, RotateCcw, ShieldCheck } from 'lucide-react';
 
 /* ------------------------------------------------------------------ *
@@ -70,6 +70,46 @@ const corta = (h: string) => `${h.slice(0, 6)}…${h.slice(-6)}`;
 
 type Estado = 'ok' | 'alterado' | 'roto' | 'colgado';
 
+const HEX = '0123456789abcdef';
+
+/**
+ * Una huella que se ve calcular.
+ *
+ * Cuando cambia (al llegar el cálculo, o al alterar el importe de la
+ * 0040), las cifras hexadecimales barajan durante unos instantes y se
+ * van fijando de izquierda a derecha hasta quedar en la de verdad. Es
+ * lo que pasa por dentro —una función que lo mezcla todo y devuelve otra
+ * cosa—, enseñado sin explicarlo. El valor real es el único que se
+ * queda: el barajado vive en un estado aparte que se borra al acabar.
+ * Con menos movimiento, el cambio es directo.
+ */
+function Huella({ valor }: { valor: string }) {
+  const [barajada, setBarajada] = useState<string | null>(null);
+  const previo = useRef(valor);
+  useEffect(() => {
+    if (previo.current === valor) return;
+    previo.current = valor;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const DURA = 720;
+    const t0 = performance.now();
+    let raf = 0;
+    const paso = (t: number) => {
+      const p = Math.min(1, (t - t0) / DURA);
+      if (p >= 1) { setBarajada(null); return; }
+      const fijas = Math.floor(p * valor.length);
+      let out = valor.slice(0, fijas);
+      for (let i = fijas; i < valor.length; i++) {
+        out += HEX.includes(valor[i]) ? HEX[(Math.random() * 16) | 0] : valor[i];
+      }
+      setBarajada(out);
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => { cancelAnimationFrame(raf); setBarajada(null); };
+  }, [valor]);
+  return <>{barajada ?? valor}</>;
+}
+
 export default function ChainDemo() {
   const [registradas, setRegistradas] = useState<string[] | null>(null);
   const [huellaAlterada, setHuellaAlterada] = useState<string | null>(null);
@@ -121,7 +161,7 @@ export default function ChainDemo() {
             : registradas[i];
 
           return (
-            <li key={r.num} className="chain-node" data-estado={estado}>
+            <li key={r.num} className="chain-node" data-estado={estado} data-foco="luz">
               <div className="chain-node-head">
                 <span className="chain-node-num">{r.num}</span>
                 <span className="chain-node-flag">
@@ -141,13 +181,13 @@ export default function ChainDemo() {
                 <div>
                   <dt>anterior</dt>
                   <dd className={estado === 'roto' ? 'is-mismatch' : undefined}>
-                    {i === 0 ? '—' : anterior ? corta(anterior) : '·'}
+                    <Huella valor={i === 0 ? '—' : anterior ? corta(anterior) : '·'} />
                   </dd>
                 </div>
                 <div>
                   <dt>huella</dt>
                   <dd className={estado === 'alterado' ? 'is-mismatch' : undefined}>
-                    {huella ? corta(huella) : '·'}
+                    <Huella valor={huella ? corta(huella) : '·'} />
                   </dd>
                 </div>
               </dl>

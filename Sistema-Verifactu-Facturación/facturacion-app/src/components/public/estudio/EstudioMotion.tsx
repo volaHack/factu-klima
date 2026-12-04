@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import gsap from 'gsap';
+import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
+import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 /* ------------------------------------------------------------------ *
- * El movimiento de la home.
+ * El movimiento de las páginas públicas (home, precios, instalar).
  *
  * Un solo componente, sin marcado propio: lee atributos `data-*` que la
  * página pone en su HTML y anima lo que encuentra. Así la página se
@@ -22,6 +24,15 @@ import Lenis from 'lenis';
  *   [data-cortina]           foto que se abre de un recorte redondeado a sangre
  *   [data-acerca]            bloque que se acerca a la cámara al entrar
  *   [data-iman]              botón que se deja atraer por el puntero
+ *   [data-foco]              tarjeta con luz bajo el puntero y un leve giro 3D ("luz": sin giro)
+ *   [data-dibuja]            los trazos de sus iconos se dibujan, en orden
+ *   [data-reglas]            cada hijo traza su regla de arriba y su texto sube
+ *   [data-tacha]             antes/después: lo viejo se tacha mientras lo nuevo se enciende
+ *   [data-expande]           fondo que pasa de tarjeta a sangre (anima --abre de 0 a 1)
+ *   [data-descifra]          texto corto que se descifra al aparecer
+ *   [data-sincro]            el móvil de /instalar: sin conexión → subiendo → al día
+ *   [data-giro]              objeto que gira en 3D según pasa por la pantalla
+ *   [data-paralaje]          se desplaza a otra velocidad que el scroll (px)
  *
  * Scroll suave con Lenis, atado al reloj de GSAP para que ScrollTrigger y
  * el scroll lean el mismo fotograma.
@@ -34,6 +45,11 @@ import Lenis from 'lenis';
  * queda quieta y entera.
  *
  * Con `prefers-reduced-motion` no se hace nada: ni Lenis, ni GSAP.
+ *
+ * Va en un efecto de maquetación (antes de pintar): al llegar a una de
+ * estas páginas navegando desde otra, no hay guion del <head> que las
+ * esconda, y GSAP tiene que poner sus estados de salida antes del primer
+ * fotograma o se vería todo entero, desaparecer y volver a entrar.
  * ------------------------------------------------------------------ */
 
 const ESCRITORIO = '(min-width: 901px)';
@@ -43,17 +59,20 @@ const PUNTERO = '(hover: hover) and (pointer: fine)';
 const cifra = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function EstudioMotion() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const raiz = document.documentElement;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       delete raiz.dataset.estudio;
       return;
     }
 
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, ScrambleTextPlugin);
     ScrollTrigger.config({ ignoreMobileResize: true });
 
-    const lenis = new Lenis({ lerp: 0.095, smoothWheel: true, anchors: true });
+    // `allowNestedScroll`: dentro de lo que tiene su propio scroll (una
+    // ventana modal, un desplegable largo) la rueda lo mueve a él, no a la
+    // página de detrás.
+    const lenis = new Lenis({ lerp: 0.095, smoothWheel: true, anchors: true, allowNestedScroll: true });
     lenis.on('scroll', ScrollTrigger.update);
     const latido = (t: number) => lenis.raf(t * 1000);
     gsap.ticker.add(latido);
@@ -111,15 +130,18 @@ export default function EstudioMotion() {
       });
 
       /* ── Cortina: de un recorte redondeado a la foto a sangre ── */
+      // `data-cortina="suave"`: para una foto que se queda como tarjeta, con
+      // sus esquinas, en vez de abrirse a sangre.
       gsap.utils.toArray<HTMLElement>('[data-cortina]').forEach((c) => {
         const img = c.querySelector('img');
+        const suave = c.dataset.cortina === 'suave';
         const tl = gsap.timeline({
-          scrollTrigger: { trigger: c, start: 'top 88%', end: 'top 18%', scrub: true },
+          scrollTrigger: { trigger: c, start: 'top 88%', end: suave ? 'top 30%' : 'top 18%', scrub: true },
         });
         tl.fromTo(
           c,
-          { clipPath: 'inset(14% 9% 14% 9% round 32px)' },
-          { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none' },
+          { clipPath: suave ? 'inset(12% 14% 12% 14% round 44px)' : 'inset(14% 9% 14% 9% round 32px)' },
+          { clipPath: suave ? 'inset(0% 0% 0% 0% round 24px)' : 'inset(0% 0% 0% 0% round 0px)', ease: 'none' },
         );
         if (img) tl.fromTo(img, { scale: 1.22 }, { scale: 1, ease: 'none' }, 0);
       });
@@ -149,6 +171,127 @@ export default function EstudioMotion() {
         if (sello) {
           tl.from(sello, { scale: 1.8, rotate: -9, opacity: 0, duration: 0.75, ease: 'back.out(2.2)' }, '-=0.15');
         }
+      });
+
+      /* ── Trazos que se dibujan (las marcas de la comparativa, los ✓) ── */
+      gsap.utils.toArray<HTMLElement>('[data-dibuja]').forEach((caja) => {
+        const trazos = caja.querySelectorAll('svg path, svg polyline, svg line');
+        if (!trazos.length) return;
+        gsap.fromTo(
+          trazos,
+          { drawSVG: '0%' },
+          {
+            drawSVG: '100%',
+            duration: 0.55,
+            ease: 'power2.inOut',
+            stagger: { each: Number(caja.dataset.dibuja) || 0.03 },
+            scrollTrigger: { trigger: caja, start: 'top 78%', once: true },
+          },
+        );
+      });
+
+      /* ── Fichas con regla: la línea se traza y el texto sube ── */
+      gsap.utils.toArray<HTMLElement>('[data-reglas]').forEach((caja) => {
+        const hijos = Array.from(caja.children) as HTMLElement[];
+        const tl = gsap.timeline({ scrollTrigger: { trigger: caja, start: 'top 82%', once: true } });
+        tl.fromTo(hijos, { '--regla': 0 }, { '--regla': 1, duration: 1, ease: 'expo.inOut', stagger: 0.07 }, 0);
+        tl.from(
+          hijos.flatMap((h) => Array.from(h.children)),
+          { y: 18, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.035 },
+          0.2,
+        );
+      });
+
+      /* ── Antes y después: cada pega vieja se tacha y su arreglo se enciende ── */
+      gsap.utils.toArray<HTMLElement>('[data-tacha]').forEach((caja) => {
+        const viejos = Array.from(caja.querySelectorAll<HTMLElement>('[data-tacha-de] > li'));
+        const nuevos = Array.from(caja.querySelectorAll<HTMLElement>('[data-tacha-a] > li'));
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: caja, start: 'top 72%', end: 'bottom 55%', scrub: 0.6 },
+        });
+        viejos.forEach((li, i) => {
+          const t = i * 0.6;
+          tl.fromTo(li, { '--tacha': 0, opacity: 1 }, { '--tacha': 1, opacity: 0.5, duration: 0.6 }, t);
+          const par = nuevos[i];
+          if (!par) return;
+          tl.fromTo(par, { opacity: 0.18, x: -10 }, { opacity: 1, x: 0, duration: 0.6 }, t + 0.25);
+          const marca = par.querySelectorAll('svg path, svg polyline');
+          if (marca.length) tl.fromTo(marca, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.4 }, t + 0.4);
+        });
+      });
+
+      /* ── Fondo que pasa de tarjeta a sangre ── */
+      gsap.utils.toArray<HTMLElement>('[data-expande]').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { '--abre': 0 },
+          {
+            '--abre': 1,
+            ease: 'none',
+            scrollTrigger: { trigger: el, start: 'top 92%', end: 'top 28%', scrub: true },
+          },
+        );
+      });
+
+      /* ── Código que se descifra al aparecer ── */
+      gsap.utils.toArray<HTMLElement>('[data-descifra]').forEach((el) => {
+        const texto = el.textContent ?? '';
+        if (!texto) return;
+        gsap.to(el, {
+          duration: 1.3,
+          delay: 0.5,
+          ease: 'none',
+          scrambleText: { text: texto, chars: 'ABCDEFGHKLMNPRSTXZ0123456789', revealDelay: 0.35, speed: 0.55 },
+          scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+        });
+      });
+
+      /* ── Objetos que giran en 3D según cruzan la pantalla ── */
+      gsap.utils.toArray<HTMLElement>('[data-giro]').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { rotationY: -18, rotationX: 7, transformPerspective: 1300 },
+          {
+            rotationY: 12,
+            rotationX: -5,
+            ease: 'none',
+            scrollTrigger: { trigger: el, start: 'clamp(top bottom)', end: 'clamp(bottom top)', scrub: 0.8 },
+          },
+        );
+      });
+
+      /* ── Paralaje: otra velocidad que la del scroll ── */
+      gsap.utils.toArray<HTMLElement>('[data-paralaje]').forEach((el) => {
+        const px = Number(el.dataset.paralaje) || 0;
+        if (!px) return;
+        gsap.fromTo(
+          el,
+          { y: 0 },
+          {
+            y: px,
+            ease: 'none',
+            scrollTrigger: { trigger: el, start: 'clamp(top bottom)', end: 'clamp(bottom top)', scrub: true },
+          },
+        );
+      });
+
+      /* ── El móvil de /instalar se queda sin línea, sube y se pone al día ──
+         La fase la marca el scroll, no un reloj: sin conexión al llegar,
+         subiendo a mitad del texto, todo sincronizado al acabarlo. */
+      gsap.utils.toArray<HTMLElement>('[data-sincro]').forEach((escena) => {
+        const tramo = escena.closest('section') ?? escena;
+        const fase = (p: number) => {
+          const f = p < 0.36 ? 'off' : p < 0.64 ? 'sube' : 'ok';
+          if (escena.dataset.fase !== f) escena.dataset.fase = f;
+        };
+        ScrollTrigger.create({
+          trigger: tramo,
+          start: 'top 55%',
+          end: 'bottom 75%',
+          onUpdate: (st) => fase(st.progress),
+          onRefresh: (st) => fase(st.progress),
+        });
       });
 
       /* ── El cierre se acerca a la cámara ── */
@@ -287,6 +430,51 @@ export default function EstudioMotion() {
           b.removeEventListener('pointermove', mueve);
           b.removeEventListener('pointerleave', suelta);
           gsap.set(b, { clearProps: 'transform' });
+        });
+      });
+
+      // La luz sigue al puntero por dentro de la tarjeta (la pinta la CSS
+      // con --fx/--fy) y la tarjeta se inclina hacia él, poco: es papel
+      // sobre una mesa, no una carta de juego.
+      document.querySelectorAll<HTMLElement>('[data-foco]').forEach((el) => {
+        const gira = el.dataset.foco !== 'luz';
+        const MAX = 4.5;
+        // El giro se prepara al primer roce, no al montar: GSAP lee el
+        // transform que haya en ese momento, y si la tarjeta todavía está
+        // en su animación de llegada (CSS) se quedaría con ese estado a
+        // medias pegado en línea.
+        let rx: ((v: number) => void) | null = null;
+        let ry: ((v: number) => void) | null = null;
+        const llegando = () => el.getAnimations().some((a) => a.playState === 'running');
+        const mueve = (e: PointerEvent) => {
+          const r = el.getBoundingClientRect();
+          const px = (e.clientX - r.left) / r.width;
+          const py = (e.clientY - r.top) / r.height;
+          el.style.setProperty('--fx', `${(px * 100).toFixed(1)}%`);
+          el.style.setProperty('--fy', `${(py * 100).toFixed(1)}%`);
+          if (!gira || llegando()) return;
+          if (!rx || !ry) {
+            gsap.set(el, { transformPerspective: 1100 });
+            rx = gsap.quickTo(el, 'rotationX', { duration: 0.7, ease: 'power3.out' });
+            ry = gsap.quickTo(el, 'rotationY', { duration: 0.7, ease: 'power3.out' });
+          }
+          rx((0.5 - py) * 2 * MAX);
+          ry((px - 0.5) * 2 * MAX);
+        };
+        const entra = () => { el.dataset.focoVivo = ''; };
+        const sale = () => {
+          delete el.dataset.focoVivo;
+          if (rx) gsap.to(el, { rotationX: 0, rotationY: 0, duration: 1.1, ease: 'elastic.out(1, 0.5)', overwrite: 'auto' });
+        };
+        el.addEventListener('pointermove', mueve);
+        el.addEventListener('pointerenter', entra);
+        el.addEventListener('pointerleave', sale);
+        quitar.push(() => {
+          el.removeEventListener('pointermove', mueve);
+          el.removeEventListener('pointerenter', entra);
+          el.removeEventListener('pointerleave', sale);
+          delete el.dataset.focoVivo;
+          if (rx) gsap.set(el, { clearProps: 'transform' });
         });
       });
       return () => quitar.forEach((q) => q());
