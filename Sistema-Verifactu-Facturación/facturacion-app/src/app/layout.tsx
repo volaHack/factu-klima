@@ -13,6 +13,7 @@ import './estilos/flujo-albaranes.css';
 import './estilos/flujo-venta.css';
 import './estilos/flujo-compras.css';
 import './estilos/marca.css';
+import './estilos/estudio.css';
 import type { Metadata, Viewport } from 'next';
 import RegistroErrores from '@/components/RegistroErrores';
 import AuthWrapper from '@/components/AuthWrapper';
