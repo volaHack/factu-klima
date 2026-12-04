@@ -8052,14 +8052,6 @@ body.nav-abierta { overflow: hidden; }
   margin: 0 auto;
   padding: clamp(56px, 8vw, 96px) var(--space-6);
 }
-.home-norma-title {
-  font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
-  font-weight: 700;
-  color: var(--text-muted);
-  margin: 0 0 var(--space-8);
-}
 .home-norma-list {
   list-style: none;
   margin: 0;
@@ -8384,175 +8376,8 @@ body.nav-abierta { overflow: hidden; }
 }
 .chain-formula span { flex: 1 1 320px; font-size: var(--text-xs); color: rgba(251, 246, 242, 0.55); line-height: 1.6; }
 
-/* ------------------------------------------------------------------
-   HOME · Tres oficios
-   ------------------------------------------------------------------ */
-.home-oficios {
-  position: relative;
-  z-index: 1;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: clamp(56px, 9vw, 112px) var(--space-6);
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 72px);
-  align-items: center;
-}
-.home-oficios-media { position: relative; }
-.home-oficios-media img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl);
-}
-/* Se descubre como se descubre un papel: un barrido, no un fundido. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .home-oficios-media img {
-      animation-name: papel-barrido;
-      animation-timing-function: var(--ease-settle);
-      animation-fill-mode: backwards;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
-  }
-}
-@keyframes papel-barrido {
-  from { clip-path: inset(0 100% 0 0); }
-  to   { clip-path: inset(0 0 0 0); }
-}
-/* Un borde de papel: el mismo gesto que el billete de /instalar. */
-.home-oficios-media::after {
-  content: '';
-  position: absolute;
-  inset: -10px;
-  border: 1px solid var(--border-color);
-  border-radius: calc(var(--radius-xl) + 10px);
-  pointer-events: none;
-}
-.home-oficios-list { list-style: none; margin: var(--space-8) 0 0; padding: 0; }
-.home-oficios-list li {
-  display: flex;
-  gap: var(--space-5);
-  padding: var(--space-5) 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.home-oficios-list li:last-child { border-bottom: 1px solid var(--border-subtle); }
-.home-oficios-n {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--accent-500);
-  padding-top: 3px;
-  flex-shrink: 0;
-}
-.home-oficios-list h3 { font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0 0 var(--space-2); }
-.home-oficios-list p { margin: 0; font-size: var(--text-base); color: var(--text-secondary); line-height: 1.65; }
-
-/* ------------------------------------------------------------------
-   HOME · Capacidades (lista tipográfica, sin tarjetas ni iconos)
-   ------------------------------------------------------------------ */
-.home-capacidades {
-  position: relative;
-  z-index: 1;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 var(--space-6) clamp(56px, 9vw, 112px);
-}
-.home-capacidades-list {
-  margin: var(--space-8) 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 0 clamp(32px, 5vw, 72px);
-}
-.home-capacidades-list > div { position: relative; padding: var(--space-5) 0; border-bottom: 1px solid var(--border-subtle); }
-.home-capacidades-list dt {
-  font-size: var(--text-md);
-  font-weight: 600;
-  letter-spacing: var(--tracking-tight);
-  margin-bottom: 4px;
-}
-.home-capacidades-list dd { margin: 0; font-size: var(--text-base); color: var(--text-secondary); line-height: 1.6; }
-
-/* El subrayado se tinta al leer: se dibuja justo sobre el hairline que
-   ya divide cada fila, como si cada compromiso quedase sellado al
-   llegar a él. */
-.home-capacidades-list > div::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: var(--accent-500);
-  transform: scaleX(0);
-  transform-origin: left center;
-  pointer-events: none;
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .home-capacidades-list > div::after {
-      animation-name: capacidad-subrayado;
-      animation-timing-function: linear;
-      animation-fill-mode: backwards;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: entry 15% entry 60%;
-    }
-    .home-capacidades-list > div:nth-child(2n)::after { animation-range: entry 22% entry 67%; }
-  }
-}
-@keyframes capacidad-subrayado {
-  from { transform: scaleX(0); }
-  to   { transform: scaleX(1); }
-}
-
-/* ------------------------------------------------------------------
-   HOME · Sin cobertura (segundo bloque drenado)
-   ------------------------------------------------------------------ */
-.home-offline {
-  position: relative;
-  z-index: 1;
-  background:
-    radial-gradient(900px 460px at 88% 100%, rgba(176, 42, 92, 0.2), transparent 60%),
-    var(--wine-500);
-  color: var(--text-inverse);
-  padding: clamp(56px, 9vw, 112px) var(--space-6);
-  /* El fondo va a sangre, pero las dos columnas se centran como pareja
-     dentro del mismo ancho que el resto de la página. */
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 540px));
-  justify-content: center;
-  gap: clamp(32px, 5vw, 72px);
-  align-items: center;
-}
-.home-offline-copy { width: 100%; }
-.home-offline-copy p {
-  margin: 0;
-  font-size: var(--text-lg);
-  line-height: 1.68;
-  color: rgba(251, 246, 242, 0.82);
-}
-.home-offline-chips { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.home-offline-chips li {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.04em;
-  color: var(--accent-200);
-  border: 1px solid rgba(240, 168, 196, 0.34);
-  border-radius: var(--radius-full);
-  padding: 5px var(--space-3);
-}
-.home-offline-media { max-width: 560px; width: 100%; }
-.home-offline-media img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: var(--radius-xl);
-  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.7);
-}
+/* HOME · Tres oficios, Capacidades y Sin cobertura: ver estilos/estudio.css
+   (las tres se rehicieron para el movimiento de estudio de la home). */
 
 /* ------------------------------------------------------------------
    HOME · Preguntas
@@ -8649,12 +8474,6 @@ body.nav-abierta { overflow: hidden; }
 .home-cierre-inner p { color: rgba(251, 246, 242, 0.76); font-size: var(--text-md); margin: 0 0 var(--space-8); }
 .home-cierre-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-4); }
 
-@media (max-width: 900px) {
-  .home-oficios { grid-template-columns: 1fr; }
-  .home-offline { grid-template-columns: minmax(0, 1fr); }
-  .home-oficios-media { order: -1; }
-  .home-offline-media { max-width: none; }
-}
 @media (max-width: 520px) {
   .home-cierre-actions > *,
   .instalar-hero-actions > * { width: 100%; }
@@ -8793,7 +8612,7 @@ body.nav-abierta { overflow: hidden; }
    dos animaciones sobre la misma propiedad no pueden convivir. */
 .home-hero-foto    { animation: home-hero-fundido 1.4s var(--ease-settle) both; }
 .home-hero-kicker  { animation: home-hero-rise 0.8s var(--ease-settle) 0.05s both; }
-.home-hero-title   { animation: home-hero-rise 0.9s var(--ease-settle) 0.12s both; }
+/* El titular no: sube palabra a palabra (ver `pt-sube` en estilos/estudio.css). */
 .home-hero-lead    { animation: home-hero-rise 0.9s var(--ease-settle) 0.22s both; }
 .home-hero-actions { animation: home-hero-rise 0.9s var(--ease-settle) 0.32s both; }
 .home-hero-meta    { animation: home-hero-rise 0.9s var(--ease-settle) 0.40s both; }
@@ -8802,7 +8621,6 @@ body.nav-abierta { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .home-hero-foto,
   .home-hero-kicker,
-  .home-hero-title,
   .home-hero-lead,
   .home-hero-actions,
   .home-hero-meta,

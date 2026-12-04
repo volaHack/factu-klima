@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   CLAVE_MARCA,
   CLAVE_TEMA,
@@ -112,5 +112,49 @@ describe('guion anti-fogonazo', () => {
     expect(correrGuion()).toEqual({ theme: 'dark' });
     montarNavegador({ sistemaOscuro: false });
     expect(correrGuion()).toEqual({ theme: 'light' });
+  });
+});
+
+describe('guion anti-fogonazo · marca del movimiento de la home', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (globalThis as { location?: unknown }).location;
+  });
+
+  it('en la home marca data-estudio=on y, si nadie la recoge, la apaga sola', () => {
+    vi.useFakeTimers();
+    montarNavegador();
+    Object.assign(globalThis, { location: { pathname: '/' } });
+    const dataset = correrGuion();
+    expect(dataset.estudio).toBe('on');
+    vi.advanceTimersByTime(4000);
+    expect(dataset.estudio).toBe('off');
+  });
+
+  it('si el movimiento ya arrancó (listo), el plazo no la toca', () => {
+    vi.useFakeTimers();
+    montarNavegador();
+    Object.assign(globalThis, { location: { pathname: '/' } });
+    const dataset = correrGuion();
+    dataset.estudio = 'listo';
+    vi.advanceTimersByTime(4000);
+    expect(dataset.estudio).toBe('listo');
+  });
+
+  it('fuera de la home, o pidiendo menos movimiento, no marca nada', () => {
+    montarNavegador();
+    Object.assign(globalThis, { location: { pathname: '/precios' } });
+    expect(correrGuion().estudio).toBeUndefined();
+
+    // El mock responde lo mismo a cualquier media query: con «oscuro»
+    // también dice que sí a prefers-reduced-motion.
+    montarNavegador({ sistemaOscuro: true });
+    Object.assign(globalThis, { location: { pathname: '/' } });
+    expect(correrGuion()).toEqual({ theme: 'dark' });
+  });
+
+  it('sin `location` (o si algo falla) el tema se aplica igual', () => {
+    montarNavegador({ sistemaOscuro: true });
+    expect(correrGuion()).toEqual({ theme: 'dark' });
   });
 });

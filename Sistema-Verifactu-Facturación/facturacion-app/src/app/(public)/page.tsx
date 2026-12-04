@@ -8,7 +8,9 @@ import SiteNav from '@/components/public/SiteNav';
 import SiteFooter from '@/components/public/SiteFooter';
 import ChainDemo from '@/components/public/ChainDemo';
 import Cinta from '@/components/public/Cinta';
-import Reveal from '@/components/public/Reveal';
+import EstudioMotion from '@/components/public/estudio/EstudioMotion';
+import Partido from '@/components/public/estudio/Partido';
+import Tiras from '@/components/public/estudio/Tiras';
 import { ANNUAL_MONTHS_FREE, PLAN_MOSTRADOR, PLANS } from '@/lib/plans';
 
 /* ------------------------------------------------------------------ *
@@ -31,6 +33,14 @@ import { ANNUAL_MONTHS_FREE, PLAN_MOSTRADOR, PLANS } from '@/lib/plans';
  * El héroe va clavado (`.hero-scene` alta, `.home-hero` en `sticky`)
  * mientras el rollo se paga hacia abajo y va imprimiendo registros. El
  * gesto lo hace entero la CSS con `animation-timeline`; ver `Cinta`.
+ *
+ * Del héroe para abajo el movimiento es de estudio, y lo lleva entero
+ * `EstudioMotion` (Lenis + GSAP) leyendo los `data-*` de este marcado:
+ * titulares que suben palabra a palabra, una frase que se entinta al
+ * leerla, la cámara que recorre el mostrador en «Tres oficios», el libro
+ * diario que se asienta y cuadra, las capacidades en un riel horizontal
+ * y la foto del mercado que se abre a sangre. Sin JavaScript, o con
+ * `prefers-reduced-motion`, todo eso es una página quieta y completa.
  * ------------------------------------------------------------------ */
 
 const PRECIO_ENTRADA = Math.min(...PLANS.map((p) => p.priceMonthly));
@@ -58,16 +68,21 @@ const NORMAS = [
 const OFICIOS = [
   {
     n: '01',
+    // Dónde mira la cámara en la foto del mostrador (fracciones del
+    // ancho y del alto) y cuánto se acerca. Ver EstudioMotion.
+    camara: { x: 0.305, y: 0.655, s: 1.75, objeto: 'Rollo de tickets' },
     titulo: 'El mostrador',
     texto: 'Cobras en caja con el lector de códigos y los atajos F1–F5, entregas el ticket simplificado y cierras el arqueo al bajar la persiana. Si escaneas un código que no existe, das de alta el producto ahí mismo.',
   },
   {
     n: '02',
+    camara: { x: 0.71, y: 0.61, s: 1.85, objeto: 'Facturas y albaranes' },
     titulo: 'La factura',
     texto: 'Emites, envías el PDF y ves de un vistazo quién te debe qué y desde cuándo. Cada emisión entra en la cadena en el mismo momento en que se guarda.',
   },
   {
     n: '03',
+    camara: { x: 0.512, y: 0.645, s: 2.3, objeto: 'Datáfono' },
     titulo: 'El cobro',
     texto: 'La factura sale con su enlace de pago. El cliente revisa los conceptos, aprueba y paga con tarjeta o Bizum, y la factura se marca como pagada sin que tengas que tocarla.',
   },
@@ -82,7 +97,9 @@ const CAPACIDADES = [
   ['Portal de aprobación', 'Un enlace público por pedido para que el cliente revise y confirme antes de que emitas.'],
 ];
 
-/** El ejemplo de la sección de contabilidad: una factura y su cobro, ya asentados. */
+/** El ejemplo de la sección de contabilidad: una factura y su cobro, ya asentados.
+ *  Los importes van como texto (así se imprimen) y `importe()` los lee para
+ *  que el libro pueda «correr» las cifras al asentarse. */
 const ASIENTOS_EJEMPLO = [
   {
     n: 14, fecha: '14/01', concepto: 'Factura FAC-2026-0014 · Frutería Pepe',
@@ -146,11 +163,15 @@ const FAQS = [
   },
 ];
 
+/** «991,27» → 991.27; vacío → nada (la celda del haber en una línea del debe). */
+const importe = (texto: string) => (texto ? Number(texto.replace(/\./g, '').replace(',', '.')) : undefined);
+
 export default function HomePage() {
   const [abierta, setAbierta] = useState<number | null>(0);
 
   return (
     <div className="site-page home">
+      <EstudioMotion />
       <SiteNav />
 
       {/* ───────────────────────── Héroe ─────────────────────────
@@ -184,18 +205,16 @@ export default function HomePage() {
 
           <div className="home-hero-inner">
             <div className="home-hero-copy">
-              <h1 className="home-hero-title">
-                Una factura que ya no<br />se puede tocar.
-              </h1>
+              <Partido as="h1" entrada="carga" className="home-hero-title" texto={'Una factura que ya no\nse puede *tocar*.'} />
               <p className="home-hero-lead">
                 Cada factura sale sellada con su huella SHA-256 y encadenada a la
                 anterior. Si alguien toca un importe, la rotura queda a la vista.
               </p>
               <div className="home-hero-actions">
-                <Link href="/login" className="btn-primary btn-lg">
+                <Link href="/login" className="btn-primary btn-lg" data-iman>
                   Crear cuenta
                 </Link>
-                <a href="#cadena" className="btn-ghost-light btn-lg">
+                <a href="#cadena" className="btn-ghost-light btn-lg" data-iman>
                   Romper una cadena
                 </a>
               </div>
@@ -214,9 +233,12 @@ export default function HomePage() {
         </header>
       </div>
 
+      {/* El rollo del héroe sigue corriendo al salir de él. */}
+      <Tiras />
+
       {/* ─────────────────── Lo que pide la norma ─────────────────── */}
-      <Reveal className="home-norma">
-        <h2 className="home-norma-title">Lo que pide la norma, en tres líneas</h2>
+      <section className="home-norma">
+        <Partido className="home-h2 home-norma-title" texto="Lo que pide la *norma*, en tres líneas" />
         <ul className="home-norma-list">
           {NORMAS.map((n) => (
             <li key={n.ref}>
@@ -226,47 +248,74 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
-      </Reveal>
+      </section>
 
       {/* ────────────────────── La cadena ────────────────────── */}
-      <Reveal id="cadena" className="home-cadena">
+      <section id="cadena" className="home-cadena">
         <div className="home-cadena-head">
-          <h2 className="home-h2 home-h2--light">
-            Rompe la cadena y verás lo mismo<br />que ve una inspección
-          </h2>
-          <p>
+          <Partido
+            className="home-h2 home-h2--light"
+            texto={'Rompe la cadena y verás lo mismo\nque ve una *inspección*'}
+          />
+          <p data-sube>
             Abajo hay cinco facturas del libro de un mayorista, encadenadas entre sí.
             Baja el importe de una que ya estaba registrada —el clásico «me quito un cero»—
             y mira qué pasa con las que vinieron después.
           </p>
         </div>
-        <ChainDemo />
-      </Reveal>
-
-      {/* ────────────────────── Tres oficios ────────────────────── */}
-      <Reveal className="home-oficios">
-        <div className="home-oficios-media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/img/bodegon-1200.webp"
-            srcSet="/img/bodegon-720.webp 720w, /img/bodegon-1200.webp 1200w"
-            sizes="(max-width: 900px) 100vw, 44vw"
-            alt="Sobre un mostrador de madera clara: un rollo de papel térmico, un datáfono inalámbrico moderno y un taco de albaranes sujeto con una pinza."
-            width={1200}
-            height={900}
-            loading="lazy"
-            decoding="async"
-          />
+        <div data-sube>
+          <ChainDemo />
         </div>
-        <div className="home-oficios-copy">
-          <h2 className="home-h2">Tres oficios en el mismo mostrador</h2>
-          <p className="home-lead">
-            El cobro en caja, el albarán del almacén y el cliente que paga tarde no son
-            tres programas distintos. Son tres momentos del mismo día.
-          </p>
-          <ol className="home-oficios-list">
+      </section>
+
+      {/* ────────────────────── La frase ──────────────────────
+          Se entinta palabra a palabra según se lee. Es el planteamiento
+          de la sección siguiente, dicho en grande. */}
+      <section className="home-manifiesto">
+        <Partido
+          as="p"
+          entrada="tinta"
+          className="home-manifiesto-texto"
+          texto="El cobro en caja, el albarán del almacén y el cliente que paga tarde no son tres programas distintos. Son tres momentos del *mismo día*."
+        />
+      </section>
+
+      {/* ────────────────────── Tres oficios ──────────────────────
+          Una sola foto del mostrador. En escritorio se queda clavada y la
+          cámara va al objeto de cada paso según se leen (ver
+          `camara` en OFICIOS); en móvil es una foto y una lista. */}
+      <section className="home-oficios">
+        <Partido className="home-h2 home-oficios-title" texto="Tres oficios en el mismo mostrador" />
+        <div className="home-oficios-escena">
+          <div className="home-oficios-escenario">
+            <div className="home-oficios-marco" data-camara>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/img/bodegon-1200.webp"
+                srcSet="/img/bodegon-720.webp 720w, /img/bodegon-1200.webp 1200w"
+                sizes="(max-width: 900px) 100vw, 46vw"
+                alt="Sobre un mostrador de madera clara: un rollo de papel térmico, un datáfono inalámbrico moderno y un taco de albaranes sujeto con una pinza."
+                width={1200}
+                height={900}
+                loading="lazy"
+                decoding="async"
+              />
+              <span className="home-oficios-mira" aria-hidden="true">
+                {OFICIOS.map((o) => (
+                  <span key={o.n} className="home-oficios-objeto">{o.camara.objeto}</span>
+                ))}
+              </span>
+              <span className="home-oficios-contador" aria-hidden="true">
+                <span className="home-oficios-rueda">
+                  {OFICIOS.map((o) => <span key={o.n}>{o.n}</span>)}
+                </span>
+                <span>/ {String(OFICIOS.length).padStart(2, '0')}</span>
+              </span>
+            </div>
+          </div>
+          <ol className="home-oficios-list" data-camara-pasos>
             {OFICIOS.map((o) => (
-              <li key={o.n}>
+              <li key={o.n} data-plano data-x={o.camara.x} data-y={o.camara.y} data-s={o.camara.s}>
                 <span className="home-oficios-n">{o.n}</span>
                 <div>
                   <h3>{o.titulo}</h3>
@@ -276,21 +325,21 @@ export default function HomePage() {
             ))}
           </ol>
         </div>
-      </Reveal>
+      </section>
 
       {/* ────────────────────── Contabilidad ──────────────────────
           Lo que más cambia respecto a un programa de facturación normal:
           allí la contabilidad la hace otra persona después, tecleando las
           facturas. Aquí se enseña un asiento real, no una promesa. */}
-      <Reveal className="home-conta" id="contabilidad">
+      <section className="home-conta" id="contabilidad">
         <div className="home-conta-copy">
-          <h2 className="home-h2">La contabilidad se hace sola</h2>
-          <p className="home-lead">
+          <Partido className="home-h2" texto="La contabilidad se hace *sola*" />
+          <p className="home-lead" data-sube>
             En la mayoría de programas de facturación la contabilidad empieza cuando acaba el trimestre: alguien
             recoge las facturas y las vuelve a teclear. Aquí cada factura, compra, gasto y cobro genera su asiento en
             el momento en que ocurre.
           </p>
-          <dl className="home-conta-lista">
+          <dl className="home-conta-lista" data-sube="hijos">
             {CONTABILIDAD.map(([titulo, texto]) => (
               <div key={titulo}>
                 <dt>{titulo}</dt>
@@ -300,7 +349,7 @@ export default function HomePage() {
           </dl>
         </div>
 
-        <figure className="home-conta-libro" aria-label="Ejemplo del libro diario: una factura y su cobro">
+        <figure className="home-conta-libro" aria-label="Ejemplo del libro diario: una factura y su cobro" data-libro>
           <figcaption>Libro diario · generado, no tecleado</figcaption>
           {ASIENTOS_EJEMPLO.map(a => (
             <div key={a.n} className="home-conta-asiento">
@@ -311,8 +360,8 @@ export default function HomePage() {
                     <tr key={l.cuenta + l.debe}>
                       <td className="home-conta-cuenta">{l.cuenta}</td>
                       <td>{l.nombre}</td>
-                      <td className="home-conta-num">{l.debe}</td>
-                      <td className="home-conta-num">{l.haber}</td>
+                      <td className="home-conta-num" data-cifra={importe(l.debe)}>{l.debe}</td>
+                      <td className="home-conta-num" data-cifra={importe(l.haber)}>{l.haber}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -321,30 +370,61 @@ export default function HomePage() {
           ))}
           <p className="home-conta-cuadra">Debe = Haber · cuadrado</p>
         </figure>
-      </Reveal>
+      </section>
 
-      {/* ────────────────────── Capacidades ────────────────────── */}
-      <Reveal className="home-capacidades">
-        <h2 className="home-h2">Y lo que no se ve desde fuera</h2>
-        <dl className="home-capacidades-list">
-          {CAPACIDADES.map(([titulo, texto]) => (
-            <div key={titulo}>
-              <dt>{titulo}</dt>
-              <dd>{texto}</dd>
-            </div>
-          ))}
-        </dl>
-        <Link href="/precios" className="home-inline-link">
-          Ver los planes
-        </Link>
-      </Reveal>
+      {/* ────────────────────── Capacidades ──────────────────────
+          En escritorio ancho, un riel horizontal que se recorre bajando
+          (la sección se clava mientras tanto); en el resto, una lista. */}
+      <section className="home-capacidades" data-pista>
+        <div className="home-capacidades-cab">
+          <Partido className="home-h2" texto="Y lo que no se ve desde fuera" />
+          <Link href="/precios" className="home-inline-link">
+            Ver los planes
+          </Link>
+        </div>
+        <div className="home-capacidades-ventana" data-pista-ventana>
+          <ol className="home-capacidades-list" data-pista-riel>
+            {CAPACIDADES.map(([titulo, texto], i) => (
+              <li key={titulo} className="home-capacidades-item">
+                <span className="home-capacidades-n" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <span className="home-capacidades-regla" aria-hidden="true" />
+                <h3>{titulo}</h3>
+                <p>{texto}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="home-capacidades-progreso" aria-hidden="true">
+          <span data-pista-barra />
+        </div>
+      </section>
 
-      {/* ────────────────────── Sin cobertura ────────────────────── */}
-      <Reveal className="home-offline">
-        <div className="home-offline-copy">
-          <h2 className="home-h2 home-h2--light">
-            Si se cae la línea,<br />tu trabajo no se pierde
-          </h2>
+      {/* ────────────────────── Sin cobertura ──────────────────────
+          La foto del mercado se abre de un recorte redondeado a todo el
+          ancho según se baja: la línea se cae, el puesto sigue abierto. */}
+      <section className="home-offline">
+        <div className="home-offline-cab">
+          <Partido
+            className="home-h2 home-h2--light"
+            texto={'Si se cae la línea,\ntu trabajo *no se pierde*'}
+          />
+        </div>
+        <div className="home-offline-cortina" data-cortina>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/mercado-1200.webp"
+            srcSet="/img/mercado-720.webp 720w, /img/mercado-1200.webp 1200w"
+            sizes="100vw"
+            alt="Un puesto de mercado moderno bajo un toldo rosa: cajas de madera clara con tomates y cebollas, y una tablet con el TPV encendida junto a ellas."
+            width={1200}
+            height={800}
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+        <div className="home-offline-copy" data-sube>
           <p>
             KlimaFacturas guarda lo que haces en el propio dispositivo. En un puesto de mercado,
             en una furgoneta de reparto o en un sótano sin cobertura, la app sigue abriendo:
@@ -360,25 +440,12 @@ export default function HomePage() {
             <li>Emitir y cobrar, con conexión</li>
           </ul>
         </div>
-        <div className="home-offline-media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/img/mercado-1200.webp"
-            srcSet="/img/mercado-720.webp 720w, /img/mercado-1200.webp 1200w"
-            sizes="(max-width: 900px) 100vw, 46vw"
-            alt="Un puesto de mercado moderno bajo un toldo rosa: cajas de madera clara con tomates y cebollas, y una tablet con el TPV encendida junto a ellas."
-            width={1200}
-            height={800}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-      </Reveal>
+      </section>
 
       {/* ────────────────────── Preguntas ────────────────────── */}
-      <Reveal className="home-faq">
-        <h2 className="home-h2">Preguntas que nos hacen</h2>
-        <ul className="home-faq-list">
+      <section className="home-faq">
+        <Partido className="home-h2" texto="Preguntas que nos hacen" />
+        <ul className="home-faq-list" data-sube="hijos">
           {FAQS.map((faq, i) => {
             const open = abierta === i;
             return (
@@ -402,20 +469,18 @@ export default function HomePage() {
             );
           })}
         </ul>
-      </Reveal>
+      </section>
 
       {/* ────────────────────── Cierre ────────────────────── */}
       <section className="home-cierre">
-        <div className="home-cierre-inner">
-          <h2>
-            La primera factura sellada<br />te lleva dos minutos
-          </h2>
-          <p>Sin permanencia. Sin pasar por ninguna tienda de aplicaciones.</p>
+        <div className="home-cierre-inner" data-acerca>
+          <Partido texto={'La primera factura sellada\nte lleva *dos minutos*'} />
+          <p data-sube>Sin permanencia. Sin pasar por ninguna tienda de aplicaciones.</p>
           <div className="home-cierre-actions">
-            <Link href="/login" className="btn-primary btn-lg">
+            <Link href="/login" className="btn-primary btn-lg" data-iman>
               Crear cuenta
             </Link>
-            <Link href="/precios" className="btn-ghost-light btn-lg">Ver los planes</Link>
+            <Link href="/precios" className="btn-ghost-light btn-lg" data-iman>Ver los planes</Link>
           </div>
         </div>
       </section>
