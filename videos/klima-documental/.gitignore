@@ -6,3 +6,5 @@
 */palabras.json
 */voz-verificacion.json
 */.cache/
+*/.render/
+*/*.wav
