@@ -1,0 +1,665 @@
+/* ==================================================================
+   HOME · Estudio
+
+   La capa de movimiento de la home (ver EstudioMotion). Tres bloques:
+
+   1. Lo que vale siempre: la maqueta de cada pieza nueva (titulares
+      partidos, las tiras, la frase, la cámara de los oficios, el riel de
+      capacidades, la cortina del mercado). Sin JavaScript esto ya es una
+      página completa y quieta.
+
+   2. `html[data-estudio="on"]`: los estados de salida. Los pone el guion
+      del <head> antes del primer pintado y desaparecen en cuanto GSAP toma
+      el relevo (`listo`). Así nada se ve entero, se esconde y vuelve a
+      entrar.
+
+   3. `html[data-estudio="listo"]` (o `on`): las maquetas que sólo tienen
+      sentido con el movimiento encendido —la cámara clavada y el riel
+      horizontal—. Si el movimiento no arranca (`off`) o se pide menos
+      movimiento, no se aplican.
+
+   Curvas: las de la casa (--ease-settle, --ease-spring). Se anima
+   transform, opacity y clip-path; nada que recoloque la página.
+   ================================================================== */
+
+/* Lenis lleva el scroll: el `scroll-behavior: smooth` del <html>
+   pelearía con él fotograma a fotograma. (Equivale a lenis/dist/lenis.css.) */
+html.lenis,
+html.lenis body { height: auto; }
+html.lenis { scroll-behavior: auto !important; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+
+/* ------------------------------------------------------------------
+   Titulares partidos (Partido.tsx)
+   Cada palabra va en su máscara. La máscara recorta, la palabra no: el
+   relleno de abajo y de los lados deja sitio a los descendentes y al
+   vuelo de la itálica, y el margen negativo lo devuelve.
+   ------------------------------------------------------------------ */
+.pt-m {
+  display: inline-block;
+  overflow: hidden;
+  /* Con overflow ≠ visible la línea base de un inline-block pasa a su
+     borde inferior; alineando por arriba todas caen a la misma altura. */
+  vertical-align: top;
+  padding: 0 0.08em 0.16em;
+  margin: 0 -0.08em -0.16em;
+}
+.pt-w {
+  display: inline-block;
+  transform-origin: 0% 100%;
+}
+
+/* El titular del héroe sube al cargar, sin esperar al JavaScript. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-partido="carga"] .pt-w {
+    animation: pt-sube 1.25s var(--ease-settle) calc(120ms + var(--i, 0) * 70ms) both;
+  }
+}
+@keyframes pt-sube {
+  from { transform: translateY(118%) rotate(5deg); }
+  to   { transform: none; }
+}
+
+/* ------------------------------------------------------------------
+   Estados de salida (sólo mientras la marca está en «on»)
+   ------------------------------------------------------------------ */
+html[data-estudio="on"] [data-partido="scroll"] .pt-w { transform: translateY(118%) rotate(5deg); }
+html[data-estudio="on"] [data-partido="tinta"] .pt-w { opacity: 0.14; }
+html[data-estudio="on"] [data-sube]:not([data-sube="hijos"]),
+html[data-estudio="on"] [data-sube="hijos"] > * { opacity: 0; transform: translateY(44px); }
+html[data-estudio="on"] [data-libro] tr,
+html[data-estudio="on"] [data-libro] .home-conta-asiento-cab,
+html[data-estudio="on"] [data-libro] .home-conta-cuadra { opacity: 0; }
+html[data-estudio="on"] [data-cortina] { clip-path: inset(14% 9% 14% 9% round 32px); }
+html[data-estudio="on"] [data-acerca] { transform: translateY(48px) scale(0.88); }
+
+/* ------------------------------------------------------------------
+   Las tiras (Tiras.tsx)
+   Se montan sobre el final del héroe: la de vino detrás, con la norma;
+   la de papel térmico delante, con el rollo ya impreso.
+   ------------------------------------------------------------------ */
+.tiras {
+  position: relative;
+  z-index: 2;
+  height: clamp(150px, 15vw, 220px);
+  margin-top: calc(clamp(150px, 15vw, 220px) * -0.42);
+  /* Las tiras miden 110vw y van giradas: que no abran scroll lateral. */
+  overflow: clip;
+  pointer-events: none;
+}
+/* En móvil el héroe no se clava y la cinta acaba justo encima: las
+   tiras no la pisan. */
+@media (max-width: 900px) {
+  .tiras { margin-top: -12px; }
+}
+.tira {
+  position: absolute;
+  left: -5vw;
+  width: 110vw;
+  overflow: hidden;
+}
+.tira-pista {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+}
+.tira-item {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tira--vino {
+  top: 16%;
+  rotate: -2.2deg;
+  background:
+    url('/img/grano.png'),
+    linear-gradient(180deg, #4a1828, var(--wine-600));
+  color: #fbf6f2;
+  padding: clamp(12px, 1.3vw, 18px) 0;
+  box-shadow: 0 22px 44px -22px rgba(28, 10, 16, 0.55);
+}
+.tira--vino .tira-item {
+  gap: 0.6em;
+  padding-right: 0.6em;
+  font-size: clamp(1.45rem, 3vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+/* Una de cada dos, en la serif itálica de la casa. */
+.tira--vino .tira-item:nth-child(even) {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f6b9cf;
+}
+/* El separador es un sello en miniatura, no una estrella. */
+.tira-sello {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  border: 2px solid rgba(240, 168, 196, 0.75);
+  background: radial-gradient(circle, #f0a8c4 0 26%, transparent 30%);
+  flex-shrink: 0;
+}
+
+.tira--papel {
+  top: 47%;
+  rotate: 1.6deg;
+  background: #fbf8f3;
+  color: #2a1d22;
+  padding: clamp(14px, 1.3vw, 18px) 0;
+  filter: drop-shadow(0 14px 18px rgba(28, 10, 16, 0.22));
+  /* Bordes de papel troquelado: medios círculos arriba y abajo. */
+  -webkit-mask:
+    radial-gradient(circle 4px at 7px 0, #0000 97%, #000) 0 0 / 14px 51% repeat-x,
+    radial-gradient(circle 4px at 7px 100%, #0000 97%, #000) 0 100% / 14px 51% repeat-x;
+  mask:
+    radial-gradient(circle 4px at 7px 0, #0000 97%, #000) 0 0 / 14px 51% repeat-x,
+    radial-gradient(circle 4px at 7px 100%, #0000 97%, #000) 0 100% / 14px 51% repeat-x;
+}
+.tira-item--papel {
+  gap: 0.9em;
+  padding-right: 0.9em;
+  font-family: var(--font-mono);
+  font-size: clamp(0.8rem, 1.05vw, 0.95rem);
+  letter-spacing: 0.01em;
+}
+.tira-item--papel b { font-weight: 700; }
+.tira-huella { color: #8f1f4f; }
+.tira-flecha { color: #b9a9ae; }
+
+/* ------------------------------------------------------------------
+   Lo que pide la norma: ahora con titular de verdad
+   ------------------------------------------------------------------ */
+.home-norma-title { margin-bottom: var(--space-8); text-wrap: balance; }
+
+/* ------------------------------------------------------------------
+   Bloques en vino: un grano de papel muy fino, de imagen (no un filtro
+   SVG, que se recalcula en cada fotograma de scroll).
+   ------------------------------------------------------------------ */
+.home-cadena {
+  background:
+    url('/img/grano.png'),
+    radial-gradient(1200px 500px at 12% 0%, rgba(176, 42, 92, 0.22), transparent 62%),
+    var(--wine-600);
+}
+.home-cierre-inner {
+  background:
+    url('/img/grano.png'),
+    radial-gradient(700px 320px at 50% 0%, rgba(176, 42, 92, 0.28), transparent 65%),
+    var(--wine-600);
+}
+
+/* ------------------------------------------------------------------
+   La frase que se entinta
+   ------------------------------------------------------------------ */
+.home-manifiesto {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(80px, 12vw, 168px) var(--space-6) clamp(32px, 5vw, 64px);
+}
+.home-manifiesto-texto {
+  margin: 0;
+  max-width: 21em;
+  font-size: clamp(1.7rem, 4vw, 3.3rem);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+.home-manifiesto-texto .accent-serif { color: var(--accent-500); }
+
+/* ------------------------------------------------------------------
+   Tres oficios
+   Sin movimiento: foto a la izquierda, lista a la derecha (en móvil,
+   foto arriba). Con movimiento en escritorio: la foto se clava a media
+   pantalla y la cámara recorre el mostrador mientras se leen los pasos.
+   ------------------------------------------------------------------ */
+.home-oficios {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) var(--space-6) clamp(56px, 9vw, 112px);
+}
+.home-oficios-title { max-width: 16ch; }
+.home-oficios-escena {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  margin-top: var(--space-8);
+}
+.home-oficios-marco {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-xl);
+  background: #eadfd3;
+  box-shadow: var(--shadow-xl);
+  isolation: isolate;
+}
+.home-oficios-marco img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform-origin: 50% 50%;
+}
+/* La mira y el contador sólo existen con la cámara encendida. */
+.home-oficios-mira,
+.home-oficios-contador { display: none; }
+
+.home-oficios-list { list-style: none; margin: 0; padding: 0; }
+.home-oficios-list li {
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.home-oficios-list li:last-child { border-bottom: 1px solid var(--border-subtle); }
+.home-oficios-n {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--accent-500);
+  padding-top: 3px;
+  flex-shrink: 0;
+}
+.home-oficios-list h3 { font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0 0 var(--space-2); }
+.home-oficios-list p { margin: 0; font-size: var(--text-base); color: var(--text-secondary); line-height: 1.65; }
+
+@media (max-width: 900px) {
+  .home-oficios-escena { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 901px) {
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-escena { align-items: start; }
+
+  /* El escenario mide una pantalla y se clava: la foto queda centrada
+     en vertical durante todo el recorrido de los pasos. */
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-escenario {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: flex;
+    align-items: center;
+  }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-marco { width: 100%; }
+
+  /* Cada paso ocupa casi una pantalla y se enciende al pasar por el
+     centro; los demás esperan en segundo plano. */
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-list { padding: 22svh 0; }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-list li {
+    /* Rejilla y no flex: el bloque entero se centra en su media pantalla,
+       pero el número sigue alineado con la primera línea del titular. */
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-content: center;
+    align-items: start;
+    min-height: 64svh;
+    border: none;
+    opacity: 0.28;
+    transition: opacity 0.6s var(--ease-settle);
+  }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-list li.es-activo { opacity: 1; }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-list h3 {
+    font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+    letter-spacing: -0.025em;
+    margin-bottom: var(--space-3);
+  }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-list p { font-size: var(--text-lg); max-width: 40ch; }
+  :root:is([data-estudio="on"], [data-estudio="listo"]) .home-oficios-n { padding-top: 0.95em; }
+
+  /* Sombra baja para que el contador se lea sobre la madera. */
+  :root[data-estudio="listo"] .home-oficios-marco::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(28, 10, 16, 0.5), transparent 34%);
+    pointer-events: none;
+  }
+
+  /* La mira: cuatro esquinas de visor que encuadran el objeto. Va fija en
+     el centro del marco porque es la foto la que se mueve hasta ponerlo ahí. */
+  :root[data-estudio="listo"] .home-oficios-mira {
+    --c: rgba(255, 255, 255, 0.95);
+    --l: 20px;
+    --g: 2px;
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 50%;
+    width: 62%;
+    height: 42%;
+    translate: -50% -50%;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) var(--g),
+      linear-gradient(var(--c), var(--c)) top left / var(--g) var(--l),
+      linear-gradient(var(--c), var(--c)) top right / var(--l) var(--g),
+      linear-gradient(var(--c), var(--c)) top right / var(--g) var(--l),
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--g),
+      linear-gradient(var(--c), var(--c)) bottom left / var(--g) var(--l),
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--g),
+      linear-gradient(var(--c), var(--c)) bottom right / var(--g) var(--l);
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 1px 3px rgba(20, 8, 12, 0.45));
+    opacity: 0;
+    scale: 1.3;
+    transition:
+      opacity 0.45s var(--ease-settle),
+      scale 0.8s var(--ease-settle),
+      width 0.8s var(--ease-settle),
+      height 0.8s var(--ease-settle);
+    pointer-events: none;
+  }
+  :root[data-estudio="listo"] .home-oficios-marco[data-paso] .home-oficios-mira { opacity: 1; scale: 1; }
+  :root[data-estudio="listo"] .home-oficios-marco[data-paso="3"] .home-oficios-mira { width: 54%; height: 40%; }
+
+  .home-oficios-objeto {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 14px);
+    translate: -50% 6px;
+    padding: 5px 11px;
+    border-radius: var(--radius-full);
+    background: rgba(28, 10, 16, 0.78);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: #fbf6f2;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.35s var(--ease-settle), translate 0.5s var(--ease-settle);
+  }
+  .home-oficios-marco[data-paso="1"] .home-oficios-objeto:nth-child(1),
+  .home-oficios-marco[data-paso="2"] .home-oficios-objeto:nth-child(2),
+  .home-oficios-marco[data-paso="3"] .home-oficios-objeto:nth-child(3) {
+    opacity: 1;
+    translate: -50% 0;
+    transition-delay: 0.25s;
+  }
+
+  /* 01 / 03 que rueda como un contador mecánico. */
+  :root[data-estudio="listo"] .home-oficios-contador {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.4em;
+    position: absolute;
+    z-index: 1;
+    left: 22px;
+    bottom: 18px;
+    color: #fbf6f2;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+  }
+  .home-oficios-rueda {
+    display: inline-flex;
+    flex-direction: column;
+    height: 1.2em;
+    overflow: hidden;
+  }
+  .home-oficios-rueda > span { transition: translate 0.7s var(--ease-spring); }
+  .home-oficios-marco[data-paso="2"] .home-oficios-rueda > span { translate: 0 -1.2em; }
+  .home-oficios-marco[data-paso="3"] .home-oficios-rueda > span { translate: 0 -2.4em; }
+}
+
+/* ------------------------------------------------------------------
+   Contabilidad: el libro se asienta y el sello cae
+   ------------------------------------------------------------------ */
+.home-conta-num { font-variant-numeric: tabular-nums; }
+.home-conta-cuadra { transform-origin: 50% 50%; }
+
+/* ------------------------------------------------------------------
+   Capacidades
+   Lista en dos columnas por defecto. Con movimiento y pantalla ancha,
+   la sección se clava y las seis pasan en un riel horizontal.
+   ------------------------------------------------------------------ */
+.home-capacidades {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 var(--space-6) clamp(56px, 9vw, 112px);
+}
+.home-capacidades-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-8);
+}
+.home-capacidades-cab .home-h2 { margin-bottom: 0; }
+.home-capacidades-list {
+  list-style: none;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 0 clamp(32px, 5vw, 72px);
+}
+.home-capacidades-item {
+  position: relative;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.home-capacidades-item h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  margin: 0 0 4px;
+}
+.home-capacidades-item p { margin: 0; font-size: var(--text-base); color: var(--text-secondary); line-height: 1.6; }
+.home-capacidades-n,
+.home-capacidades-regla,
+.home-capacidades-progreso { display: none; }
+
+/* En lista, el subrayado se tinta al leer (como antes). */
+.home-capacidades-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--accent-500);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-capacidades-item::after {
+      animation-name: capacidad-subrayado;
+      animation-timing-function: linear;
+      animation-fill-mode: backwards;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 15% entry 60%;
+    }
+    .home-capacidades-item:nth-child(2n)::after { animation-range: entry 22% entry 67%; }
+  }
+}
+@keyframes capacidad-subrayado {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@media (min-width: 1024px) {
+  :root[data-estudio="listo"] .home-capacidades {
+    max-width: none;
+    height: 100svh;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+  }
+  :root[data-estudio="listo"] .home-capacidades-cab {
+    width: min(1180px, 100%);
+    margin: 0 auto;
+    padding: 0 var(--space-6);
+  }
+  :root[data-estudio="listo"] .home-capacidades-ventana { width: 100%; margin-top: clamp(40px, 7svh, 80px); }
+  :root[data-estudio="listo"] .home-capacidades-list {
+    display: flex;
+    gap: 0;
+    width: max-content;
+    margin: 0;
+    /* El primero arranca alineado con el titular; el último acaba con el
+       mismo margen al otro lado. */
+    padding: 0 max(var(--space-6), calc((100vw - 1180px) / 2 + var(--space-6)));
+  }
+  :root[data-estudio="listo"] .home-capacidades-item {
+    flex: 0 0 clamp(300px, 26vw, 380px);
+    display: flex;
+    flex-direction: column;
+    padding: 0 clamp(24px, 2.4vw, 40px) 0 0;
+    margin-right: clamp(24px, 2.4vw, 40px);
+    border-bottom: none;
+    border-right: 1px solid var(--border-subtle);
+  }
+  :root[data-estudio="listo"] .home-capacidades-item:last-child { border-right: none; margin-right: 0; }
+  :root[data-estudio="listo"] .home-capacidades-item::after { display: none; }
+  :root[data-estudio="listo"] .home-capacidades-n {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    margin-bottom: var(--space-3);
+  }
+  :root[data-estudio="listo"] .home-capacidades-regla {
+    display: block;
+    height: 2px;
+    width: 100%;
+    background: var(--accent-500);
+    transform-origin: left center;
+    margin-bottom: clamp(28px, 5svh, 48px);
+  }
+  :root[data-estudio="listo"] .home-capacidades-item h3 {
+    font-size: clamp(1.45rem, 2.1vw, 1.9rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    margin-bottom: var(--space-4);
+  }
+  :root[data-estudio="listo"] .home-capacidades-item p { font-size: var(--text-md); max-width: 32ch; }
+  :root[data-estudio="listo"] .home-capacidades-progreso {
+    display: block;
+    width: min(1180px - 2 * var(--space-6), 100% - 2 * var(--space-6));
+    height: 2px;
+    margin: clamp(40px, 7svh, 72px) auto 0;
+    background: var(--border-subtle);
+    overflow: hidden;
+  }
+  .home-capacidades-progreso > span {
+    display: block;
+    height: 100%;
+    background: var(--accent-500);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Sin cobertura: titular, foto a sangre que se abre, texto debajo
+   ------------------------------------------------------------------ */
+.home-offline {
+  position: relative;
+  z-index: 1;
+  background:
+    url('/img/grano.png'),
+    radial-gradient(900px 460px at 88% 100%, rgba(176, 42, 92, 0.2), transparent 60%),
+    var(--wine-500);
+  color: var(--text-inverse);
+  padding: clamp(56px, 9vw, 112px) 0;
+  overflow: hidden;
+}
+.home-offline-cab {
+  max-width: 1180px;
+  margin: 0 auto clamp(32px, 5vw, 56px);
+  padding: 0 var(--space-6);
+}
+.home-offline-cab .home-h2 { margin-bottom: 0; }
+.home-offline-cortina {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 21 / 9;
+  background: #2a0f18;
+}
+.home-offline-cortina img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 62%;
+  display: block;
+  transform-origin: 62% 60%;
+}
+.home-offline-copy {
+  max-width: 1180px;
+  margin: clamp(36px, 5vw, 64px) auto 0;
+  padding: 0 var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-6) clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+.home-offline-copy p {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.68;
+  color: rgba(251, 246, 242, 0.82);
+}
+.home-offline-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-content: start;
+}
+.home-offline-chips li {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--accent-200);
+  border: 1px solid rgba(240, 168, 196, 0.34);
+  border-radius: var(--radius-full);
+  padding: 5px var(--space-3);
+}
+@media (max-width: 900px) {
+  .home-offline-cortina { aspect-ratio: 4 / 3; }
+  .home-offline-cortina img { object-position: 66% 60%; }
+  .home-offline-copy { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------
+   Cierre: se acerca desde el centro
+   ------------------------------------------------------------------ */
+.home-cierre-inner { transform-origin: 50% 0%; }
+
+/* Con menos movimiento, nada de lo de arriba se mueve: los estados de
+   salida no se aplican (el guion no marca «on») y las transiciones de la
+   cámara no llegan a existir (no hay «listo»). Por si acaso: */
+@media (prefers-reduced-motion: reduce) {
+  .tira-pista { will-change: auto; }
+}
