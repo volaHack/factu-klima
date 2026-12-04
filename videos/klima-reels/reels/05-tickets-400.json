@@ -1,6 +1,6 @@
 {
   "id": "05-tickets-400",
-  "titulo": "El tope del ticket: 400 €",
+  "titulo": "El ticket de 650 € que no valía",
   "serie": "OJO",
   "personaje": "personajes/avatar",
   "voz": {
@@ -18,15 +18,16 @@
   "escenas": [
     {
       "tipo": "toon",
-      "fondo": "solrosa",
-      "habla": "¿Das *tickets* de más de {400 €|cuatrocientos euros}?",
+      "fondo": "solvino",
+      "habla": "Rubén tiene un taller. Le dio a una empresa un ticket de *{650 €|seiscientos cincuenta euros}*. Y no valía.",
       "titulo": {
         "lineas": [
           {
-            "t": "¿TICKETS DE"
+            "t": "650 €",
+            "color": "#ffd23f"
           },
           {
-            "t": "+400 €?",
+            "t": "EN UN TICKET",
             "color": "#ffffff"
           }
         ]
@@ -35,32 +36,39 @@
         "pose": "sorpresa"
       },
       "placa": {
-        "nombre": "AUTÓNOMO",
-        "rol": "en Canarias"
+        "nombre": "RUBÉN",
+        "rol": "Taller mecánico"
+      },
+      "sello": {
+        "texto": "NO VALE",
+        "en": 12,
+        "x": 150,
+        "y": 830,
+        "rot": -8
       },
       "dinero": {
-        "n": 10,
-        "semilla": 6
+        "n": 12,
+        "semilla": 4
       }
     },
     {
       "tipo": "toon",
-      "fondo": "solvino",
-      "habla": "El ticket es una *factura simplificada*, y tiene un tope: {400 €|cuatrocientos euros}, con el impuesto incluido.",
+      "fondo": "solrosa",
+      "habla": "Su cliente no pudo deducirse los *{113 €|ciento trece euros}* de IVA. Porque el ticket tiene un tope: *{400 €|cuatrocientos euros}*.",
       "numeros": [
         {
           "pre": "TOPE DEL TICKET",
           "texto": "400 €",
-          "post": "con impuesto",
-          "en": 11
+          "post": "impuesto incluido",
+          "en": 14
         }
       ],
       "personaje": {
-        "pose": "senala"
+        "pose": "agobio"
       },
       "placa": {
-        "nombre": "AUTÓNOMO",
-        "rol": "en Canarias"
+        "nombre": "RUBÉN",
+        "rol": "Taller mecánico"
       },
       "dinero": {
         "n": 0
@@ -68,55 +76,70 @@
     },
     {
       "tipo": "puntos",
-      "fondo": "rosa",
-      "habla": "En algunos sectores sube a {3.000 €|tres mil euros}: comercio, hostelería, peluquerías y algunos más.",
+      "fondo": "vino",
+      "habla": "Así funciona. Uno: hasta {400 €|cuatrocientos euros}, ticket. Dos: en tiendas, bares y peluquerías, hasta {3.000 €|tres mil euros}. Tres: si una empresa te pide factura, se la tienes que hacer.",
       "titulo": [
-        "HASTA",
-        "3.000 €"
+        "EN 3 PASOS"
       ],
       "items": [
-        "Comercio al por menor",
-        "Hostelería y restauración",
         {
-          "t": "Peluquerías y estética",
-          "sub": "Y otros (art. 4 del Reglamento)"
+          "t": "Hasta 400 €: ticket",
+          "sub": "Impuesto incluido"
+        },
+        {
+          "t": "Tiendas, bares, peluquerías…",
+          "sub": "Hasta 3.000 €"
+        },
+        {
+          "t": "¿Te pide factura una empresa?",
+          "sub": "Se la tienes que hacer"
         }
       ],
-      "marca": "check",
-      "paso": 1.6
+      "marca": "num"
     },
     {
       "tipo": "toon",
       "fondo": "solrosa",
-      "habla": "Y si una empresa te pide *factura completa*, se la tienes que hacer.",
+      "habla": "Rubén le hizo la factura completa, y su cliente recuperó el IVA.",
       "titulo": {
         "lineas": [
           {
-            "t": "¿TE PIDE",
-            "en": 3
+            "t": "FACTURA",
+            "en": 4,
+            "max": 120
           },
           {
-            "t": "FACTURA?",
-            "en": 6,
-            "color": "#ffffff"
+            "t": "COMPLETA",
+            "en": 5,
+            "color": "#ffffff",
+            "max": 120
           }
         ]
       },
       "personaje": {
-        "pose": "piensa"
+        "pose": "celebra"
       },
       "placa": {
-        "nombre": "AUTÓNOMO",
-        "rol": "en Canarias"
+        "nombre": "RUBÉN",
+        "rol": "Taller mecánico"
+      },
+      "sello": {
+        "texto": "RESUELTO",
+        "en": 9,
+        "x": 150,
+        "y": 820,
+        "rot": -6
       },
       "dinero": {
-        "n": 0
+        "n": 20,
+        "semilla": 9,
+        "en": 8
       }
     },
     {
       "tipo": "toon",
-      "fondo": "solrosa",
-      "habla": "En el TPV de *Klima*, el ticket pasa a factura completa sin volver a escribir nada.",
+      "fondo": "solvino",
+      "habla": "En el TPV de *Klima*, el ticket pasa a factura en un toque.",
       "titulo": {
         "lineas": [
           {
@@ -126,14 +149,14 @@
           },
           {
             "t": "A FACTURA",
-            "en": 7,
+            "en": 8,
             "color": "#ffffff",
             "max": 110
           }
         ]
       },
       "personaje": {
-        "pose": "celebra"
+        "pose": "hola"
       },
       "placa": {
         "nombre": "klima.io",
@@ -147,11 +170,10 @@
     {
       "tipo": "cta",
       "fondo": "solvino",
-      "habla": "¡*Guárdalo*! Y mándaselo a quien tenga una tienda o un bar.",
-      "grande": "GUÁRDALO",
-      "sub": "y mándaselo a quien tenga una tienda o un bar",
+      "habla": "Síguenos y *mándaselo* a quien tenga un negocio.",
+      "grande": "SÍGUENOS",
+      "sub": "y mándaselo a quien tenga un negocio",
       "iconos": [
-        "guardar",
         "enviar"
       ],
       "enlace": "klimafacturas.com"
@@ -164,8 +186,8 @@
     }
   ],
   "publicacion": {
-    "caption": "¿Das tickets de más de 400 €? 🧾\n\nEl ticket es una factura simplificada y tiene un tope: 400 € con el impuesto incluido. En comercio, hostelería, peluquerías y algunos sectores más sube a 3.000 € (art. 4 del Reglamento de facturación).\n\nY si tu cliente es una empresa y te pide factura completa, se la tienes que hacer.\n\n🔖 Guárdalo y 📤 mándaselo a quien tenga una tienda o un bar.\n\nMás en klimafacturas.com (enlace en la bio)\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#Autónomos #Facturas #Hostelería #Comercio #Canarias",
-    "thumb_offset_ms": 1500,
+    "caption": "Un ticket de 650 € que no valía 🧾\n\nEl ticket es una factura simplificada y tiene un tope: 400 € con el impuesto incluido (3.000 € en comercio, hostelería, peluquerías y algunos sectores más). Por encima, la empresa que te paga no puede deducirse el IVA: necesita factura completa.\n\n1️⃣ Hasta 400 €: ticket\n2️⃣ Tiendas, bares, peluquerías: hasta 3.000 €\n3️⃣ Si una empresa te pide factura, se la tienes que hacer\n\n¿Tú das ticket o factura? 👇\n\nHistoria de ejemplo. Más en klimafacturas.com\n\nMúsica: Sneaky Snitch · Kevin MacLeod (incompetech.com) · CC BY 4.0\nVoz sintética.\n\n#autonomos #facturas #comercio #hosteleria #pymes",
+    "thumb_offset_ms": 600,
     "voz_sintetica": true,
     "is_ai_generated": true,
     "share_to_feed": true

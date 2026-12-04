@@ -1,0 +1,8 @@
+# Solo se guardan los guiones: audio, vídeos y revisiones se regeneran
+*/audio/
+*/final/
+*/revision/
+*/voz.wav
+*/palabras.json
+*/voz-verificacion.json
+*/.cache/

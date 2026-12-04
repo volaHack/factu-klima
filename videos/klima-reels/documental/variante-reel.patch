@@ -1,0 +1,279 @@
+diff -ruN -x vendor -x ESCENAS.md documental/lib/ae.js reel/lib/ae.js
+--- documental/lib/ae.js	2026-11-26 12:00:00.000000000 +0000
++++ reel/lib/ae.js	2026-12-04 12:56:39.748846573 +0000
+@@ -120,7 +120,7 @@
+   function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+   /** Partículas sutiles (polvo de luz) deterministas. */
+   function particles(x, t, o = {}) {
+-    const n = o.n ?? 60, seed = o.seed ?? 7, [x0, y0, x1, y1] = o.area || [0, 0, 1920, 1080], v = o.vel ?? 16, col = o.color || '92,150,255', op = o.op ?? .5;
++    const n = o.n ?? 60, seed = o.seed ?? 7, [x0, y0, x1, y1] = o.area || [0, 0, 1080, 1920], v = o.vel ?? 16, col = o.color || '92,150,255', op = o.op ?? .5;
+     x.save(); x.globalCompositeOperation = o.mode || 'lighter';
+     for (let i = 0; i < n; i++) {
+       const r1 = hash(seed * 997 + i * 13), r2 = hash(seed * 31 + i * 7 + 1), r3 = hash(i * 17 + seed), r4 = hash(i * 23 + seed * 3);
+@@ -133,7 +133,7 @@
+   }
+   /** Rejilla en perspectiva que avanza (look técnico). */
+   function gridFloor(x, t, o = {}) {
+-    const W = o.W ?? 1920, H = o.H ?? 1080, hy = H * (o.horizon ?? .52), col = o.color || '92,150,255', op = o.op ?? .5, n = o.cells ?? 16;
++    const W = o.W ?? 1080, H = o.H ?? 1920, hy = H * (o.horizon ?? .52), col = o.color || '92,150,255', op = o.op ?? .5, n = o.cells ?? 16;
+     x.save(); x.lineWidth = 1.2;
+     const fade = x.createLinearGradient(0, hy, 0, H); fade.addColorStop(0, `rgba(${col},0)`); fade.addColorStop(1, `rgba(${col},${op})`);
+     x.strokeStyle = fade;
+diff -ruN -x vendor -x ESCENAS.md documental/lib/v2.js reel/lib/v2.js
+--- documental/lib/v2.js	2026-11-26 12:00:00.000000000 +0000
++++ reel/lib/v2.js	2026-12-04 12:58:10.539168105 +0000
+@@ -10,6 +10,19 @@
+ 
+   /* ============================================================ TEMAS Y SUPERFICIES ============================== */
+   const SURF = {
++    // KLIMA: vino oscuro con rejilla (el problema), rosa intenso (la cifra), crema (la explicación), amarillo (el premio)
++    kvino: { bg: ['#14060C', '#3D0F27'], glowRGB: '255,90,147', ink: '#FBF4F1', muted: '#C9A3B2', accent: '#FF5A93', accentRGB: '255,90,147', key: '#FFD23F',
++      card: 'rgba(255,255,255,.06)', tint: '255,200,220', tintA: .07, dark: true, sea: '#14060C', land: '#3D0F27', landEdge: '#8E2A55', slab: 'rgba(0,0,0,.55)',
++      hi: '#FFD23F', hiRGB: '255,210,63', loss: '#FF5A5A', lossRGB: '255,90,90', part: '255,90,147', partOp: .42, grid: true, shadow: '0,0,0', track: 'rgba(255,255,255,.1)' },
++    krosa: { bg: ['#C81E5C', '#FF5A93'], glowRGB: '255,255,255', ink: '#FFFFFF', muted: 'rgba(255,255,255,.82)', accent: '#FFFFFF', accentRGB: '255,255,255', key: '#FFD23F',
++      card: 'rgba(255,255,255,.16)', tint: '255,255,255', tintA: .14, dark: true, sea: '#E0336F', land: 'rgba(255,255,255,.2)', landEdge: 'rgba(255,255,255,.45)', slab: 'rgba(80,0,30,.35)',
++      hi: '#FFD23F', hiRGB: '255,210,63', loss: '#2B0D18', lossRGB: '43,13,24', part: '255,255,255', partOp: .3, grid: false, shadow: '90,0,35', track: 'rgba(255,255,255,.18)' },
++    kcrema: { bg: ['#FFFFFF', '#FBE3EC'], glowRGB: '255,90,147', ink: '#2B0D18', muted: '#7D5A68', accent: '#E2336B', accentRGB: '226,51,107', key: '#E2336B',
++      card: '#FFFFFF', tint: '255,255,255', tintA: .6, dark: false, sea: '#FBE3EC', land: '#FFFFFF', landEdge: '#F2B3C8', slab: 'rgba(226,51,107,.2)',
++      hi: '#E2336B', hiRGB: '226,51,107', loss: '#D6402C', lossRGB: '214,64,44', part: '226,51,107', partOp: .16, grid: false, shadow: '90,20,50', track: 'rgba(43,13,24,.08)' },
++    kamarillo: { bg: ['#F5B700', '#FFD23F'], glowRGB: '255,255,255', ink: '#2B0D18', muted: 'rgba(43,13,24,.72)', accent: '#2B0D18', accentRGB: '43,13,24', key: '#C81E5C',
++      card: 'rgba(255,255,255,.3)', tint: '255,255,255', tintA: .3, dark: false, sea: '#FFD23F', land: 'rgba(43,13,24,.18)', landEdge: 'rgba(43,13,24,.4)', slab: 'rgba(90,50,0,.3)',
++      hi: '#C81E5C', hiRGB: '200,30,92', loss: '#8E1B10', lossRGB: '142,27,16', part: '255,255,255', partOp: .35, grid: false, shadow: '90,50,0', track: 'rgba(43,13,24,.12)' },
+     // Estilo B: tarjeta clara (blanco → azul suave)
+     light: { bg: ['#FFFFFF', '#DCE6FF'], glowRGB: '92,150,255', ink: '#0A1222', muted: '#5B6B88', accent: '#2F6BFF', accentRGB: '47,107,255', key: '#2F6BFF',
+       card: '#FFFFFF', tint: '255,255,255', tintA: .55, dark: false, sea: '#E4ECFF', land: '#FFFFFF', landEdge: '#B9CBF4', slab: 'rgba(47,107,255,.22)',
+@@ -38,6 +51,9 @@
+       hi: '#E2B34D', hiRGB: '226,179,77', loss: '#E5484D', lossRGB: '229,72,77', part: '226,179,77', partOp: .3, grid: false, shadow: '0,0,0', track: 'rgba(255,255,255,.08)' }
+   };
+   const THEMES = {
++    klima: { name: 'klima', fontTitle: 'Inter', fontBody: 'Inter', fontSerif: 'Instrument Serif', surfaces: ['kvino', 'krosa', 'kcrema', 'kamarillo'], logo: '', logoSize: 70, logoOpacity: .92,
++      accent: '#FF5A93', ink: '#FBF4F1', muted: '#C9A3B2', bg: '#14060C', bg2: '#3D0F27', accent2: '#FF5A5A', accent2b: '#FFD23F', sea: '#14060C', land: '#3D0F27', landStroke: '#8E2A55',
++      paper: '#FFFFFF', paperInk: '#2B0D18', kitRules: true, camera: false, drift: 0, grain: 0, film: false, captions: true, blockTransition: 'swipe' },
+     editorial: { name: 'editorial', fontTitle: 'Inter', fontBody: 'Inter', fontSerif: 'Instrument Serif', surfaces: ['dark', 'light', 'blue'], logo: '', logoSize: 70, logoOpacity: .92,
+       accent: '#2F6BFF', ink: '#F4F7FF', muted: '#8C9EC4', bg: '#030713', bg2: '#0C1B3D', accent2: '#E4572E', accent2b: '#5C96FF', sea: '#040A1A', land: '#13234A', landStroke: '#2D4D92',
+       paper: '#FFFFFF', paperInk: '#0A1222', kitRules: true, camera: false, drift: 0, grain: 0, film: false, captions: true, blockTransition: 'swipe' },
+@@ -48,7 +64,7 @@
+   function resolveTheme(pj, DEFAULT) {
+     const t = pj.theme || {}, eng = pj.engine === 'v1' ? 'v1' : 'v2';
+     if (eng === 'v1') return Object.assign({}, DEFAULT, t, { engine: 'v1' });
+-    const base = THEMES[t.name === 'club' ? 'club' : 'editorial'];
++    const base = THEMES[THEMES[t.name] ? t.name : 'editorial'];
+     return Object.assign({}, DEFAULT, base, t, { engine: 'v2', name: base.name, surfaceMap: Object.assign({}, t.surfaceMap || {}) });
+   }
+ 
+@@ -211,7 +227,7 @@
+   }
+   function kicker(c, text, at = 0) {
+     if (!text) return; const { ctx: x, lt } = c, { a, e } = ent(lt, at, 'snappy');
+-    x.save(); x.translate(-30 * (1 - e), 0); pill(x, String(text).toUpperCase(), 120, 112, { size: 24, w: 700, dot: true, a }); x.restore();
++    x.save(); x.translate(-30 * (1 - e), 0); pill(x, String(text).toUpperCase(), 70, 300, { size: 32, w: 700, dot: true, a }); x.restore();
+   }
+ 
+   /** Pinta fn en una capa y le pasa un destello que solo toca lo pintado (texto, cifras): nunca un rectángulo visible. */
+@@ -273,12 +289,12 @@
+   /* ============================================================ ESCENAS ============================================ */
+   // ---------- title: título editorial con UNA palabra clave en cursiva de acento ----------
+   SC.title = function (c) {
+-    const { ctx: x, S, lt } = c, key = S.key ? norm(S.key) : null, words = String(S.text || '').split(' '), cy = S.logo ? 560 : (c.capOff ? 520 : 470);
+-    if (S.logo) { const im = imgCache(S.logo === true ? TH.logo : S.logo); if (im) { const { a, e } = ent(lt, 0, 'heavy'), k = 260 / Math.max(im.width, im.height); x.save(); x.globalAlpha *= a; x.translate(W / 2, 270); x.scale(.86 + .14 * e, .86 + .14 * e); A.halo(x, 0, 0, 300, K.glowRGB, .35 * a); x.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); x.restore(); } }
++    const { ctx: x, S, lt } = c, key = S.key ? norm(S.key) : null, words = String(S.text || '').split(' '), cy = S.logo ? GY + 100 : (c.capOff ? GY + 60 : GY);
++    if (S.logo) { const im = imgCache(S.logo === true ? TH.logo : S.logo); if (im) { const { a, e } = ent(lt, 0, 'heavy'), k = 260 / Math.max(im.width, im.height); x.save(); x.globalAlpha *= a; x.translate(W / 2, GY - 220); x.scale(.86 + .14 * e, .86 + .14 * e); A.halo(x, 0, 0, 300, K.glowRGB, .35 * a); x.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); x.restore(); } }
+     kicker(c, S.kicker, 0);
+     // tamaño que cabe en 1 o 2 líneas
+     let size = S.size || 132, lines;
+-    for (; size >= 64; size -= 4) { setF(x, FW(700, size), -size * .025); lines = wrapMixed(x, words, key, size, 1640); if (lines.length <= (S.lines || 2)) break; }
++    for (; size >= 64; size -= 4) { setF(x, FW(700, size), -size * .025); lines = wrapMixed(x, words, key, size, W - 150); if (lines.length <= (S.lines || 2)) break; }
+     const lh = size * 1.06, top = cy - (lines.length - 1) * lh / 2 + size * .35;
+     let k = 0;
+     lines.forEach((L, li) => {
+@@ -310,7 +326,7 @@
+     const { ctx: x, S, lt, dur } = c, y1 = S.year ?? parseInt(String(S.text).replace(/[^\d-−]/g, '').replace('−', '-'), 10), y0 = S.from ?? (isFinite(y1) ? y1 - 40 : 0);
+     const tdur = S.travel ?? Math.min(1.6, Math.max(.8, dur * .45)), at = S.at ?? .05, u = A.easeInOutExpo(ramp(lt, at, at + tdur)), yr = y0 + (y1 - y0) * u;
+     const span = Math.abs(y1 - y0), unit = S.unit || (span > 600 ? 100 : span > 120 ? 25 : span > 30 ? 5 : 1), px = S.px || (span > 600 ? 260 : span > 120 ? 220 : 160);
+-    const ry = 660, cx = W / 2;
++    const ry = GY + 200, cx = W / 2;
+     // regla (capa de la cámara): marcas que pasan con desenfoque cuando la cámara corre
+     const vpx = Math.abs(A.vel(A.easeInOutExpo, ramp(lt, at, at + tdur)) * (y1 - y0) / unit * px / tdur / 60);
+     const { a: ra } = ent(lt, 0, 'snappy');
+@@ -336,10 +352,10 @@
+     const { a, e } = ent(lt, 0, 'heavy');
+     x.save(); x.globalAlpha *= a; x.translate(0, 50 * (1 - e));
+     const disp = Math.round(yr);
+-    sweepLayer(x, q => odometer(q, Math.abs(disp), cx, 440, big, { final: Math.abs(y1), sep: '', speed: vpx / 40, color: K.ink, suffix: disp < 0 ? ' a. C.' : (S.suffix || ''), sufFont: FS(big * .42, 500), sufColor: K.key }), ramp(lt, at + tdur - .1, at + tdur + .8), { alpha: K.dark ? .7 : .6, color: K.dark ? '255,255,255' : '150,190,255' });
++    sweepLayer(x, q => odometer(q, Math.abs(disp), cx, GY - 20, big, { final: Math.abs(y1), sep: '', speed: vpx / 40, color: K.ink, suffix: disp < 0 ? ' a. C.' : (S.suffix || ''), sufFont: FS(big * .42, 500), sufColor: K.key }), ramp(lt, at + tdur - .1, at + tdur + .8), { alpha: K.dark ? .7 : .6, color: K.dark ? '255,255,255' : '150,190,255' });
+     x.restore();
+-    if (S.sub) { setF(x, FW(600, 46)); x.fillStyle = K.muted; riseText(x, S.sub, cx, 200, lt, .25, { size: 46, align: 'center', stagger: .05 }); }
+-    if (S.chip) { const ce = ent(lt, at + tdur * .75, 'snappy'); x.save(); x.translate(0, 18 * (1 - ce.e)); pill(x, S.chip, cx, 548, { size: 30, w: 600, align: 'center', dot: true, a: ce.a, dotColor: K.key }); x.restore(); }
++    if (S.sub) { setF(x, FW(600, 46)); x.fillStyle = K.muted; riseText(x, S.sub, cx, GY - 280, lt, .25, { size: 46, align: 'center', stagger: .05 }); }
++    if (S.chip) { const ce = ent(lt, at + tdur * .75, 'snappy'); x.save(); x.translate(0, 18 * (1 - ce.e)); pill(x, S.chip, cx, GY + 90, { size: 30, w: 600, align: 'center', dot: true, a: ce.a, dotColor: K.key }); x.restore(); }
+     kicker(c, S.kicker, .1);
+   };
+   function yearLabel(y) { return y < 0 ? `${Math.abs(y)} a. C.` : String(y); }
+@@ -348,7 +364,7 @@
+   SC.stat = function (c) {
+     const { ctx: x, S, lt } = c, at = S.at ?? .15, dur = S.countTime ?? 1.6, u = A.easeOutExpo(ramp(lt, at, at + dur)), from = S.from || 0, v = from + (S.value - from) * u;
+     const sp = Math.abs(A.vel(A.easeOutExpo, ramp(lt, at, at + dur)) * (S.value - from) / dur / 60);
+-    const side = !!S.photo, cx = side ? 1240 : W / 2, cy = side ? 500 : (S.ring ? 500 : c.capOff ? 540 : 470), size = S.size || (side ? 210 : 230);
++    const side = !!S.photo, cx = W / 2, cy = S.ring ? GY + 40 : c.capOff ? GY + 80 : GY, size = S.size || (side ? 210 : 230);
+     if (side) photoCard(c, S.photo, 120, 140, 620, 640, { focus: S.focus });
+     if (S.ring) { const r = 340, re = A.easeInOutExpo(ramp(lt, at, at + dur)); x.save(); x.lineWidth = 14; x.strokeStyle = K.track; x.beginPath(); x.arc(cx, cy - size * .32, r, 0, 6.283); x.stroke();
+       x.strokeStyle = K.key; x.lineCap = 'round'; x.shadowColor = `rgba(${K.accentRGB},.6)`; x.shadowBlur = K.dark ? 24 : 0; x.beginPath(); x.arc(cx, cy - size * .32, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * re * (S.ringValue ?? 1)); x.stroke(); x.restore(); }
+@@ -358,7 +374,7 @@
+     kicker(c, S.kicker, 0);
+     const { a, e } = ent(lt, at - .12, 'heavy');
+     x.save(); x.globalAlpha *= a; x.translate(0, 60 * (1 - e));
+-    const fs = fitSize(x, (S.prefix || '') + fmtNum(S.value, S.decimals || 0) + (S.suffix || ''), q => FW(700, q), side ? 1000 : S.ring ? 560 : 1650, size, 80);
++    const fs = fitSize(x, (S.prefix || '') + fmtNum(S.value, S.decimals || 0) + (S.suffix || ''), q => FW(700, q), S.ring ? 560 : W - 110, size, 80);
+     sweepLayer(x, q => odometer(q, v, cx, cy, fs, { prefix: S.prefix, suffix: S.suffix, final: S.value, decimals: S.decimals, speed: sp, color: K.ink, sufColor: K.key, sufFont: FS(fs * .62, 500) }), ramp(lt, at + dur * .75, at + dur * .75 + .9), { alpha: K.dark ? .7 : .55, color: K.dark ? '255,255,255' : '160,200,255' });
+     x.restore();
+     if (S.label) { setF(x, FW(600, 48)); x.fillStyle = K.muted; riseText(x, S.label, cx, cy + 110, lt, at + .35, { size: 48, align: 'center', stagger: .05 }); }
+@@ -687,7 +703,7 @@
+   // ---------- list: filas de vidrio escalonadas; la del momento se resalta y las anteriores se atenúan ----------
+   SC.list = function (c) {
+     const { ctx: x, S, lt } = c, items = (S.items || []).map(it => typeof it === 'string' ? { text: it } : it), n = items.length; kicker(c, S.title, 0);
+-    const sc = schedule(c, items, .35, .25), rowH = Math.min(124, 580 / Math.max(n, 1)), gap = 18, rw = S.photo ? 980 : 1240, X = S.photo ? 120 : W / 2 - rw / 2, top = 455 - (n * rowH + (n - 1) * gap) / 2;
++    const sc = schedule(c, items, .35, .25), rowH = Math.min(150, 760 / Math.max(n, 1)), gap = 18, rw = W - 130, X = W / 2 - rw / 2, top = GY - (n * rowH + (n - 1) * gap) / 2;
+     if (S.photo) photoCard(c, S.photo, 1180, 150, 620, 620, { focus: S.focus });
+     let cur = -1; sc.forEach((t0, i) => { if (lt >= t0) cur = i; });
+     items.forEach((it, i) => {
+@@ -711,7 +727,7 @@
+   // ---------- flow: nodos de vidrio, conectores curvos que se dibujan y por los que corren partículas ----------
+   SC.flow = function (c) {
+     const { ctx: x, S, lt } = c, nodes = S.nodes || [], n = nodes.length; kicker(c, S.title, 0); if (!n) return;
+-    const bw = Math.min(440, (W - 260) / n - 80), bh = 230, gap = (W - 240 - bw * n) / Math.max(n - 1, 1), y = 455 - bh / 2;
++    const bw = Math.min(440, (W - 260) / n - 80), bh = 230, gap = (W - 240 - bw * n) / Math.max(n - 1, 1), y = GY - bh / 2;
+     const sc = schedule(c, nodes, .5, .15);
+     nodes.forEach((nd, i) => { if (i === 0) return; const t0 = Math.max(sc[i], sc[i - 1]) - .05; if (!(lt >= t0)) return;
+       const x0 = 120 + (i - 1) * (bw + gap) + bw, x1 = x0 + gap, yy = y + bh / 2, u = A.easeInOutCubic(ramp(lt, t0, t0 + .5));
+@@ -734,9 +750,9 @@
+ 
+   // ---------- doc: hoja que flota, líneas que se revelan con máscara y marcador sobre la frase clave ----------
+   SC.doc = function (c) {
+-    const { ctx: x, S, lt, dur } = c, cw = 1180, pad = 80; setF(x, `500 50px "${TH.fontSerif}", Georgia, serif`); const lines = wrap(x, S.text || '', cw - pad * 2), ch = 230 + lines.length * 70 + (S.note ? 70 : 0);
+-    const { a, e } = ent(lt, 0, 'heavy'), X = W / 2 - cw / 2, Y = 455 - ch / 2;
+-    x.save(); x.globalAlpha *= a; x.translate(W / 2, 455 + 80 * (1 - e)); x.rotate((-1.2 + .6 * A.easeInOutSine(lt / Math.max(2, dur))) * Math.PI / 180 * (1 + 1.5 * (1 - e))); x.translate(-W / 2, -455);
++    const { ctx: x, S, lt, dur } = c, cw = W - 100, pad = 64; setF(x, `500 50px "${TH.fontSerif}", Georgia, serif`); const lines = wrap(x, S.text || '', cw - pad * 2), ch = 230 + lines.length * 70 + (S.note ? 70 : 0);
++    const { a, e } = ent(lt, 0, 'heavy'), X = W / 2 - cw / 2, Y = GY - ch / 2;
++    x.save(); x.globalAlpha *= a; x.translate(W / 2, GY + 80 * (1 - e)); x.rotate((-1.2 + .6 * A.easeInOutSine(lt / Math.max(2, dur))) * Math.PI / 180 * (1 + 1.5 * (1 - e))); x.translate(-W / 2, -GY);
+     A.softShadow(x, X, Y, cw, ch, 18, { alpha: K.dark ? .6 : .2, color: K.shadow, blur: 90, dy: 40 });
+     A.rrectPath(x, X, Y, cw, ch, 18); const pg = x.createLinearGradient(0, Y, 0, Y + ch); pg.addColorStop(0, '#FFFFFF'); pg.addColorStop(1, '#F3F6FC'); x.fillStyle = pg; x.fill();
+     setF(x, FW(700, 26), 4); x.fillStyle = '#2F6BFF'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText((S.source || 'DOCUMENTO').toUpperCase(), X + pad, Y + 84);
+@@ -753,8 +769,8 @@
+   // ---------- compare: dos tarjetas que llegan de lados opuestos; la ganadora en acento con destello ----------
+   SC.compare = function (c) {
+     const { ctx: x, S, lt } = c; kicker(c, S.title, 0);
+-    const sides = [S.left || {}, S.right || {}], sc = schedule(c, sides, .45, .15), pw = 690, ph = 470, gap = 140, x0 = (W - pw * 2 - gap) / 2, y0 = 455 - ph / 2;
+-    sides.forEach((sd, i) => { const t0 = sc[i]; if (!(lt >= t0)) return; const { a, e } = ent(lt, t0, 'default'), dir = i ? 1 : -1, bx = x0 + i * (pw + gap) + dir * 140 * (1 - A.easeOutBack(cl((lt - t0) / .6), 1.2)), by = y0, hl = S.highlight === (i ? 'right' : 'left');
++    const sides = [S.left || {}, S.right || {}], sc = schedule(c, sides, .45, .15), pw = W - 170, ph = 400, gap = 80, x0 = (W - pw) / 2, y0 = GY - ph - gap / 2;
++    sides.forEach((sd, i) => { const t0 = sc[i]; if (!(lt >= t0)) return; const { a, e } = ent(lt, t0, 'default'), dir = i ? 1 : -1, bx = x0 + dir * 140 * (1 - A.easeOutBack(cl((lt - t0) / .6), 1.2)), by = y0 + i * (ph + gap), hl = S.highlight === (i ? 'right' : 'left');
+       const u = A.easeOutExpo(ramp(lt, t0 + .1, t0 + 1.3)), sp = Math.abs(A.vel(A.easeOutExpo, ramp(lt, t0 + .1, t0 + 1.3)) * (sd.value || 0) / 1.2 / 60);
+       x.save(); x.globalAlpha *= a;
+       if (hl) { A.softShadow(x, bx, by, pw, ph, 40, { alpha: .35, color: K.shadow, blur: 70, dy: 28 }); A.rrectPath(x, bx, by, pw, ph, 40); const g = x.createLinearGradient(bx, by, bx + pw, by + ph); g.addColorStop(0, '#2F6BFF'); g.addColorStop(1, '#6FA2FF'); x.fillStyle = g; x.fill(); }
+@@ -765,15 +781,15 @@
+       else { const fs = fitSize(x, (sd.prefix || '') + fmtNum(sd.value, sd.decimals || 0) + (sd.suffix || ''), q => FW(700, q), pw - 80, 150, 60); sweepLayer(x, q => odometer(q, sd.value * u, bx + pw / 2, by + 290, fs, { prefix: sd.prefix, suffix: sd.suffix, final: sd.value, decimals: sd.decimals, speed: sp, color: ink, sufColor: hl ? '#fff' : K.key, sufFont: FS(fs * .6, 500) }), hl ? ramp(lt, t0 + 1.1, t0 + 2) : 0, { alpha: .5 }); }
+       if (sd.sub) { setF(x, FW(500, 34)); const L = wrap(x, sd.sub, pw - 100).slice(0, 2); x.fillStyle = mut; L.forEach((l, k) => x.fillText(l, bx + pw / 2, by + 370 + k * 44)); }
+       x.restore(); });
+-    const vt = Math.min(sc[0], sc[1] === Infinity ? sc[0] : sc[1]) + .25; if (S.vs !== false && lt >= vt) { const g = A.easeOutBack(cl((lt - vt) / .45), 2); x.save(); x.translate(W / 2, 455); x.scale(g, g);
++    const vt = Math.min(sc[0], sc[1] === Infinity ? sc[0] : sc[1]) + .25; if (S.vs !== false && lt >= vt) { const g = A.easeOutBack(cl((lt - vt) / .45), 2); x.save(); x.translate(W / 2, GY); x.scale(g, g);
+       x.beginPath(); x.arc(0, 0, 62, 0, 6.283); x.fillStyle = K.dark ? '#0A1222' : '#fff'; x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 30; x.fill(); x.shadowBlur = 0; x.lineWidth = 3; x.strokeStyle = K.key; x.stroke();
+       setF(x, FS(54, 500)); x.fillStyle = K.key === '#FFFFFF' ? '#1A47E0' : K.key; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(S.vs || 'vs', 0, 2); x.restore(); }
+-    if (S.note) { setF(x, FW(500, 26)); x.fillStyle = K.muted; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.globalAlpha = ent(lt, 1.2, 'snappy').a; x.fillText(S.note, W / 2, y0 + ph + 60); x.globalAlpha = 1; }
++    if (S.note) { setF(x, FW(500, 26)); x.fillStyle = K.muted; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.globalAlpha = ent(lt, 1.2, 'snappy').a; x.fillText(S.note, W / 2, y0 + 2 * ph + gap + 60); x.globalAlpha = 1; }
+   };
+ 
+   // ---------- donut: anillo que crece con resorte, cifra que cuenta, brillo que gira ----------
+   SC.donut = function (c) {
+-    const { ctx: x, S, lt } = c, cx = 640, cy = 455, r = 250, lw = 64, at = .25, g = cl(A.spring(lt - at, 1.6, 4.2), 0, 1.025), val = S.value / 100;
++    const { ctx: x, S, lt } = c, cx = 640, cy = GY, r = 250, lw = 64, at = .25, g = cl(A.spring(lt - at, 1.6, 4.2), 0, 1.025), val = S.value / 100;
+     kicker(c, S.title, 0);
+     const { a } = ent(lt, 0, 'snappy'); x.save(); x.globalAlpha *= a;
+     x.lineWidth = lw; x.strokeStyle = K.track.replace(/[\d.]+\)$/, K.dark ? '.12)' : '.08)'); x.beginPath(); x.arc(cx, cy, r, 0, 6.283); x.stroke();
+@@ -962,11 +978,11 @@
+     const hardEnd = Math.min(next ? next.t0 - .02 : 1e9, cur.tEnd + 1.6, sceneEnd, voiceEnd() + .3), out = cl((hardEnd - t) / .07);
+     if (out <= 0) return;
+     const j = ownerOf(phraseAt(t)), s = surfOf(j), Sx = P[j].scene || {}, isFull = (Sx.type === 'photo' || Sx.type === 'image') && Sx.style !== 'card' && !(Sx.src && imgCache(Sx.src) && imgCache(Sx.src).width / imgCache(Sx.src).height < 1.1 && !Sx.style), onPhoto = isFull || Sx.type === 'gallery';
+-    const keySz0 = 124, maxW = 1560, ctxSz = 46;
++    const keySz0 = 124, maxW = W - 120, ctxSz = 50;
+     x.save(); x.globalAlpha = out; x.textBaseline = 'alphabetic';
+     const keyFont = q => cur.serif ? FS(q * 1.07, 500) : FW(700, q);
+     let ks = keySz0; for (; ks > 60; ks -= 4) { x.font = keyFont(ks); x.letterSpacing = (cur.serif ? 0 : -ks * .025) + 'px'; if (x.measureText(cur.key.w).width <= maxW) break; }
+-    const baseY = 958, ctxY = baseY - ks * .86 - 28;
++    const baseY = CAPY, ctxY = baseY - ks * .86 - 28;
+     if (onPhoto || s.dark) { x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 30; x.shadowOffsetY = 4; }
+     // contexto: palabra por palabra con la voz (diseño final fijo: nada se mueve cuando entra la siguiente)
+     if (cur.ctx.length) {
+diff -ruN -x vendor -x ESCENAS.md documental/motor.html reel/motor.html
+--- documental/motor.html	2026-11-26 12:00:00.000000000 +0000
++++ reel/motor.html	2026-12-04 12:56:39.749946743 +0000
+@@ -83,7 +83,7 @@
+ </header>
+ <div class="app">
+   <div class="left">
+-    <div class="stagewrap"><div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div></div>
++    <div class="stagewrap"><div class="stage"><canvas id="cv" width="1080" height="1920"></canvas></div></div>
+     <div class="transport">
+       <button id="bPlay" class="primary">▶ Play</button>
+       <span class="time" id="tNow">0:00.0 / 0:00.0</span>
+@@ -130,7 +130,7 @@
+ /* ================================================================
+    MOTOR DE VIDEO — escenas animadas en canvas + narración + MP4
+    ================================================================ */
+-const W = 1920, H = 1080, FPS = 30, SAFE_R = 230, SAFE_T = 210; // zona libre para el logo (arriba a la derecha)
++const W = 1080, H = 1920, GY = 760, CAPY = 1385, FPS = 30, SAFE_R = 230, SAFE_T = 210; // zona libre para el logo (arriba a la derecha)
+ const DEFAULT_THEME = {
+   bg:'#0b1626', bg2:'#16294a', ink:'#f2ead8', muted:'#8fa3bf', accent:'#e0b04f', accent2:'#d9674a',
+   sea:'#0d1d33', land:'#29496f', landStroke:'#4f75a8', paper:'#efe6d2', paperInk:'#2a2118',
+@@ -1755,7 +1755,7 @@
+   if (!('VideoEncoder' in window)) { toast('Tu navegador no soporta WebCodecs. Usa Chrome o Edge actualizado.', 5000); return; }
+   pause();
+   // window.__range = [t0, t1] permite exportar por segmentos
+-  const range = window.__range || blockRange($('sRange').value), [t0, t1] = range, res = +$('sRes').value, ow = res === 720 ? 1280 : 1920, oh = res === 720 ? 720 : 1080;
++  const range = window.__range || blockRange($('sRange').value), [t0, t1] = range, res = +$('sRes').value, ow = res === 720 ? 720 : 1080, oh = res === 720 ? 1280 : 1920;
+   const job = exporting = { cancel: false }; $('bCancel').disabled = false; $('bExport').disabled = true;
+   const info = m => $('expInfo').textContent = m;
+   try {
+diff -ruN -x vendor -x ESCENAS.md documental/motor.py reel/motor.py
+--- documental/motor.py	2026-11-26 12:00:00.000000000 +0000
++++ reel/motor.py	2026-12-04 12:56:44.439725542 +0000
+@@ -35,7 +35,7 @@
+ from nucleo.estilo import palabras_sinteticas, guardar_jpg  # noqa: E402
+ from nucleo.rutas import FF, perfil, salida_dir, leer_texto # noqa: E402
+ 
+-W, H = 1920, 1080
++W, H = 1080, 1920
+ FPS = int(os.environ.get("DOC_FPS", "60"))
+ COLA = .40                                   # s tras la última palabra (regla: cierre ≤ 0.6 s; el estilo pide ≤ 0.3–0.4)
+ CALIDAD = .95                                # JPEG por cuadro (del navegador a ffmpeg)
+@@ -120,7 +120,7 @@
+     return s, s.server_address[1]
+ 
+ 
+-JS_GRAB = """async ([t, q]) => { const c = window.__cv || (window.__cv = mkCanvas(1920, 1080)), x = c.getContext('2d');
++JS_GRAB = """async ([t, q]) => { const c = window.__cv || (window.__cv = mkCanvas(1080, 1920)), x = c.getContext('2d');
+   await preRender(t); render(x, t); const b = await c.convertToBlob({ type: 'image/jpeg', quality: q });
+   return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(b); }); }"""
+ 
+@@ -177,12 +177,12 @@
+       const q = [[x0 - m.actualBoundingBoxLeft, y0 - m.actualBoundingBoxAscent], [x0 + m.actualBoundingBoxRight, y0 + m.actualBoundingBoxDescent]].map(([a, c]) => [tr.a * a + tr.c * c + tr.e, tr.b * a + tr.d * c + tr.f]);
+       cur.push({ t, x1: Math.min(q[0][0], q[1][0]), y1: Math.min(q[0][1], q[1][1]), x2: Math.max(q[0][0], q[1][0]), y2: Math.max(q[0][1], q[1][1]) }); }
+     return orig[i].call(this, txt, x0, y0, mw); });
+-  const c = mkCanvas(1920, 1080), x = c.getContext('2d');
++  const c = mkCanvas(1080, 1920), x = c.getContext('2d');
+   try { for (const t of ts) { cur = []; render(x, t); out.push([t, cur]); } } finally { pr.forEach((p, i) => p.fillText = orig[i]); }
+   return out; }"""
+ 
+ 
+-def zona_segura_h(N, P, arriba=50, abajo=1020, lado=60, transitorio_s=.3):
++def zona_segura_h(N, P, arriba=250, abajo=1500, lado=60, transitorio_s=.3):
+     """Zona segura HORIZONTAL (YouTube), medida en el propio motor: cada 0.25 s se registra la caja de cada texto visible (alfa > 0.3)
+     y ninguno puede quedar a menos de 60 px de los lados, 50 px de arriba ni abajo de y=1020 (ahí va la barra de YouTube) por más de
+     `transitorio_s` seguidos. Los textos que pasan de largo (fuera del cuadro) no cuentan. Los fondos a sangre sí pueden tocar los bordes."""
+@@ -192,7 +192,7 @@
+         run = run + 1 if b else 0; mx = max(mx, run)
+         if b: malos.append(dict(t=t, textos=[(c["t"][:30], round(c["x1"]), round(c["y1"]), round(c["x2"]), round(c["y2"])) for c in b[:3]]))
+     return dict(muestras=len(ts), con_texto_en_borde=len(malos), tramo_s=mx * .25, ejemplos=malos[:5], ok=mx * .25 <= transitorio_s,
+-                nota="horizontal 1920×1080: textos a ≥ 60 px de los lados, ≥ 50 px de arriba y arriba de y=1020")
++                nota="vertical 1080×1920 (Reels): textos a ≥ 60 px de los lados, por debajo de y=250 y por encima de y=1500")
+ 
+ 
+ def reporte(P, video):

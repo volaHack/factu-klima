@@ -11,3 +11,4 @@ voces/*.onnx.json
 clips/*.mp4
 media/
 __pycache__/
+/clips/

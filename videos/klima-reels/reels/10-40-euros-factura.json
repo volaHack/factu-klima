@@ -42,38 +42,22 @@
       "dinero": {
         "n": 18,
         "semilla": 5
-      }
+      },
+      "capas": [
+        {
+          "archivo": "clips/lluvia-monedas.webm",
+          "t": 0.0,
+          "sonido": "monedas",
+          "vol": 0.7
+        }
+      ]
     },
     {
-      "tipo": "toon",
-      "fondo": "solrosa",
+      "tipo": "clip",
+      "fondo": "vino",
+      "archivo": "clips/contador-480.mp4",
       "habla": "Doce facturas que le pagaron *tarde*. Y por cada una, la ley le daba *{40 €|cuarenta euros}* más.",
-      "numeros": [
-        {
-          "pre": "POR CADA FACTURA",
-          "texto": "+40 €",
-          "post": "pagada tarde",
-          "en": 12
-        }
-      ],
-      "personaje": {
-        "pose": "agobio",
-        "cambios": [
-          {
-            "en": 12,
-            "pose": "sorpresa"
-          }
-        ]
-      },
-      "placa": {
-        "nombre": "DANI",
-        "rol": "Fontanero autónomo"
-      },
-      "dinero": {
-        "n": 12,
-        "semilla": 8,
-        "en": 12
-      }
+      "sinMarca": true
     },
     {
       "tipo": "puntos",
@@ -132,7 +116,19 @@
         "n": 26,
         "semilla": 13,
         "en": 3
-      }
+      },
+      "capas": [
+        {
+          "archivo": "clips/lluvia-monedas.webm",
+          "en": 3,
+          "sonido": "monedas",
+          "vol": 0.7
+        },
+        {
+          "archivo": "clips/confeti.webm",
+          "en": 4
+        }
+      ]
     },
     {
       "tipo": "toon",
@@ -163,7 +159,13 @@
       },
       "dinero": {
         "n": 0
-      }
+      },
+      "capas": [
+        {
+          "archivo": "clips/moneda-klima.webm",
+          "t": 0.2
+        }
+      ]
     },
     {
       "tipo": "cta",
@@ -189,5 +191,6 @@
     "voz_sintetica": true,
     "is_ai_generated": true,
     "share_to_feed": true
-  }
+  },
+  "camara": "viva"
 }

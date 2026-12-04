@@ -84,6 +84,14 @@ export async function construir(rutaGuion) {
   const escenas = [];
   let hosts = '';
   mkdirSync(resolve(dir, 'compositions'), { recursive: true });
+  // librosa: los golpes de la música (en segundos del reel) para que la cámara lata con ellos
+  let RITMO = { golpes: [], fuertes: [] };
+  if (spec.musica && spec.camara !== 'quieta') {
+    const biblio = process.env.KLIMA_AUDIO ?? resolve(RAIZ, '..', 'klima-historia-animada', 'public');
+    const pista = resolve(biblio, 'musica', spec.musica.pista);
+    const rr = spawnSync(resolve(RAIZ, '.venv-voz/bin/python'), [resolve(RAIZ, 'motor/ritmo.py'), pista, String(spec.musica.desde ?? 0), '120'], { encoding: 'utf8' });
+    try { RITMO = JSON.parse(rr.stdout.trim().split('\n').pop()); console.log(`  ritmo: ${RITMO.bpm} BPM, ${RITMO.golpes.length} golpes (librosa)`); } catch { console.log('  ritmo: sin golpes (librosa no respondió)'); }
+  }
   let t = 0;
   for (let i = 0; i < spec.escenas.length; i++) {
     const e = spec.escenas[i];
@@ -124,7 +132,27 @@ export async function construir(rutaGuion) {
       sfx: (n, cuando, v = 1) => sfx.push({ t: redondea(Math.max(0, t0 + cuando)), n, v }),
     };
     const r = await ESCENAS[e.tipo](e, c);
-    const cuerpo = envolverEscena(e, c, r);
+    let cuerpo = envolverEscena(e, c, r);
+    // CAPAS: vídeos con transparencia por encima de la escena (monedas 3D de Blender + Rapier, efectos de pixelfx)
+    (e.capas ?? []).forEach((k, j) => {
+      const nombre = basename(k.archivo);
+      cpSync(resolve(RAIZ, k.archivo), resolve(dir, 'assets', nombre));
+      const pr = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', resolve(RAIZ, k.archivo)], { encoding: 'utf8' });
+      const ini = k.en != null && c.tokens[k.en] ? Math.max(0, c.tokens[k.en].ini + (k.adelanto ?? -0.1)) : (k.t ?? 0);
+      const d = Math.min(Number(pr.stdout) || e.d, e.d - ini);
+      if (d <= 0.1) return;
+      cuerpo += `<video class="capa" id="${c.id}-capa${j}" src="assets/${nombre}" muted playsinline data-start="${redondea(ini)}" data-duration="${redondea(d)}" data-layout-ignore data-hold style="opacity:${k.opacidad ?? 1}"></video>`;
+      if (k.sonido) c.sfx(k.sonido, ini + 0.05, k.vol ?? 0.6);
+    });
+    // CÁMARA VIVA: acercamiento lento durante toda la escena y un latido en cada golpe fuerte de la música (librosa);
+    // BARRIDO: cada escena entra deslizándose con un golpe, como los cortes de ShotCraft
+    if (spec.camara !== 'quieta' && e.camara !== 'quieta') {
+      c.A(`#${c.id}-vivo`, { scale: 1 }, { scale: 1.035, duration: e.d, ease: 'none' }, 0);
+      const fuertes = (RITMO.fuertes ?? []).map((g) => g - t0).filter((g) => g > 0.35 && g < e.d - 0.2);
+      fuertes.forEach((g) => c.A(`#${c.id}-vivo-l`, { scale: 1 }, { scale: 1.018, duration: 0.09, ease: 'power2.out', yoyo: true, repeat: 1, immediateRender: false }, g));
+      if (i > 0) c.A(`#${c.id}-vivo-l`, { x: 150, rotation: 1.2 }, { x: 0, rotation: 0, duration: 0.2, ease: 'expo.out' }, 0);
+    }
+    cuerpo = `<div class="vivo" id="${c.id}-vivo"><div class="vivo" id="${c.id}-vivo-l">${cuerpo}</div></div>`;
     const asentada = redondea(Math.min(e.d - 0.15, c.fin + 0.08));
     // una subcomposición por escena: el anfitrión, la raíz de la escena y la clave de la línea de tiempo comparten id
     writeFileSync(
@@ -178,6 +206,8 @@ ${fontFaces}
 html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
 #root{position:relative;width:1080px;height:1920px;overflow:hidden}
 [data-composition-src]{position:absolute;inset:0}
+.vivo{position:absolute;inset:0;transform-origin:50% 45%}
+.capa{position:absolute;left:0;top:0;width:1080px;height:1920px;object-fit:cover;z-index:20;pointer-events:none}
 ${CSS_ESCENAS}
 ${CSS_TOON}
 </style>

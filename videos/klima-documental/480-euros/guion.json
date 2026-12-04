@@ -1,0 +1,233 @@
+{
+ "titulo": "480 euros que Dani no cobró",
+ "tema": "klima",
+ "tope_caracteres": 900,
+ "pausa_s": 0.2,
+ "lineas": [
+  {
+   "texto": "480 euros.",
+   "tts": "Cuatrocientos ochenta euros.",
+   "cap": false,
+   "escena": {
+    "type": "stat",
+    "value": 480,
+    "suffix": " €",
+    "kicker": "Sin cobrar",
+    "label": "en un solo año",
+    "surface": "krosa",
+    "transition": "cut",
+    "countTime": 0.9,
+    "at": 0.0
+   }
+  },
+  {
+   "texto": "Eso perdió Dani este año,",
+   "tts": "Eso perdió Dani este año,",
+   "key": "Dani",
+   "escena": {
+    "type": "title",
+    "kicker": "Dani · fontanero autónomo",
+    "text": "Lo perdió sin saberlo",
+    "key": "saberlo",
+    "surface": "kvino"
+   }
+  },
+  {
+   "texto": "sin saberlo.",
+   "tts": "sin saberlo.",
+   "key": "*saberlo"
+  },
+  {
+   "texto": "Doce facturas a empresas",
+   "tts": "Doce facturas a empresas",
+   "cap": false,
+   "escena": {
+    "type": "stat",
+    "value": 12,
+    "suffix": " facturas",
+    "kicker": "A empresas",
+    "label": "pagadas tarde",
+    "surface": "kcrema"
+   }
+  },
+  {
+   "texto": "que le pagaron tarde.",
+   "tts": "que le pagaron tarde.",
+   "key": "tarde"
+  },
+  {
+   "texto": "Y la ley dice",
+   "tts": "Y la ley dice",
+   "key": "ley",
+   "escena": {
+    "type": "doc",
+    "source": "Ley 3/2004 · artículo 8",
+    "text": "…el acreedor tendrá derecho a cobrar del deudor una cantidad fija de 40 euros…",
+    "highlight": "40 euros",
+    "note": "Entre empresas y autónomos",
+    "surface": "kvino"
+   }
+  },
+  {
+   "texto": "que por cada una",
+   "tts": "que por cada una",
+   "key": "cada"
+  },
+  {
+   "texto": "le deben 40 euros más.",
+   "tts": "le deben cuarenta euros más.",
+   "cap": false,
+   "escena": {
+    "type": "stat",
+    "value": 40,
+    "prefix": "+",
+    "suffix": " €",
+    "kicker": "Por cada factura",
+    "label": "y además, los intereses",
+    "surface": "krosa"
+   }
+  },
+  {
+   "texto": "Doce por cuarenta:",
+   "tts": "Doce por cuarenta:",
+   "cap": false,
+   "escena": {
+    "type": "stat",
+    "value": 480,
+    "suffix": " €",
+    "kicker": "12 × 40 €",
+    "label": "que se podía reclamar",
+    "surface": "kamarillo",
+    "ring": true
+   }
+  },
+  {
+   "texto": "480 euros.",
+   "tts": "cuatrocientos ochenta euros.",
+   "cap": false
+  },
+  {
+   "texto": "Cómo se reclama:",
+   "tts": "Cómo se reclama:",
+   "key": "reclama",
+   "escena": {
+    "type": "list",
+    "title": "Cómo se reclama",
+    "items": [
+     {
+      "text": "Plazo máximo: 60 días",
+      "icon": "check",
+      "step": 1
+     },
+     {
+      "text": "Si se pasa: 40 € + intereses",
+      "icon": "check",
+      "step": 2
+     },
+     {
+      "text": "Pídelo por escrito",
+      "icon": "check",
+      "step": 3
+     }
+    ],
+    "surface": "kcrema"
+   }
+  },
+  {
+   "texto": "uno, 60 días como mucho.",
+   "tts": "uno, sesenta días como mucho.",
+   "key": "60 días"
+  },
+  {
+   "texto": "Dos, 40 euros más intereses.",
+   "tts": "Dos, cuarenta euros más intereses.",
+   "key": "intereses"
+  },
+  {
+   "texto": "Tres, pídelo por escrito.",
+   "tts": "Tres, pídelo por escrito.",
+   "key": "escrito"
+  },
+  {
+   "texto": "Dani lo reclamó",
+   "tts": "Dani lo reclamó",
+   "key": "reclamó",
+   "escena": {
+    "type": "stat",
+    "value": 480,
+    "prefix": "+",
+    "suffix": " €",
+    "kicker": "Recuperados",
+    "label": "Dani lo reclamó",
+    "surface": "kamarillo"
+   }
+  },
+  {
+   "texto": "y recuperó los 480.",
+   "tts": "y recuperó los cuatrocientos ochenta.",
+   "key": "recuperó"
+  },
+  {
+   "texto": "Con Klima,",
+   "tts": "Con Klima,",
+   "key": "Klima",
+   "escena": {
+    "type": "title",
+    "kicker": "klimafacturas.com",
+    "text": "Cada factura vencida te avisa sola",
+    "key": "sola",
+    "surface": "kvino"
+   }
+  },
+  {
+   "texto": "cada factura vencida te avisa sola.",
+   "tts": "cada factura vencida te avisa sola.",
+   "cap": false
+  },
+  {
+   "texto": "Síguenos para más.",
+   "tts": "Síguenos para más.",
+   "key": "Síguenos",
+   "escena": {
+    "type": "title",
+    "text": "Síguenos",
+    "sub": "y mándaselo a un autónomo",
+    "surface": "krosa"
+   }
+  }
+ ],
+ "fuentes": [
+  "https://www.boe.es/buscar/act.php?id=BOE-A-2004-21794 (Ley 3/2004, arts. 4, 7 y 8)"
+ ],
+ "capas": [
+  {
+   "archivo": "lluvia-monedas.webm",
+   "linea": 1,
+   "opacidad": 0.9,
+   "sonido": "monedas",
+   "vol": 0.45
+  },
+  {
+   "archivo": "lluvia-monedas.webm",
+   "linea": 10,
+   "opacidad": 0.8,
+   "sonido": "monedas2",
+   "vol": 0.4
+  },
+  {
+   "archivo": "confeti.webm",
+   "palabra": "recuperó",
+   "opacidad": 1,
+   "sonido": "brillo",
+   "vol": 0.4
+  },
+  {
+   "archivo": "moneda-klima.webm",
+   "linea": 17,
+   "escala": 0.55,
+   "dy": -650,
+   "sonido": "campana",
+   "vol": 0.35
+  }
+ ]
+}
