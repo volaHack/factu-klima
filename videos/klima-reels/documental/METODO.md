@@ -95,3 +95,27 @@ node motor/verificar.mjs --mp4 <final>         # puerta de calidad de siempre (W
 11. (4/12) Siempre hay avatar presentador que habla con la voz y cambia de gesto en cada escena.
 12. (4/12) Muchos elementos: ninguna escena sin pegatina; la franja de abajo nunca queda vacía.
 13. Las animaciones hechas del kit («motion») no sirven en vertical (salen cortadas y con iconos de YouTube): no usarlas.
+
+## v3 · Motor de escenarios (desde el 4/12, tras el análisis de @autonomos.info)
+
+Los reels de historia se hacen ahora con `motor/escenario.py` (no con el kit): escenarios ilustrados, reparto, objetos que
+actúan, titular fijo arriba, placas con cifras, música que se aparta de la voz y un efecto en cada acción. Ver VIRALIDAD.md.
+
+```sh
+node motor/avatar.mjs && node motor/pegatinas.mjs && node motor/props.mjs && node motor/fondos.mjs   # dibujos (una vez)
+VB_ESTILO="Habla con un tono seductor, cálido y cercano, con una sonrisa en la voz y mucha complicidad." \
+  python documental/voicebox.py <proyecto>/voz-texto.txt <proyecto>/audio/voicebox.wav "Narrador Klima H"
+ffmpeg -i <proyecto>/audio/voicebox.wav -af "rubberband=pitch=1.12:formant=preserved,aresample=48000" <proyecto>/audio/voz.wav
+.venv-voz/bin/python motor/tono.py <proyecto>/audio/voz.wav            # 105–150 Hz o no sigue
+~/.venvs/documental-animado/bin/python ~/.claude/skills/documental-animado/instalar/voz_propia.py <proyecto> <proyecto>/audio/voz.wav
+~/herramientas/venv-media/bin/python motor/escenario.py <proyecto> --prueba 1,5,10,...   # mirar la hoja
+~/herramientas/venv-media/bin/python motor/escenario.py <proyecto>                       # final/<proyecto>.mp4
+```
+
+Reglas nuevas (correcciones del 4/12):
+14. Voz de hombre **seductora y no tan grave**: perfil «Narrador Klima H» + estilo seductor + tono subido ×1,12 (≈ 120 Hz).
+    El perfil «Narrador Klima S» y las descripciones de «tenor» salen con voz de mujer en textos largos: no usarlos.
+15. Temas con tensión: un villano con el que se identifica todo autónomo (moroso, Hacienda, el gestor que no avisa) y una
+    salida que puede usar mañana. La política pura llega poco (7–17 mil frente a 1 millón de la historia del moroso).
+16. Siempre una pregunta que divida («¿Te parece justo? Te leo en comentarios») y un cierre enseñando «Seguir» y «Enviar».
+17. Nada de bajar la vida: escenarios, personajes que reaccionan y 2–3 estímulos por segundo.

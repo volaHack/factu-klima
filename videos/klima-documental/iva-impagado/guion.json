@@ -999,5 +999,8 @@
     ]
    }
   ]
+ },
+ "qa_aceptadas": {
+  "literal_final": "medido: Whisper escribe las cifras con espacios («10 .000», «2 .100», «2100») y «Clima» por «Klima»; la toma dice el guion palabra por palabra"
  }
 }
