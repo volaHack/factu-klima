@@ -221,6 +221,27 @@ for k, fr in enumerate((fa, fa + 4, fmo, fmo + 4)):
     vuela(av, fr, (X + 4.5, -2.0, 6.5), dur=0.9, arco=0.6, giro=25)
 snd(fa, 'whoosh', 0.25); snd(fmo, 'whoosh', 0.25)
 
+# ── cada decorado sólo existe mientras está en cámara (el resto no se calcula: el render va mucho más rápido) ─────────
+ventanas = [(1, L[2] - 1)] + [(a, b - 1) for a, b in zip([L[2], L[4], L[6], L[7], L[8], L[9], L[10], L[11], L[12]],
+                                                           [L[4], L[6], L[7], L[8], L[9], L[10], L[11], L[12], L[13]])] + [(L[13], fin)]
+fuentes = set()
+for o in bpy.data.objects:
+    for ps in getattr(o, 'particle_systems', []):
+        if ps.settings.instance_object: fuentes.add(ps.settings.instance_object.name)
+        if ps.settings.instance_collection: fuentes.update(x.name for x in ps.settings.instance_collection.objects)
+s.frame_set(1)
+ocultos = 0
+for o in bpy.data.objects:
+    if o.type not in ('MESH', 'CURVE', 'FONT') or o.name in fuentes: continue
+    i = int(round(o.matrix_world.translation.x / ESC))
+    if not 0 <= i < len(ventanas): continue
+    f0, f1 = ventanas[i]
+    o.hide_render = f0 > 1; o.keyframe_insert('hide_render', frame=1)
+    if f0 > 1: o.hide_render = False; o.keyframe_insert('hide_render', frame=max(2, f0 - 2))
+    if f1 < fin: o.hide_render = True; o.keyframe_insert('hide_render', frame=f1 + 3)
+    ocultos += 1
+print('decorados por escena:', ocultos, 'objetos')
+
 # ── salida ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 json.dump({'frames': N, 'fps': FPS, 'sonidos': sonidos, 'cortes': cortes, 'carpeta': 'frames-opus', 'salida': 'iva-impagado-opus.mp4',
            'titular': [{'desde': 0, 'l1': '¿TU CLIENTE NO TE PAGA?', 'l2': 'Y HACIENDA TE COBRA EL IVA', 'c2': '#ffd23f'},
