@@ -10,6 +10,13 @@
  * se consulta y se prepara, y todo se sincroniza solo en cuanto vuelve.
  * Lo que NO se puede sin conexión es emitir una factura ni cobrar un ticket
  * (la huella la genera el servidor al emitir; ver storage.ts): no se promete.
+ *
+ * El móvil cuenta la promesa solo. Sin JavaScript, en bucle (CSS). Con el
+ * movimiento de estudio (EstudioMotion, [data-sincro]) la fase la marca el
+ * scroll: al llegar está sin conexión y el botón de emitir apagado; a
+ * mitad del texto sube los borradores uno a uno; al terminarlo, todo al
+ * día. En escritorio el móvil se queda quieto mientras el texto pasa, y
+ * gira un poco en 3D ([data-giro]).
  */
 
 import { useEffect, useState } from 'react';
@@ -19,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import { APP_ANDROID } from '@/lib/descargas';
+import Partido from '@/components/public/estudio/Partido';
 
 const VENTAJAS = [
   { icono: Database, titulo: 'Tus datos en el teléfono', texto: 'Clientes, artículos y facturas se guardan en el propio móvil. Sin cobertura puedes consultarlos, preparar facturas como borrador y aparcar ventas en el TPV.' },
@@ -43,8 +51,9 @@ export default function AppAndroid() {
     <section id="android" className="apk" aria-labelledby="apk-titulo">
       <div className="apk-inner">
         {/* ── El móvil ── */}
-        <div className="apk-escena" aria-hidden="true">
+        <div className="apk-escena" aria-hidden="true" data-sincro="">
           <div className="apk-halo" />
+          <div className="apk-eje" data-giro="">
           <div className="apk-movil">
             <div className="apk-camara" />
             <div className="apk-pantalla">
@@ -75,23 +84,22 @@ export default function AppAndroid() {
               <div className="apk-cobrar">Emitir</div>
             </div>
           </div>
+          </div>
           <div className="apk-chip apk-chip--a"><Database size={13} /> Guardado en el móvil</div>
           <div className="apk-chip apk-chip--b"><CloudUpload size={13} /> Supabase al día</div>
         </div>
 
         {/* ── El texto y la descarga ── */}
         <div className="apk-copy">
-          <h2 id="apk-titulo" className="apk-titulo">
-            Trabaja con o sin cobertura
-          </h2>
-          <p className="apk-lead">
+          <Partido id="apk-titulo" className="apk-titulo" texto="Trabaja con o sin *cobertura*" />
+          <p className="apk-lead" data-sube="">
             La app de KlimaFacturas para móviles y tablets Android. Guarda tus datos en el teléfono,
             sigue abriendo y dejándote preparar el trabajo si se va la línea, y lo sube a tu cuenta
             en cuanto vuelve. Emitir y cobrar tickets necesita conexión.
           </p>
 
-          <div className="apk-descarga">
-            <a className="btn-primary btn-lg apk-boton" href={APP_ANDROID.ruta} download>
+          <div className="apk-descarga" data-sube="">
+            <a className="btn-primary btn-lg apk-boton" href={APP_ANDROID.ruta} download data-iman="">
               <Download size={18} /> Descargar para Android
               <small>{APP_ANDROID.tamanoMb.toLocaleString('es-ES')} MB</small>
             </a>
@@ -104,7 +112,7 @@ export default function AppAndroid() {
             )}
           </div>
 
-          <ol className="apk-pasos">
+          <ol className="apk-pasos" data-sube="hijos">
             <li><b>Descárgala</b> desde el móvil, con el botón de arriba.</li>
             <li>
               <b>Ábrela.</b> Android preguntará si permites instalar apps de Chrome:
@@ -113,7 +121,7 @@ export default function AppAndroid() {
             <li><b>Entra con tu cuenta</b> una vez con conexión. A partir de ahí se abre también sin ella, para consultar y preparar.</li>
           </ol>
 
-          <ul className="apk-ventajas">
+          <ul className="apk-ventajas" data-sube="hijos">
             {VENTAJAS.map(v => (
               <li key={v.titulo}>
                 <span className="apk-ventaja-icono"><v.icono size={16} /></span>
