@@ -21,10 +21,12 @@ const CUANTOS = 4;
 /** La factura nueva de siempre, con el cliente ya elegido (lee `?cliente=`). */
 export const enlaceFacturarA = (clienteId: string) => `/facturas/nueva?cliente=${encodeURIComponent(clienteId)}`;
 
-export default function ClientesFrios({ frios, clientes, remitente }: {
+export default function ClientesFrios({ frios, clientes, remitente, nota = null }: {
   frios: readonly ClienteFrio[];
   clientes: ReadonlyMap<string, Client>;
   remitente: string;
+  /** Si no se mira en el día de hoy (el historial acaba antes), por qué. */
+  nota?: string | null;
 }) {
   if (!frios.length) return null;
   return (
@@ -32,7 +34,7 @@ export default function ClientesFrios({ frios, clientes, remitente }: {
       <div className="asesor-hoja-cabeza">
         <div>
           <h2 id="clientes-frios-titulo" className="asesor-hoja-titulo">Se están enfriando</h2>
-          <p className="asesor-hoja-sub">Clientes que llevan bastante más de lo normal sin pedir</p>
+          <p className="asesor-hoja-sub">{nota ?? 'Clientes que llevan bastante más de lo normal sin pedir'}</p>
         </div>
       </div>
       <ul className="clientes-frios-lista">
