@@ -96,7 +96,7 @@ describe('ajustarConIA', () => {
     const r = await ajustarConIA('u1', validarEntradaAjustar(entradaBruta()));
     expect(r.ajustes).toHaveLength(1);
     expect(r.ajustes[0]).toMatchObject({ propiedad: 'negrita', valor: false });
-    expect(almacen.gastadoHoy('u1')).toBe(4000 + 4 * 150);
+    expect(almacen.gastadoHoy('u1')).toBe(4000 * 2 + 150 * 8); // tokens a la tarifa prudente (2 $ / 8 $ por millón), en micro-$
     expect(almacen.peticionesHoy('u1', 'plantilla_ajuste')).toBe(1);
     expect(almacen.peticionesHoy('u1', 'plantilla')).toBe(0);
   });

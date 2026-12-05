@@ -40,14 +40,23 @@ export function trozosSSE(bufer: string): { trozos: string[]; resto: string; fin
       if (datos === '[DONE]') { fin = true; continue; }
       try {
         const j = JSON.parse(datos) as {
+          model?: unknown;
           choices?: { delta?: { content?: unknown } }[];
-          usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+          usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; cost?: unknown };
         };
         const t = j.choices?.[0]?.delta?.content;
         if (typeof t === 'string' && t) trozos.push(t);
         const e = j.usage?.prompt_tokens;
         const sa = j.usage?.completion_tokens;
-        if (typeof e === 'number' && typeof sa === 'number' && e >= 0 && sa >= 0) uso = { entrada: e, salida: sa };
+        if (typeof e === 'number' && typeof sa === 'number' && e >= 0 && sa >= 0) {
+          // OpenRouter manda en el último trozo lo que ha costado (dólares) y quién contestó.
+          const coste = j.usage?.cost;
+          uso = {
+            entrada: e, salida: sa,
+            ...(typeof coste === 'number' && Number.isFinite(coste) && coste >= 0 ? { coste } : {}),
+            ...(typeof j.model === 'string' && j.model ? { modelo: j.model.slice(0, 120) } : {}),
+          };
+        }
       } catch { /* evento que no es JSON: se ignora */ }
     }
   }
@@ -72,7 +81,8 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
   // Por trozos se habla con el servidor directamente, así que el gasto se
   // controla AQUÍ (la de siempre, `generarTexto`, lo hace ella). Si se cae a
   // la de siempre, se devuelve primero lo reservado para no contarlo dos veces.
-  const reserva = await reservarGasto(p.control, costeReservado(p, config), { gratuito: esGratuita(config) });
+  const plan = await costeReservado(p, config);
+  const reserva = await reservarGasto(p.control, plan.reserva, { gratuito: esGratuita(config) });
   const entrada = estimarEntrada({ instrucciones: p.instrucciones });
   const alternativa = async () => {
     await liquidarGasto(reserva, 0);
@@ -88,7 +98,7 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
         Accept: 'text/event-stream',
         ...(config.clave ? { Authorization: `Bearer ${config.clave}` } : {}),
       },
-      body: JSON.stringify({ ...cuerpoOpenAI(config, p), stream: true, stream_options: { include_usage: true } }),
+      body: JSON.stringify({ ...cuerpoOpenAI(config, p, plan.tope), stream: true, stream_options: { include_usage: true } }),
       signal: AbortSignal.timeout(Math.max(p.tiempoLimiteMs ?? 20_000, 60_000)),
     });
   } catch {
@@ -107,7 +117,8 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
   let entero = '';
   let uso: UsoTokens | undefined;
   /** Lo gastado: lo que dice el servidor, o lo estimado por lo que ha entrado y salido. */
-  const gastado = () => (uso ? creditosDeUso(uso) : reservaDe(entrada, estimarSalida(entero)));
+  const gastado = () => (uso ? creditosDeUso(uso, plan.tarifa) : reservaDe(entrada, estimarSalida(entero), plan.tarifa));
+  const modelo = () => uso?.modelo ?? p.modelo ?? config.modelo;
   try {
     for (;;) {
       const { value, done } = await lector.read();
@@ -124,12 +135,12 @@ export async function generarTextoEnVivo(p: PeticionIA, alTrozo: (trozo: string)
     // de nuevo sin repetirlo; se avisa del fallo con lo que haya, y lo que
     // se haya gastado se cobra.
     if (!entero) return alternativa();
-    await liquidarGasto(reserva, gastado());
+    await liquidarGasto(reserva, gastado(), modelo());
     throw new FalloIA('sin-contacto', err instanceof Error ? err.message : String(err));
   } finally {
     lector.releaseLock();
   }
   if (!entero.trim()) return alternativa();
-  await liquidarGasto(reserva, gastado());
+  await liquidarGasto(reserva, gastado(), modelo());
   return limpiarRespuesta(entero);
 }

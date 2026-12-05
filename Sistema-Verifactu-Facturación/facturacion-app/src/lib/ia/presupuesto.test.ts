@@ -8,8 +8,12 @@ import { generarTextoEnVivo } from './enVivo';
 import { FalloIA } from './fallo';
 import {
   creditosDeUso, estimarEntrada, fijarAlmacen, iaApagada, liquidarGasto, MAXIMO_CREDITOS_POR_PETICION, medidorDe,
-  mensajeDeCuota, PESO_SALIDA, reservarGasto, reservaDe, topesPara, usoDeRespuesta, type ControlGasto,
+  medidorPublico, mensajeDeCuota, reservarGasto, reservaDe, topesPara, USD, usoDeRespuesta, type ControlGasto,
 } from './presupuesto';
+import { olvidarTarifas, TARIFA_DESCONOCIDA } from './precios';
+
+/** Un servidor de pago que no es OpenRouter se cobra a la tarifa prudente: 2 $ / 8 $ por millón. */
+const D = (entrada: number, salida: number) => Math.ceil((entrada * TARIFA_DESCONOCIDA.entrada + salida * TARIFA_DESCONOCIDA.salida) * 1e6);
 
 /**
  * EL GASTO DE IA TIENE TECHO
@@ -23,7 +27,7 @@ import {
 const CONTROL: ControlGasto = { usuario: 'u1', funcion: 'plantilla' };
 
 let almacen: AlmacenDePrueba;
-const VARIABLES = ['IA_BASE_URL', 'IA_MODELO', 'IA_API_KEY', 'GEMINI_API_KEY', 'IA_APAGADA', 'IA_FACTOR_TOPES', 'IA_TOPE_GLOBAL_DIA', 'IA_PRESUPUESTO_DESACTIVADO'];
+const VARIABLES = ['IA_BASE_URL', 'IA_MODELO', 'IA_API_KEY', 'GEMINI_API_KEY', 'IA_APAGADA', 'IA_FACTOR_TOPES', 'IA_TOPE_GLOBAL_DIA_USD', 'IA_TOPE_GLOBAL_MES_USD', 'IA_PRESUPUESTO_DESACTIVADO', 'IA_PRECIO_MAXIMO_USD_M', 'IA_TOLERANCIA_PRECIO'];
 let entorno: Record<string, string | undefined>;
 
 beforeEach(() => {
@@ -31,6 +35,7 @@ beforeEach(() => {
   for (const v of VARIABLES) delete process.env[v];
   almacen = almacenEnMemoria();
   fijarAlmacen(almacen);
+  olvidarTarifas();
 });
 
 afterEach(() => {
@@ -83,8 +88,24 @@ describe('topesPara', () => {
     expect(topesPara({ activa: true, planId: 'basico' }, { IA_FACTOR_TOPES: '-3' }).mes).toBe(normal.mes);
   });
 
-  it('IA_TOPE_GLOBAL_DIA cambia el cortafuegos', () => {
-    expect(topesPara({ activa: true, planId: 'basico' }, { IA_TOPE_GLOBAL_DIA: '1000' }).global).toBe(1000);
+  it('los cortafuegos de todos se fijan en dólares', () => {
+    const t = topesPara({ activa: true, planId: 'basico' }, { IA_TOPE_GLOBAL_DIA_USD: '3', IA_TOPE_GLOBAL_MES_USD: '40' });
+    expect(t.global).toBe(3 * USD);
+    expect(t.globalMes).toBe(40 * USD);
+  });
+
+  it('el peor mes de un cliente cuesta como mucho un 4 % de lo que paga', () => {
+    // Básico 49 €, Pro 79 €, Sin límite 119 €, TPV 29 € (1 $ ≈ 0,92 €, redondeado a 1).
+    const cuota = { tpv: 29, basico: 49, pro: 79, sin_limite: 119 } as const;
+    for (const [planId, euros] of Object.entries(cuota)) {
+      const t = topesPara({ activa: true, planId: planId as keyof typeof cuota }, {});
+      expect(t.mes / USD).toBeLessThanOrEqual(euros * 0.04);
+    }
+  });
+
+  it('la administración tiene el cupo más alto', () => {
+    const admin = topesPara({ activa: false, planId: null }, {}, true);
+    expect(admin.mes).toBeGreaterThan(topesPara({ activa: true, planId: 'sin_limite' }, {}).mes);
   });
 });
 
@@ -107,19 +128,29 @@ describe('estimar el coste', () => {
     expect(estimarEntrada({ audioBase64: 'A'.repeat(1300 * 100) })).toBe(100);
   });
 
-  it('un token de salida cuesta cuatro veces uno de entrada', () => {
-    expect(PESO_SALIDA).toBe(4);
-    expect(reservaDe(1000, 500)).toBe(1000 + 4 * 500);
-    expect(creditosDeUso({ entrada: 1000, salida: 500 })).toBe(3000);
+  it('la reserva es lo que entra y lo máximo que sale, al precio de cada uno', () => {
+    const t = { entrada: 1e-6, salida: 4e-6, peticion: 0 };
+    expect(reservaDe(1000, 500, t)).toBe(1000 + 4 * 500);
+    expect(creditosDeUso({ entrada: 1000, salida: 500 }, t)).toBe(3000);
   });
 
-  it('Gemini reserva lo que de verdad pide: el tope de salida con su holgura', () => {
+  it('si el proveedor dice lo que ha costado, se cobra eso y no la estimación', () => {
+    const t = { entrada: 1e-6, salida: 4e-6, peticion: 0 };
+    expect(creditosDeUso({ entrada: 1000, salida: 500, coste: 0.00042 }, t)).toBe(420);
+  });
+
+  it('Gemini reserva lo que de verdad pide: el tope de salida con su holgura', async () => {
     const gemini: ConfiguracionIA = { proveedor: 'gemini', baseUrl: 'x', modelo: 'g' };
     const local: ConfiguracionIA = { proveedor: 'local', baseUrl: 'http://x/v1', modelo: 'l' };
     const p = { instrucciones: '', maximoTokens: 600 };
     // Gemini nunca baja de 2.048 de salida (cuenta lo que piensa).
-    expect(costeReservado(p, gemini)).toBe(4 * 2048);
-    expect(costeReservado(p, local)).toBe(4 * 600);
+    expect((await costeReservado(p, gemini)).reserva).toBe(Math.ceil(2048 * 3));
+    expect((await costeReservado(p, local)).reserva).toBe(D(0, 600));
+  });
+
+  it('un modelo de esta máquina no cuesta nada', async () => {
+    const local: ConfiguracionIA = { proveedor: 'local', baseUrl: 'http://127.0.0.1:8080/v1', modelo: 'l' };
+    expect((await costeReservado({ instrucciones: 'x'.repeat(1000) }, local)).reserva).toBe(0);
   });
 });
 
@@ -131,6 +162,13 @@ describe('el consumo real que dice cada proveedor', () => {
 
   it('compatibles con OpenAI: prompt y completion', () => {
     expect(usoDeRespuesta({ usage: { prompt_tokens: 900, completion_tokens: 80 } }, 'local')).toEqual({ entrada: 900, salida: 80 });
+  });
+
+  it('OpenRouter: el coste exacto y el modelo que contestó', () => {
+    expect(usoDeRespuesta({ model: 'google/gemini-3.5-flash-lite', usage: { prompt_tokens: 900, completion_tokens: 80, cost: 0.000371 } }, 'local'))
+      .toEqual({ entrada: 900, salida: 80, coste: 0.000371, modelo: 'google/gemini-3.5-flash-lite' });
+    // Un coste raro no se cree: se cobra por tokens.
+    expect(usoDeRespuesta({ usage: { prompt_tokens: 900, completion_tokens: 80, cost: -1 } }, 'local')).toEqual({ entrada: 900, salida: 80 });
   });
 
   it('si no lo dice, null (y se liquida con lo estimado, no con cero)', () => {
@@ -351,6 +389,40 @@ describe('lo que se le dice al usuario', () => {
     expect(m.porcentajeDia).toBe(50);
     expect(m.porcentajeMes).toBe(13);
     expect(m.apagada).toBe(false);
+    expect(m.funciones.find(f => f.funcion === 'plantilla')).toMatchObject({ hoy: 1, mes: 1 });
+    expect(m.serieMes.at(-1)?.porcentaje).toBe(50);
+  });
+
+  it('al usuario no le llega ni una cifra en dinero, y sí cuántas preguntas le quedan', async () => {
+    fijarAlmacen(almacenEnMemoria({ topes: { dia: 10_000, mes: 40_000, global: 1e9 } }));
+    for (let i = 0; i < 4; i++) {
+      const r = await reservarGasto({ usuario: 'u1', funcion: 'ayuda' }, 3_000);
+      await liquidarGasto(r, 1_000, 'm');
+    }
+    const publico = medidorPublico(await medidorDe('u1'), 500);
+    expect(JSON.stringify(publico)).not.toMatch(/usado|topeDia|topeMes|micro|coste/);
+    // Quedan 6.000 de 10.000 hoy y cada pregunta cuesta de media 1.000.
+    expect(publico.quedanHoy).toBe(6);
+    expect(publico.quedanMes).toBe(36);
+  });
+
+  it('sin historia aún, las preguntas que quedan salen del coste típico', async () => {
+    fijarAlmacen(almacenEnMemoria({ topes: { dia: 10_000, mes: 40_000, global: 1e9 } }));
+    expect(medidorPublico(await medidorDe('u1'), 2_000).quedanHoy).toBe(5);
+    expect(medidorPublico(await medidorDe('u1'), null).quedanHoy).toBeNull();
+  });
+
+  it('lo liquidado se apunta al modelo que contestó', async () => {
+    const r = await reservarGasto(CONTROL, 5_000);
+    await liquidarGasto(r, 1_200, 'google/gemini-3.5-flash-lite');
+    expect(almacen.gastadoModelo('u1', 'google/gemini-3.5-flash-lite')).toBe(1_200);
+    expect(almacen.gastadoHoy('u1')).toBe(1_200);
+  });
+
+  it('el cortafuegos del MES de todos también para', async () => {
+    fijarAlmacen(almacenEnMemoria({ topes: { dia: 1e9, mes: 1e9, global: 1e9, globalMes: 5_000 } }));
+    await reservarGasto({ usuario: 'a', funcion: 'ayuda' }, 4_000);
+    await expect(reservarGasto({ usuario: 'b', funcion: 'ayuda' }, 2_000)).rejects.toMatchObject({ motivo: 'ia-apagada' });
   });
 });
 
@@ -375,13 +447,13 @@ describe('generarTexto con presupuesto', () => {
   it('cobra lo que el proveedor dice que ha gastado, no el peor caso', async () => {
     globalThis.fetch = (async () => respuestaOpenAI('hola', { prompt: 700, salida: 50 })) as typeof fetch;
     await generarTexto({ control: CONTROL, instrucciones: 'x'.repeat(4000), maximoTokens: 1000 });
-    expect(almacen.gastadoHoy('u1')).toBe(700 + 4 * 50);
+    expect(almacen.gastadoHoy('u1')).toBe(D(700, 50));
   });
 
   it('si no lo dice, cobra lo estimado por lo que entró y salió (nunca cero)', async () => {
     globalThis.fetch = (async () => respuestaOpenAI('a'.repeat(200))) as typeof fetch;
     await generarTexto({ control: CONTROL, instrucciones: 'x'.repeat(4000), maximoTokens: 1000 });
-    expect(almacen.gastadoHoy('u1')).toBe(2000 + 4 * 100);
+    expect(almacen.gastadoHoy('u1')).toBe(D(2000, 100));
   });
 
   it('si no hay cupo, NO llama al modelo', async () => {
@@ -404,7 +476,7 @@ describe('generarTexto con presupuesto', () => {
   it('una respuesta VACÍA se cobra: los tokens ya se gastaron pensando', async () => {
     globalThis.fetch = (async () => respuestaOpenAI('', { prompt: 500, salida: 400 })) as typeof fetch;
     await expect(generarTexto({ control: CONTROL, instrucciones: 'hola' })).rejects.toMatchObject({ motivo: 'vacio' });
-    expect(almacen.gastadoHoy('u1')).toBe(500 + 4 * 400);
+    expect(almacen.gastadoHoy('u1')).toBe(D(500, 400));
   });
 
   it('con un modelo local no hace falta poder contar', async () => {
@@ -463,7 +535,7 @@ describe('generarTextoEnVivo con presupuesto', () => {
     const vistos: string[] = [];
     const texto = await generarTextoEnVivo({ control: CONTROL, instrucciones: 'x'.repeat(2000), maximoTokens: 500 }, t => vistos.push(t));
     expect(texto).toBe('Hola');
-    expect(almacen.gastadoHoy('u1')).toBe(300 + 4 * 20);
+    expect(almacen.gastadoHoy('u1')).toBe(D(300, 20));
     expect(almacen.peticionesHoy('u1', 'plantilla')).toBe(1);
   });
 
@@ -473,7 +545,7 @@ describe('generarTextoEnVivo con presupuesto', () => {
       'data: [DONE]\n\n',
     ])) as typeof fetch;
     await generarTextoEnVivo({ control: CONTROL, instrucciones: 'x'.repeat(2000), maximoTokens: 500 }, () => {});
-    expect(almacen.gastadoHoy('u1')).toBe(1000 + 4 * 50);
+    expect(almacen.gastadoHoy('u1')).toBe(D(1000, 50));
   });
 
   it('si el flujo no se puede abrir y se cae a la de siempre, NO se cuenta dos veces', async () => {
@@ -488,7 +560,7 @@ describe('generarTextoEnVivo con presupuesto', () => {
       }), { status: 200 });
     }) as typeof fetch;
     await generarTextoEnVivo({ control: CONTROL, instrucciones: 'hola' }, () => {});
-    expect(almacen.gastadoHoy('u1')).toBe(100 + 4 * 10);
+    expect(almacen.gastadoHoy('u1')).toBe(D(100, 10));
     expect(almacen.peticionesHoy('u1', 'plantilla')).toBe(2); // la devuelta y la real: 2 peticiones apuntadas, un solo cobro
   });
 

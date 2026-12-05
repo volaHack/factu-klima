@@ -236,7 +236,6 @@ export async function ajustarConIA(
 
 /** Cuánto lleva gastado de IA el usuario (para el medidor). */
 export async function consultarUso(): Promise<{
-  usadoDia: number; topeDia: number; usadoMes: number; topeMes: number;
   porcentajeDia: number; porcentajeMes: number; reinicioDia?: string; reinicioMes?: string; apagada: boolean;
   /** Si el servidor tiene un modelo de IA configurado. */
   disponible: boolean;

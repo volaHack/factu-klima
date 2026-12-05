@@ -31,6 +31,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import OrbeK, { vueloK, type FaseOrbe } from '@/components/ui/OrbeK';
+import LimitesUso from '@/components/asistencia/LimitesUso';
 import { useToast } from '@/hooks/useToast';
 import {
   getClients, getCompanySettings, getInvoices, getProducts,
@@ -280,6 +281,8 @@ export default function AsistenciaPage() {
   const subidasRef = useRef<Map<string, string> | null>(null);
   /** La respuesta que está llegando ahora mismo, si hay alguna. */
   const [escribiendo, setEscribiendo] = useState<string | null>(null);
+  // Cuántas respuestas han terminado: «Límites de uso» se actualiza con cada una.
+  const [respuestas, setRespuestas] = useState(0);
   const preguntarRef = useRef<(p: string, porVoz?: boolean) => void>(() => {});
   const terminarVozRef = useRef<(enviar: boolean) => void>(() => {});
 
@@ -620,6 +623,7 @@ export default function AsistenciaPage() {
     } finally {
       setEscribiendo(null);
       setPensando(false);
+      setRespuestas(n => n + 1);
     }
   }, [mensajes, pensando, retrato, sesionActiva, refrescarDatos, llegaRespuesta]);
 
@@ -856,6 +860,7 @@ export default function AsistenciaPage() {
               {retrato ? `Conectado a tus datos · al día ${haceCuanto(actualizadoEn, ahora)}` : 'Cargando tus datos…'}
             </span>
           </div>
+          <LimitesUso refrescar={respuestas} />
           {!sinChat && (
             <button type="button" className="asis-boton-suave" onClick={nuevaConversacion}>
               <Plus size={15} /> <span className="asis-oculto-movil">Nueva</span>

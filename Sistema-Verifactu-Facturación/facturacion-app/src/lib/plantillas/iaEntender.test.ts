@@ -120,7 +120,7 @@ describe('entenderConIA', () => {
     expect(r.aplicables.map(p => p.clave)).toEqual(['cliente_nif']);
     expect(r.descartadas.map(d => d.razon)).toEqual(['el texto no tiene la forma de ese dato']);
     expect(r.conImagen).toBe(true);
-    expect(almacen.gastadoHoy('u1')).toBe(3000 + 4 * 120);
+    expect(almacen.gastadoHoy('u1')).toBe(3000 * 2 + 120 * 8); // tokens a la tarifa prudente (2 $ / 8 $ por millón), en micro-$
     expect(almacen.peticionesHoy('u1', 'plantilla')).toBe(1);
   });
 
