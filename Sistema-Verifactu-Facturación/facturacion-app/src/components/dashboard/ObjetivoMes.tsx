@@ -23,7 +23,11 @@ import { guardarObjetivo, leerImporte, leerObjetivo, progresoObjetivo } from '@/
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/useToast';
 
-export default function ObjetivoMes({ facturado, propuesto, hoy }: { facturado: number; propuesto: number | null; hoy: string }) {
+export default function ObjetivoMes({ facturado, propuesto, hoy, motivo = null }: {
+  facturado: number; propuesto: number | null; hoy: string;
+  /** De dónde sale la meta propuesta, si no es la media de los tres últimos meses («diciembre de 2025 más un 5 %»). */
+  motivo?: string | null;
+}) {
   const { error: toastError } = useToast();
   const campo = useId();
   // `undefined` mientras se averigua la cuenta: así no parpadea la propuesta.
@@ -115,7 +119,9 @@ export default function ObjetivoMes({ facturado, propuesto, hoy }: { facturado: 
         <div className="objetivo-propuesta">
           <p>
             {propuesto
-              ? <>Con lo que facturas, una meta razonable para este mes es <strong>{formatCurrency(propuesto)}</strong>: tu media de los tres últimos meses y un 10 % más.</>
+              ? motivo
+                ? <>Una meta razonable para este mes es <strong>{formatCurrency(propuesto)}</strong>: lo de {motivo}.</>
+                : <>Con lo que facturas, una meta razonable para este mes es <strong>{formatCurrency(propuesto)}</strong>: tu media de los tres últimos meses y un 10 % más.</>
               : 'Cuando lleves unos meses facturando te propondré una meta con tu media.'}
           </p>
           <div className="objetivo-propuesta-acciones">
