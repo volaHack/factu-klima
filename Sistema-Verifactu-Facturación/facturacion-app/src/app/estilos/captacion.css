@@ -1,0 +1,317 @@
+/* ==================================================================
+   PORTADA · CAPTACIÓN
+   El comprobador «¿Lo que usas hoy cumple?», la barra de abajo del
+   móvil y el enlace a /info del cierre. Misma familia de color que el
+   resto de la portada (papel · vino · rosa): el veredicto no se pinta
+   en semáforo, se distingue por el sello.
+   ================================================================== */
+
+/* ------------------------------------------------------------------
+   El comprobador
+   ------------------------------------------------------------------ */
+.home-comprobador {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) var(--space-6) clamp(64px, 9vw, 112px);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-areas: "copy tarjeta" "datos tarjeta";
+  grid-template-rows: auto 1fr;
+  column-gap: clamp(32px, 6vw, 88px);
+  align-items: start;
+  scroll-margin-top: 80px;
+}
+.home-comprobador-copy { grid-area: copy; }
+.home-comprobador .comprobador-tarjeta { grid-area: tarjeta; }
+.home-comprobador .home-comprobador-datos { grid-area: datos; }
+.home-comprobador-eyebrow {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-500);
+}
+.home-comprobador-datos {
+  margin: var(--space-8) 0 0;
+  display: grid;
+  gap: var(--space-5);
+  border-top: 1px solid var(--border-color);
+  padding-top: var(--space-6);
+}
+.home-comprobador-datos div { display: grid; gap: var(--space-1); }
+.home-comprobador-datos dt {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.home-comprobador-datos dd { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.55; }
+
+.comprobador-tarjeta {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-2xl);
+  padding: clamp(24px, 4vw, 40px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 24px 48px -32px rgba(58, 20, 32, 0.35);
+  overflow: hidden;
+}
+.comprobador-barra {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--accent-50);
+}
+.comprobador-barra span {
+  display: block;
+  height: 100%;
+  background: var(--accent-500);
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-settle);
+}
+
+.comprobador-contador {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+}
+.comprobador-pregunta {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+.comprobador-pregunta:focus { outline: none; }
+.comprobador-pregunta:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 4px; border-radius: 4px; }
+.comprobador-ayuda { margin: 0 0 var(--space-6); font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.55; }
+
+.comprobador-opciones { display: grid; gap: var(--space-3); }
+.comprobador-opcion {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 18px;
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 550;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 120ms ease;
+}
+.comprobador-opcion svg { flex: none; color: var(--accent-500); transition: transform 200ms var(--ease-settle); }
+.comprobador-opcion:hover { border-color: var(--accent-400); background: var(--accent-50); }
+.comprobador-opcion:hover svg { transform: translateX(3px); }
+.comprobador-opcion:active { transform: scale(0.985); }
+.comprobador-opcion:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; }
+
+.comprobador-atras {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-5);
+  padding: 6px 2px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.comprobador-atras:hover { color: var(--accent-600); }
+.comprobador-atras:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; border-radius: 4px; }
+
+/* El veredicto */
+.comprobador-sello {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  transform: rotate(-2.5deg);
+}
+[data-nivel="no-cumple"] .comprobador-sello { color: var(--text-inverse); background: var(--wine-600); border-color: var(--wine-600); }
+[data-nivel="riesgo"] .comprobador-sello { color: var(--accent-600); }
+[data-nivel="preguntar"] .comprobador-sello { color: var(--text-secondary); }
+[data-nivel="encaminado"] .comprobador-sello,
+[data-nivel="no-afecta"] .comprobador-sello { color: var(--accent-700); background: var(--accent-50); border-color: var(--accent-200); }
+
+.comprobador-texto { margin: 0 0 var(--space-5); font-size: var(--text-base); line-height: 1.65; color: var(--text-secondary); }
+.comprobador-pasos {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+  display: grid;
+  gap: var(--space-3);
+}
+.comprobador-pasos li {
+  counter-increment: paso;
+  position: relative;
+  padding-left: 34px;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.comprobador-pasos li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-600);
+  background: var(--accent-50);
+  border-radius: 50%;
+}
+.comprobador-multa {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border-left: 3px solid var(--wine-600);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.comprobador-multa strong { color: var(--text-primary); }
+.comprobador-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.comprobador-acciones .btn-primary { display: inline-flex; align-items: center; gap: 8px; }
+.comprobador-secundario {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-600);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.comprobador-secundario:hover { color: var(--accent-700); }
+
+.comprobador-nota {
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+}
+
+/* Cada pregunta y el veredicto entran desde la derecha; el sello cae. */
+@media (prefers-reduced-motion: no-preference) {
+  .comprobador-paso,
+  .comprobador-veredicto { animation: comprobador-entra 360ms var(--ease-settle) both; }
+  .comprobador-sello { animation: comprobador-sello 520ms var(--ease-spring) 120ms both; }
+}
+@keyframes comprobador-entra {
+  from { opacity: 0; transform: translateX(14px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes comprobador-sello {
+  from { opacity: 0; transform: scale(1.35) rotate(-9deg); }
+  to   { opacity: 1; transform: scale(1) rotate(-2.5deg); }
+}
+
+@media (max-width: 900px) {
+  .home-comprobador {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "tarjeta" "datos";
+    grid-template-rows: none;
+    row-gap: var(--space-6);
+  }
+  .home-comprobador-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+}
+@media (max-width: 520px) {
+  .home-comprobador { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .home-comprobador-datos { grid-template-columns: minmax(0, 1fr); }
+  .comprobador-acciones .btn-primary { width: 100%; justify-content: center; }
+}
+
+/* ------------------------------------------------------------------
+   El enlace a /info del cierre
+   ------------------------------------------------------------------ */
+.home-cierre-inner .home-cierre-info {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-sm);
+  color: rgba(251, 246, 242, 0.76);
+}
+.home-cierre-info a {
+  color: #f6b9cf;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.home-cierre-info a:hover { color: #fbf6f2; }
+
+/* ------------------------------------------------------------------
+   La barra de abajo del móvil
+   ------------------------------------------------------------------ */
+.barra-cta { display: none; }
+
+@media (max-width: 720px) {
+  .barra-cta {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 110;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    background: var(--wine-600);
+    border-radius: 999px;
+    box-shadow: 0 18px 36px -18px rgba(23, 15, 18, 0.6);
+    transform: translateY(calc(100% + 24px));
+    opacity: 0;
+    transition: transform 320ms var(--ease-settle), opacity 200ms ease;
+  }
+  .barra-cta.is-visible { transform: none; opacity: 1; }
+  .nav-abierta .barra-cta { display: none; }
+  .barra-cta-pri,
+  .barra-cta-sec {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 999px;
+    font-size: var(--text-sm);
+    font-weight: 650;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .barra-cta-pri { flex: 1.25; color: #fff; background: var(--accent-gradient); }
+  .barra-cta-sec { flex: 1; color: var(--text-inverse); padding: 0 12px; }
+  .barra-cta-pri:focus-visible,
+  .barra-cta-sec:focus-visible { outline: 2px solid #f6b9cf; outline-offset: 2px; }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .barra-cta { transition: opacity 120ms linear; transform: none; }
+}

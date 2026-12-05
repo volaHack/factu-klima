@@ -8,6 +8,7 @@ import { Mail, Lock, Eye, EyeOff, ShieldCheck, Loader2, RefreshCw, Percent, Truc
 import { createClient } from '@/lib/supabase/client';
 import { isSafeRedirectPath } from '@/lib/security';
 import { errorDeAcceso } from '@/lib/erroresDeAcceso';
+import { origenDeVisita } from '@/lib/captacion/origen';
 
 export default function LoginContent() {
   const router = useRouter();
@@ -151,9 +152,14 @@ export default function LoginContent() {
         return;
       }
 
+      // De dónde vino quien se registra (el `?origen=` del botón que pulsó,
+      // o la página de procedencia): se queda en los metadatos de la cuenta
+      // para saber qué canal trae altas de verdad. Ver lib/captacion/origen.ts.
+      const origen = origenDeVisita(window.location.href, document.referrer);
       const { error: signUpError } = await supabase.auth.signUp({
         email,
         password,
+        ...(origen ? { options: { data: { origen } } } : {}),
       });
 
       if (signUpError) {
