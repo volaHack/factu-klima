@@ -35,6 +35,7 @@ import {
   creditosDeUso, estimarEntrada, estimarSalida, liquidarGasto, mensajeDeCuota, reservarGasto, reservaDe, usoDeRespuesta,
   type ControlGasto, type UsoTokens,
 } from './presupuesto';
+import { maxPriceOpenRouter, microDe, peorTarifa, tarifaDe, type Tarifa } from './precios';
 
 export { FalloIA, type MotivoFalloIA };
 export type { ControlGasto };
@@ -165,8 +166,14 @@ export function limpiarRespuesta(texto: string): string {
     .trim();
 }
 
-/** El cuerpo que espera un servidor que hable como OpenAI. */
-export function cuerpoOpenAI(config: ConfiguracionIA, p: EnunciadoIA) {
+/**
+ * El cuerpo que espera un servidor que hable como OpenAI.
+ *
+ * `tope`: lo más que se acepta pagar por token (ver `precios.ts`). Con
+ * OpenRouter viaja como `provider.max_price`, y OpenRouter no puede mandar
+ * la petición a un proveedor más caro que eso.
+ */
+export function cuerpoOpenAI(config: ConfiguracionIA, p: EnunciadoIA, tope: Tarifa | null = null) {
   const contenido = p.imagenes?.length
     ? [
       { type: 'text', text: p.instrucciones },
@@ -199,7 +206,14 @@ export function cuerpoOpenAI(config: ConfiguracionIA, p: EnunciadoIA) {
     // siguiente de la lista dentro de la MISMA petición, sin reintentos
     // nuestros ni segundos de espera para quien pregunta.
     ...(/openrouter\.ai/.test(config.baseUrl)
-      ? { models: [...new Set([p.modelo ?? config.modelo, MODELO_RESERVA_OPENROUTER])] }
+      ? { models: modelosDeLaPeticion(config, p) }
+      : {}),
+    // NO COBRAR DE MÁS: el mismo modelo lo sirven proveedores a precios muy
+    // distintos (el nivel «priority» de Gemini Flash Lite cuesta 3,6 veces
+    // el «flex»). Con esto OpenRouter sólo elige entre los que no pasan del
+    // tope, y de ésos, el más barato primero.
+    ...(/openrouter\.ai/.test(config.baseUrl) && tope
+      ? { provider: { max_price: maxPriceOpenRouter(tope), sort: 'price' } }
       : {}),
     ...(p.json ? { response_format: { type: 'json_object' } } : {}),
   };
@@ -207,6 +221,12 @@ export function cuerpoOpenAI(config: ConfiguracionIA, p: EnunciadoIA) {
 
 /** A quién se pasa OpenRouter si el modelo principal no responde. */
 export const MODELO_RESERVA_OPENROUTER = 'google/gemini-3.5-flash-lite';
+
+/** Los modelos que pueden contestar una petición: el pedido y, en OpenRouter, el de reserva. */
+export function modelosDeLaPeticion(config: ConfiguracionIA, p: Pick<EnunciadoIA, 'modelo'>): string[] {
+  const principal = p.modelo ?? config.modelo;
+  return /openrouter\.ai/.test(config.baseUrl) ? [...new Set([principal, MODELO_RESERVA_OPENROUTER])] : [principal];
+}
 
 function cuerpoGemini(p: EnunciadoIA) {
   return {
@@ -272,6 +292,15 @@ export function esCuotaAgotada(detalle: string): boolean {
 }
 
 /**
+ * ¿Es el límite que pusimos NOSOTROS en OpenRouter? 402: sin saldo o el
+ * tope de la clave agotado; 403 con «budget»: un presupuesto de la
+ * organización. Repetir no sirve: hasta que se renueve o se suba, igual.
+ */
+export function esLimiteDeLaCuenta(estado: number, detalle: string): boolean {
+  return estado === 402 || (estado === 403 && /budget|limit|credit/i.test(detalle));
+}
+
+/**
  * Lo que se espera antes de cada reintento, en milisegundos.
  *
  * Creciente y corta: un 503 de «high demand» rara vez se despeja en un
@@ -285,15 +314,51 @@ export function esGratuita(config: ConfiguracionIA): boolean {
   return config.proveedor === 'local' && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(config.baseUrl);
 }
 
-/**
- * Lo más que puede costar esta petición, en créditos: lo que entra más lo
- * máximo que puede contestar. Es lo que se reserva antes de llamar.
- */
-export function costeReservado(p: EnunciadoIA, config: ConfiguracionIA): number {
+/** Cuánto se reserva antes de llamar y a qué precio se cobra si el proveedor no dice el suyo. */
+export interface PlanDeGasto {
+  /** El peor caso, en micro-$. */
+  reserva: number;
+  /** La tarifa del peor caso (la del modelo más caro que puede contestar, a su precio máximo). */
+  tarifa: Tarifa;
+  /** Lo más que se acepta pagar (`max_price`), o `null` si no se sabe. */
+  tope: Tarifa | null;
+}
+
+/** Lo que se le pide de verdad al modelo como máximo de salida. */
+function salidaMaxima(p: EnunciadoIA, config: ConfiguracionIA): number {
   // Gemini cuenta lo que piensa dentro del tope de salida y se le da holgura
   // (ver `cuerpoGemini`): hay que reservar lo que se le pide de verdad.
-  const salida = config.proveedor === 'gemini' ? Math.max(p.maximoTokens ?? 1024, 2048) : (p.maximoTokens ?? 1024);
-  return reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), salida);
+  return config.proveedor === 'gemini' ? Math.max(p.maximoTokens ?? 1024, 2048) : (p.maximoTokens ?? 1024);
+}
+
+/**
+ * Lo más que puede costar esta petición: lo que entra más lo máximo que
+ * puede contestar, al precio máximo del modelo más caro que puede
+ * contestarla. Es lo que se reserva antes de llamar.
+ */
+export async function costeReservado(p: EnunciadoIA, config: ConfiguracionIA): Promise<PlanDeGasto> {
+  const servidor = { baseUrl: config.baseUrl, proveedor: config.proveedor, gratuito: esGratuita(config) };
+  const tarifas = await Promise.all(modelosDeLaPeticion(config, p).map(m => tarifaDe(m, servidor)));
+  const { reserva: tarifa, tope } = peorTarifa(tarifas);
+  return {
+    reserva: reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), salidaMaxima(p, config), tarifa),
+    tarifa,
+    tope,
+  };
+}
+
+/**
+ * Lo que suele costar una pregunta a la Asistencia con el modelo de ahora
+ * (micro-$): unos 6.000 tokens de contexto y una respuesta de 350, al
+ * precio de referencia. Para decirle al usuario cuántas le quedan cuando
+ * aún no hay bastantes suyas para sacar la media.
+ */
+export async function costeTipicoPregunta(): Promise<number | null> {
+  const config = configuracionIA();
+  if (!config) return null;
+  const t = await tarifaDe(config.modelo, { baseUrl: config.baseUrl, proveedor: config.proveedor, gratuito: esGratuita(config) });
+  const coste = microDe({ entrada: 6_000, salida: 350 }, t.referencia);
+  return coste > 0 ? Math.ceil(coste * 1.2) : null;
 }
 
 /** El texto que venga, del proveedor que sea, ya limpio, con el gasto apuntado. */
@@ -303,14 +368,16 @@ export async function generarTexto(p: PeticionIA): Promise<string> {
 
   // RESERVAR ANTES, LIQUIDAR DESPUÉS (ver `presupuesto.ts`). Si no hay sitio
   // en el presupuesto, aquí se acaba: no se llama al modelo.
-  const reserva = await reservarGasto(p.control, costeReservado(p, config), { gratuito: esGratuita(config) });
+  const plan = await costeReservado(p, config);
+  const reserva = await reservarGasto(p.control, plan.reserva, { gratuito: esGratuita(config) });
   try {
-    const { texto, uso } = await llamarProveedor(config, p);
-    // Lo gastado de verdad si el proveedor lo dice; si no, lo estimado por
-    // lo que entró y lo que salió (nunca cero: sería gasto gratis).
+    const { texto, uso } = await llamarProveedor(config, p, plan.tope);
+    // Lo cobrado de verdad si el proveedor lo dice (OpenRouter siempre); si
+    // no, lo estimado por lo que entró y salió al precio máximo (nunca cero).
     await liquidarGasto(reserva, uso
-      ? creditosDeUso(uso)
-      : reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), estimarSalida(texto)));
+      ? creditosDeUso(uso, plan.tarifa)
+      : reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), estimarSalida(texto), plan.tarifa),
+    uso?.modelo ?? p.modelo ?? config.modelo);
     if (!texto) throw new FalloIA('vacio');
     return texto;
   } catch (err) {
@@ -322,7 +389,7 @@ export async function generarTexto(p: PeticionIA): Promise<string> {
   }
 }
 
-async function llamarProveedor(config: ConfiguracionIA, p: PeticionIA): Promise<{ texto: string; uso: UsoTokens | null }> {
+async function llamarProveedor(config: ConfiguracionIA, p: PeticionIA, tope: Tarifa | null): Promise<{ texto: string; uso: UsoTokens | null }> {
 
   const esGemini = config.proveedor === 'gemini';
   const url = esGemini
@@ -355,7 +422,7 @@ async function llamarProveedor(config: ConfiguracionIA, p: PeticionIA): Promise<
           'Content-Type': 'application/json',
           ...(config.clave && !esGemini ? { Authorization: `Bearer ${config.clave}` } : {}),
         },
-        body: JSON.stringify(esGemini ? cuerpoGemini(p) : cuerpoOpenAI(config, p)),
+        body: JSON.stringify(esGemini ? cuerpoGemini(p) : cuerpoOpenAI(config, p, tope)),
         signal: AbortSignal.timeout(p.tiempoLimiteMs ?? 20_000),
       });
     } catch (err) {
@@ -381,8 +448,8 @@ async function llamarProveedor(config: ConfiguracionIA, p: PeticionIA): Promise<
 
     if (!respuesta.ok) {
       const detalle = await respuesta.text().catch(() => '');
-      if (respuesta.status === 429 && esCuotaAgotada(detalle)) {
-        throw new FalloIA('sin-cuota', `429 ${detalle.slice(0, 500)}`);
+      if ((respuesta.status === 429 && esCuotaAgotada(detalle)) || esLimiteDeLaCuenta(respuesta.status, detalle)) {
+        throw new FalloIA('sin-cuota', `${respuesta.status} ${detalle.slice(0, 500)}`);
       }
       ultimoFallo = new FalloIA('rechazado', `${respuesta.status} ${detalle.slice(0, 500)}`);
       if (intento < intentos && mereceOtroIntento(respuesta.status)) continue;

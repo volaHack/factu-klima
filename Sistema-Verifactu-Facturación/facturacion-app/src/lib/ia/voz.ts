@@ -32,8 +32,9 @@
  */
 
 import {
-  ESPERAS_ENTRE_INTENTOS_MS, FalloIA, esCuotaAgotada, limpiarRespuesta, mereceOtroIntento,
+  ESPERAS_ENTRE_INTENTOS_MS, FalloIA, esCuotaAgotada, esLimiteDeLaCuenta, limpiarRespuesta, mereceOtroIntento,
 } from './cliente';
+import { maxPriceOpenRouter, peorTarifa, tarifaDe, type Tarifa } from './precios';
 import {
   creditosDeUso, estimarEntrada, liquidarGasto, reservarGasto, reservaDe, usoDeRespuesta,
   type ControlGasto, type UsoTokens,
@@ -128,7 +129,7 @@ const INSTRUCCION = [
   'Si no se oye a nadie hablar, devuelve exactamente: [silencio]',
 ].join(' ');
 
-export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string) {
+export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string, tope: Tarifa | null = null) {
   return {
     model: config.modelo,
     temperature: 0,
@@ -143,6 +144,8 @@ export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string)
     // Sólo en OpenRouter y sólo a los modelos que razonan: Gemini directo
     // rechaza los campos que no conoce, y GPT Audio no razona.
     ...(config.esOpenRouter && /^(google|qwen)\//.test(config.modelo) ? { reasoning: { enabled: false } } : {}),
+    // Lo mismo que en el texto: ningún proveedor por encima del precio máximo.
+    ...(config.esOpenRouter && tope ? { provider: { max_price: maxPriceOpenRouter(tope), sort: 'price' } } : {}),
   };
 }
 
@@ -160,17 +163,23 @@ export async function transcribir(wavBase64: string, control: ControlGasto): Pro
   // Se reserva UNA vez, aunque se pruebe más de un modelo: sólo cuesta el
   // que contesta. El audio es lo que más pesa (unos 32 tokens por segundo).
   const entrada = estimarEntrada({ instrucciones: INSTRUCCION, audioBase64: wavBase64 });
-  const reserva = await reservarGasto(control, reservaDe(entrada, SALIDA_MAXIMA_VOZ));
+  // El peor caso es el modelo más caro de la lista, a su precio máximo (el
+  // audio se paga al precio de audio si es más caro: ver `precios.ts`).
+  const modelos = config.modelos ?? [config.modelo];
+  const servidor = { baseUrl: config.baseUrl, proveedor: config.esOpenRouter || !/generativelanguage/.test(config.baseUrl) ? 'local' as const : 'gemini' as const };
+  const tarifas = await Promise.all(modelos.map(m => tarifaDe(m, servidor)));
+  const { reserva: tarifa } = peorTarifa(tarifas);
+  const reserva = await reservarGasto(control, reservaDe(entrada, SALIDA_MAXIMA_VOZ, tarifa));
 
   // Un modelo tras otro. Sin saldo o sin cuota no se sigue probando: el
   // siguiente va con la misma cuenta y fallaría igual.
   let ultimo: FalloIA | null = null;
-  for (const modelo of config.modelos ?? [config.modelo]) {
+  for (const [k, modelo] of modelos.entries()) {
     try {
-      const { texto, uso } = await transcribirCon({ ...config, modelo }, wavBase64);
+      const { texto, uso } = await transcribirCon({ ...config, modelo }, wavBase64, tarifas[k]?.tope ?? null);
       // Lo gastado de verdad si el proveedor lo dice; si no, lo reservado
       // (el audio ya está contado, y la respuesta es de pocas palabras).
-      await liquidarGasto(reserva, uso ? creditosDeUso(uso) : null);
+      await liquidarGasto(reserva, uso ? creditosDeUso(uso, tarifa) : null, uso?.modelo ?? modelo);
       return texto;
     } catch (err) {
       const fallo = err instanceof FalloIA ? err : new FalloIA('rechazado', String(err));
@@ -187,7 +196,7 @@ export async function transcribir(wavBase64: string, control: ControlGasto): Pro
   throw ultimo ?? new FalloIA('vacio');
 }
 
-async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Promise<{ texto: string; uso: UsoTokens | null }> {
+async function transcribirCon(config: ConfiguracionVoz, wavBase64: string, tope: Tarifa | null): Promise<{ texto: string; uso: UsoTokens | null }> {
   // Los mismos reintentos que la IA principal: un 503 «mucha demanda» de
   // Gemini salió en la primera prueba de esto y al repetir, pasó.
   let respuesta: Response | null = null;
@@ -200,7 +209,7 @@ async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Prom
           'Content-Type': 'application/json',
           ...(config.clave ? { Authorization: `Bearer ${config.clave}` } : {}),
         },
-        body: JSON.stringify(cuerpoTranscripcion(config, wavBase64)),
+        body: JSON.stringify(cuerpoTranscripcion(config, wavBase64, tope)),
         signal: AbortSignal.timeout(40_000),
       });
     } catch (err) {
@@ -210,7 +219,7 @@ async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Prom
     if (respuesta.ok) break;
     const detalle = await respuesta.text().catch(() => '');
     // 402 es «sin saldo» en OpenRouter: tan definitivo como un cupo agotado.
-    if (respuesta.status === 402 || (respuesta.status === 429 && esCuotaAgotada(detalle))) {
+    if (esLimiteDeLaCuenta(respuesta.status, detalle) || (respuesta.status === 429 && esCuotaAgotada(detalle))) {
       throw new FalloIA('sin-cuota', `${respuesta.status} ${detalle.slice(0, 500)}`);
     }
     if (intento < ESPERAS_ENTRE_INTENTOS_MS.length && mereceOtroIntento(respuesta.status)) continue;

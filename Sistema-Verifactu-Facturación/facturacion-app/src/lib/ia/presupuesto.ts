@@ -1,51 +1,43 @@
 /**
- * CUÁNTO PUEDE GASTAR CADA USUARIO DE IA
+ * CUÁNTO PUEDE GASTAR CADA USUARIO DE IA (EN DINERO DE VERDAD)
  *
- * La IA la pagamos nosotros, por token. Un límite de «peticiones por hora»
- * no protege lo que cuesta: una pregunta con 60.000 caracteres de contexto
- * vale cien veces más que una de tres líneas, y un bucle en el navegador de
- * alguien lanza mil. Esto es lo que hacen los servicios que revenden IA:
+ * La IA la pagamos nosotros, a OpenRouter, por token y a un precio que
+ * cambia con el modelo y con el proveedor que lo sirva. Por eso aquí todo
+ * se cuenta en lo que se paga: MILLONÉSIMAS DE DÓLAR (micro-$; 1 $ =
+ * 1.000.000). Donde el código dice «créditos», son micro-$.
  *
- *  1. UN PRESUPUESTO POR USUARIO, por día y por mes, en «créditos»: tokens
- *     ponderados, donde un token de salida cuenta como cuatro de entrada
- *     porque cuesta eso. Los topes dependen del plan contratado.
- *  2. RESERVAR ANTES, LIQUIDAR DESPUÉS. Antes de llamar al modelo se
- *     reserva el peor caso (lo que entra más lo máximo que puede contestar);
- *     si no cabe, no se llama. Al volver se ajusta al consumo REAL que
- *     informa el proveedor. Reservar antes es lo que impide que diez
- *     peticiones simultáneas se cuelen por la misma rendija (la comprobación
- *     y la reserva son una sola operación atómica en la base de datos).
+ *  1. UN PRESUPUESTO POR USUARIO, por día y por mes, en dólares, según el
+ *     plan. Cambiar a un modelo más caro gasta el cupo antes; a uno más
+ *     barato, después: el cupo es lo que cuesta, no lo que se pregunta.
+ *  2. RESERVAR ANTES, LIQUIDAR DESPUÉS. Antes de llamar se reserva el peor
+ *     caso al precio MÁXIMO que se le permite a OpenRouter (`precios.ts`);
+ *     si no cabe, no se llama. Al volver se cobra lo que OpenRouter dice
+ *     que costó (`usage.cost`). La comprobación y la reserva son una sola
+ *     operación atómica en la base de datos (migración 086).
  *  3. UN TOPE POR PETICIÓN: una sola no puede comerse un día entero.
- *  4. UN TOPE POR FUNCIÓN: tantas lecturas de plantilla al día, sobren
- *     créditos o no. Es lo que frena un bucle.
- *  5. UN CORTAFUEGOS GLOBAL: un tope de gasto de TODOS los usuarios por día
+ *  4. UN TOPE POR FUNCIÓN: tantas lecturas de plantilla al día, sobre
+ *     dinero o no. Es lo que frena un bucle.
+ *  5. UN CORTAFUEGOS GLOBAL por día y por mes (todos los usuarios juntos),
  *     y un interruptor (`IA_APAGADA=1`) que apaga la IA entera al instante.
+ *  6. Y FUERA DE AQUÍ, el último seguro: el límite de la clave en OpenRouter
+ *     (ver el panel de administración, pestaña «Coste real»).
  *
- * FALLA CERRADO
- * -------------
- * Si no se puede comprobar el presupuesto (la base de datos no contesta, no
- * hay clave de servicio), un modelo de pago NO se llama. Lo contrario es lo
- * que hace `checkRateLimit`, y está bien para un límite de peticiones; para
- * dinero no: justo cuando algo falla es cuando más puede gastarse. Un modelo
- * local, que no cuesta nada, sí sigue funcionando.
+ * FALLA CERRADO: si no se puede comprobar el presupuesto, un modelo de pago
+ * NO se llama. Un modelo local, que no cuesta nada, sí.
  *
- * LO QUE NO ESTÁ AQUÍ
- * -------------------
- * La base de datos sólo cuenta y decide con los topes que se le dicen
- * (migración 084). Los topes viven en este fichero, así que cambiar uno no
- * toca la base de datos.
- *
- * LOS NÚMEROS SON PUNTO DE PARTIDA
- * --------------------------------
- * Están pensados para que el peor mes de un usuario cueste unos pocos euros
- * frente a una cuota de 29-119 €. Lo que cuesta de verdad un crédito depende
- * del modelo y del precio del proveedor, que cambian: contrástalos con la
- * factura real y, si hace falta, escala todos a la vez con `IA_FACTOR_TOPES`.
+ * LOS NÚMEROS
+ * -----------
+ * Pensados para que el peor mes de un usuario cueste como mucho un 3-4 %
+ * de su cuota (29-119 €/mes) y para que nadie que use el programa con
+ * normalidad lo toque: con el modelo actual una pregunta a la Asistencia
+ * cuesta en torno a una décima de céntimo, así que el plan Básico da para
+ * cientos al mes. Se escalan todos a la vez con `IA_FACTOR_TOPES`.
  */
 
 import type { PlanId } from '../plans';
 import { estadoEfectivo, type FilaSuscripcion } from '../suscripcion';
 import { FalloIA, type DetalleCuota } from './fallo';
+import { microDe, microDeDolares, type Tarifa } from './precios';
 
 // ============================================================
 // QUIÉN GASTA Y EN QUÉ
@@ -62,13 +54,13 @@ export interface ControlGasto {
 }
 
 // ============================================================
-// LOS TOPES
+// LOS TOPES (en micro-$)
 // ============================================================
 
-/** Un token de salida cuesta unas cuatro veces uno de entrada. */
-export const PESO_SALIDA = 4;
+/** Un dólar en micro-$. */
+export const USD = 1_000_000;
 
-/** Lo más que se acepta reservar para UNA petición (créditos). */
+/** Lo más que se acepta reservar para UNA petición: 0,15 $. */
 export const MAXIMO_CREDITOS_POR_PETICION = 150_000;
 
 export interface Topes {
@@ -76,22 +68,29 @@ export interface Topes {
   mes: number;
   /** Lo que gastan todos juntos en un día. */
   global: number;
+  /** Lo que gastan todos juntos en un mes. */
+  globalMes: number;
   /** Peticiones por día de cada función. */
   peticionesFuncionDia: Record<FuncionIA, number>;
 }
 
-type Nivel = PlanId | 'sin_plan';
+export type NivelIA = PlanId | 'sin_plan' | 'admin';
 
-/** Créditos por día y por mes de cada plan. Sin suscripción activa, sólo para probar. */
-const TOPES_POR_NIVEL: Record<Nivel, { dia: number; mes: number }> = {
-  sin_plan: { dia: 100_000, mes: 400_000 },
-  tpv: { dia: 400_000, mes: 2_000_000 },
-  basico: { dia: 600_000, mes: 3_000_000 },
-  pro: { dia: 1_200_000, mes: 6_000_000 },
-  sin_limite: { dia: 3_000_000, mes: 15_000_000 },
+/**
+ * Dólares por día y por mes de cada plan. El día deja gastar de una vez
+ * una quinta parte del mes: un día de mucho trabajo cabe, un bucle no.
+ * La administración usa el programa para probarlo todo: el cupo más alto.
+ */
+export const TOPES_USD_POR_NIVEL: Record<NivelIA, { dia: number; mes: number }> = {
+  sin_plan: { dia: 0.10, mes: 0.30 },
+  tpv: { dia: 0.20, mes: 1.00 },
+  basico: { dia: 0.30, mes: 1.50 },
+  pro: { dia: 0.50, mes: 2.50 },
+  sin_limite: { dia: 0.80, mes: 4.00 },
+  admin: { dia: 2.00, mes: 10.00 },
 };
 
-const PETICIONES_POR_FUNCION_DIA: Record<FuncionIA, number> = {
+export const PETICIONES_POR_FUNCION_DIA: Record<FuncionIA, number> = {
   ayuda: 200,
   ticket: 100,
   voz: 100,
@@ -99,25 +98,32 @@ const PETICIONES_POR_FUNCION_DIA: Record<FuncionIA, number> = {
   plantilla_ajuste: 24,
 };
 
-/** Todos los usuarios juntos, por día. */
-export const TOPE_GLOBAL_DIA_DEFECTO = 40_000_000;
+/** Todos los usuarios juntos: 10 $ al día y 150 $ al mes, salvo que se diga otra cosa. */
+export const TOPE_GLOBAL_DIA_USD = 10;
+export const TOPE_GLOBAL_MES_USD = 150;
 
 function numeroDeEntorno(valor: string | undefined): number | null {
   const n = Number((valor ?? '').trim());
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+export function nivelDe(estado: { activa: boolean; planId: PlanId | null }, esAdmin = false): NivelIA {
+  if (esAdmin) return 'admin';
+  return estado.activa && estado.planId ? estado.planId : 'sin_plan';
+}
+
 export function topesPara(
   estado: { activa: boolean; planId: PlanId | null },
   env: Record<string, string | undefined> = process.env,
+  esAdmin = false,
 ): Topes {
-  const nivel: Nivel = estado.activa && estado.planId ? estado.planId : 'sin_plan';
-  const base = TOPES_POR_NIVEL[nivel] ?? TOPES_POR_NIVEL.sin_plan;
+  const base = TOPES_USD_POR_NIVEL[nivelDe(estado, esAdmin)] ?? TOPES_USD_POR_NIVEL.sin_plan;
   const factor = numeroDeEntorno(env.IA_FACTOR_TOPES) ?? 1;
   return {
-    dia: Math.floor(base.dia * factor),
-    mes: Math.floor(base.mes * factor),
-    global: Math.floor(numeroDeEntorno(env.IA_TOPE_GLOBAL_DIA) ?? TOPE_GLOBAL_DIA_DEFECTO),
+    dia: Math.floor(base.dia * factor * USD),
+    mes: Math.floor(base.mes * factor * USD),
+    global: Math.floor((numeroDeEntorno(env.IA_TOPE_GLOBAL_DIA_USD) ?? TOPE_GLOBAL_DIA_USD) * USD),
+    globalMes: Math.floor((numeroDeEntorno(env.IA_TOPE_GLOBAL_MES_USD) ?? TOPE_GLOBAL_MES_USD) * USD),
     peticionesFuncionDia: { ...PETICIONES_POR_FUNCION_DIA },
   };
 }
@@ -168,19 +174,25 @@ export function estimarEntrada(x: {
   return texto + imagenes + audio;
 }
 
-/** El peor caso de una petición: todo lo que entra más lo máximo que puede contestar. */
-export function reservaDe(entrada: number, salidaMaxima: number): number {
-  return Math.ceil(entrada + PESO_SALIDA * salidaMaxima);
+/** El peor caso de una petición, en micro-$: todo lo que entra más lo máximo que puede contestar, al precio máximo. */
+export function reservaDe(entrada: number, salidaMaxima: number, tarifa: Tarifa): number {
+  return microDe({ entrada, salida: salidaMaxima }, tarifa);
 }
 
 export interface UsoTokens {
   entrada: number;
   /** Incluye lo que el modelo piensa: se cobra como salida. */
   salida: number;
+  /** Lo que el proveedor dice que ha costado, en DÓLARES (OpenRouter: `usage.cost`). */
+  coste?: number;
+  /** El modelo que contestó de verdad (si saltó el de reserva, ése). */
+  modelo?: string;
 }
 
-export function creditosDeUso(uso: UsoTokens): number {
-  return Math.ceil(uso.entrada + PESO_SALIDA * uso.salida);
+/** Lo gastado, en micro-$: lo que dice el proveedor si lo dice; si no, los tokens a la tarifa. */
+export function creditosDeUso(uso: UsoTokens, tarifa: Tarifa): number {
+  if (typeof uso.coste === 'number' && Number.isFinite(uso.coste) && uso.coste >= 0) return microDeDolares(uso.coste);
+  return microDe(uso, tarifa);
 }
 
 const entero = (v: unknown): number | null =>
@@ -189,12 +201,14 @@ const entero = (v: unknown): number | null =>
 /**
  * Lo que el proveedor dice que ha gastado. Cada uno lo da a su manera:
  * Gemini en `usageMetadata` (y lo que PIENSA va aparte y se cobra como
- * salida); los compatibles con OpenAI en `usage`. `null` si no lo dice, y
- * entonces se liquida con lo estimado, no con cero.
+ * salida); los compatibles con OpenAI en `usage`, y OpenRouter añade el
+ * coste exacto (`usage.cost`, en dólares) y el modelo que contestó. `null`
+ * si no lo dice, y entonces se liquida con lo estimado, no con cero.
  */
 export function usoDeRespuesta(datos: unknown, proveedor: 'local' | 'gemini'): UsoTokens | null {
   const d = (datos ?? {}) as {
-    usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+    model?: unknown;
+    usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; cost?: unknown };
     usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown; thoughtsTokenCount?: unknown };
   };
   if (proveedor === 'gemini') {
@@ -206,7 +220,9 @@ export function usoDeRespuesta(datos: unknown, proveedor: 'local' | 'gemini'): U
   const entrada = entero(d.usage?.prompt_tokens);
   const salida = entero(d.usage?.completion_tokens);
   if (entrada === null || salida === null) return null;
-  return { entrada, salida };
+  const coste = typeof d.usage?.cost === 'number' && Number.isFinite(d.usage.cost) && d.usage.cost >= 0 ? d.usage.cost : undefined;
+  const modelo = typeof d.model === 'string' && d.model ? d.model.slice(0, 120) : undefined;
+  return { entrada, salida, ...(coste !== undefined ? { coste } : {}), ...(modelo ? { modelo } : {}) };
 }
 
 /** Lo que se estima de una respuesta que no dijo su consumo. */
@@ -229,43 +245,65 @@ export interface ResultadoReserva {
   reinicioMes?: string;
 }
 
+/** Peticiones y micro-$ de una función. */
+export interface UsoFuncion { p: number; m: number }
+
 export interface Consumo {
   usadoDia: number;
   usadoMes: number;
   reinicioDia?: string;
   reinicioMes?: string;
+  porFuncionHoy?: Partial<Record<string, UsoFuncion>>;
+  porFuncionMes?: Partial<Record<string, UsoFuncion>>;
+  /** Lo gastado cada día del mes (micro-$). */
+  serieMes?: { dia: string; micro: number }[];
 }
 
 export interface AlmacenPresupuesto {
-  topesDe(usuario: string): Promise<Topes>;
+  topesDe(usuario: string): Promise<Topes & { nivel?: NivelIA }>;
   reservar(a: { usuario: string; funcion: FuncionIA; creditos: number; topes: Topes }): Promise<ResultadoReserva>;
-  liquidar(a: { usuario: string; dia: string; funcion: FuncionIA; reservado: number; real: number }): Promise<void>;
+  liquidar(a: { usuario: string; dia: string; funcion: FuncionIA; modelo?: string; reservado: number; real: number }): Promise<void>;
   consumo(usuario: string): Promise<Consumo>;
 }
 
-/** El de verdad: las funciones de la migración 084, con la clave de servicio. */
+const deObjeto = (v: unknown): Partial<Record<string, UsoFuncion>> => {
+  if (!v || typeof v !== 'object') return {};
+  const salida: Partial<Record<string, UsoFuncion>> = {};
+  for (const [k, x] of Object.entries(v as Record<string, { p?: unknown; m?: unknown }>)) {
+    salida[k] = { p: Number(x?.p ?? 0) || 0, m: Number(x?.m ?? 0) || 0 };
+  }
+  return salida;
+};
+
+/** El de verdad: las funciones de la migración 086, con la clave de servicio. */
 export function almacenSupabase(): AlmacenPresupuesto {
   const servicio = async () => (await import('@/lib/supabase/servicio')).supabaseServicio();
   return {
     async topesDe(usuario) {
       const db = await servicio();
-      const { data, error } = await db
-        .from('suscripciones')
-        .select('origen, plan_id, estado, cortesia_hasta, periodo_fin, cancela_al_final')
-        .eq('user_id', usuario)
-        .maybeSingle();
-      if (error) throw new Error(`suscripcion: ${error.message}`);
-      return topesPara(estadoEfectivo((data as FilaSuscripcion | null) ?? null));
+      const [sus, adm] = await Promise.all([
+        db.from('suscripciones')
+          .select('origen, plan_id, estado, cortesia_hasta, periodo_fin, cancela_al_final')
+          .eq('user_id', usuario)
+          .maybeSingle(),
+        db.from('administradores').select('user_id').eq('user_id', usuario).maybeSingle(),
+      ]);
+      if (sus.error) throw new Error(`suscripcion: ${sus.error.message}`);
+      const estado = estadoEfectivo((sus.data as FilaSuscripcion | null) ?? null);
+      // Si no se puede saber si es admin, se le trata como a cualquiera (el lado prudente).
+      const esAdmin = !adm.error && !!adm.data;
+      return { ...topesPara(estado, process.env, esAdmin), nivel: nivelDe(estado, esAdmin) };
     },
     async reservar({ usuario, funcion, creditos, topes }) {
       const db = await servicio();
-      const { data, error } = await db.rpc('fn_ia_reservar', {
+      const { data, error } = await db.rpc('fn_ia_gasto_reservar', {
         p_user: usuario,
         p_funcion: funcion,
-        p_creditos: creditos,
+        p_micro: creditos,
         p_tope_dia: topes.dia,
         p_tope_mes: topes.mes,
-        p_tope_global: topes.global,
+        p_tope_global_dia: topes.global,
+        p_tope_global_mes: topes.globalMes,
         p_tope_funcion_dia: topes.peticionesFuncionDia[funcion],
       });
       if (error || !data) throw new Error(`reservar: ${error?.message ?? 'sin respuesta'}`);
@@ -280,16 +318,16 @@ export function almacenSupabase(): AlmacenPresupuesto {
         reinicioMes: r.reinicio_mes ? String(r.reinicio_mes) : undefined,
       };
     },
-    async liquidar({ usuario, dia, funcion, reservado, real }) {
+    async liquidar({ usuario, dia, funcion, modelo, reservado, real }) {
       const db = await servicio();
-      const { error } = await db.rpc('fn_ia_liquidar', {
-        p_user: usuario, p_dia: dia, p_funcion: funcion, p_reservado: reservado, p_real: real,
+      const { error } = await db.rpc('fn_ia_gasto_liquidar', {
+        p_user: usuario, p_dia: dia, p_funcion: funcion, p_modelo: modelo ?? '', p_reservado: reservado, p_real: real,
       });
       if (error) throw new Error(`liquidar: ${error.message}`);
     },
     async consumo(usuario) {
       const db = await servicio();
-      const { data, error } = await db.rpc('fn_ia_consumo', { p_user: usuario });
+      const { data, error } = await db.rpc('fn_ia_gasto_consumo', { p_user: usuario });
       if (error || !data) throw new Error(`consumo: ${error?.message ?? 'sin respuesta'}`);
       const r = data as Record<string, unknown>;
       return {
@@ -297,6 +335,11 @@ export function almacenSupabase(): AlmacenPresupuesto {
         usadoMes: Number(r.usado_mes ?? 0),
         reinicioDia: r.reinicio_dia ? String(r.reinicio_dia) : undefined,
         reinicioMes: r.reinicio_mes ? String(r.reinicio_mes) : undefined,
+        porFuncionHoy: deObjeto(r.por_funcion_hoy),
+        porFuncionMes: deObjeto(r.por_funcion_mes),
+        serieMes: Array.isArray(r.serie_mes)
+          ? (r.serie_mes as { dia?: unknown; micro?: unknown }[]).map(x => ({ dia: String(x.dia), micro: Number(x.micro ?? 0) || 0 }))
+          : [],
       };
     },
   };
@@ -341,9 +384,9 @@ export async function reservarGasto(
 
   if (iaApagada()) throw new FalloIA('ia-apagada', 'IA_APAGADA');
   if (!control.usuario) throw new FalloIA('presupuesto-no-disponible', 'sin usuario al que cargar el gasto');
-  if (!Number.isFinite(creditos) || creditos < 0) throw new FalloIA('peticion-excesiva', `créditos no válidos: ${creditos}`);
+  if (!Number.isFinite(creditos) || creditos < 0) throw new FalloIA('peticion-excesiva', `importe no válido: ${creditos}`);
   if (creditos > MAXIMO_CREDITOS_POR_PETICION) {
-    throw new FalloIA('peticion-excesiva', `reserva de ${creditos} créditos, máximo ${MAXIMO_CREDITOS_POR_PETICION}`);
+    throw new FalloIA('peticion-excesiva', `reserva de ${creditos} micro-$, máximo ${MAXIMO_CREDITOS_POR_PETICION}`);
   }
   if (sinControlEnDesarrollo()) return sinReserva;
 
@@ -375,18 +418,19 @@ export async function reservarGasto(
 }
 
 /**
- * Ajusta lo reservado a lo gastado de verdad. `real = 0` devuelve todo (la
- * petición falló y no costó nada); `real = null` deja lo reservado entero.
- * Nunca lanza: si no se puede liquidar queda cobrado el peor caso, que es
- * el lado seguro.
+ * Ajusta lo reservado a lo gastado de verdad, y lo apunta al modelo que
+ * contestó. `real = 0` devuelve todo (la petición falló y no costó nada);
+ * `real = null` deja lo reservado entero. Nunca lanza: si no se puede
+ * liquidar queda cobrado el peor caso, que es el lado seguro.
  */
-export async function liquidarGasto(reserva: Reserva | null, real: number | null): Promise<void> {
+export async function liquidarGasto(reserva: Reserva | null, real: number | null, modelo?: string): Promise<void> {
   if (!reserva || reserva.dia === null || real === null) return;
   const gastado = Math.max(0, Math.ceil(real));
-  if (gastado === reserva.reservado) return;
+  // Igual que lo reservado y sin modelo que apuntar: no hay nada que cambiar.
+  if (gastado === reserva.reservado && (!modelo || gastado === 0)) return;
   try {
     await almacen().liquidar({
-      usuario: reserva.usuario, dia: reserva.dia, funcion: reserva.funcion, reservado: reserva.reservado, real: gastado,
+      usuario: reserva.usuario, dia: reserva.dia, funcion: reserva.funcion, modelo, reservado: reserva.reservado, real: gastado,
     });
   } catch (err) {
     console.error('[ia/presupuesto] no se ha podido liquidar:', err instanceof Error ? err.message : err);
@@ -428,7 +472,11 @@ export function mensajeDeCuota(cuota: DetalleCuota | undefined): string {
 }
 
 // ============================================================
-// EL MEDIDOR (lo que ve el usuario)
+// EL MEDIDOR (lo que ve el usuario en «Límites de uso»)
+//
+// Al usuario se le enseñan PORCENTAJES, cuándo se renueva cada cupo,
+// cuántas veces ha usado cada función y cuántas preguntas le quedan, más
+// o menos. Nunca dólares ni lo que cuesta el modelo: eso es cosa nuestra.
 // ============================================================
 
 export interface MedidorIA {
@@ -442,12 +490,49 @@ export interface MedidorIA {
   reinicioDia?: string;
   reinicioMes?: string;
   apagada: boolean;
+  nivel?: NivelIA;
+  funciones: { funcion: FuncionIA; nombre: string; hoy: number; tope: number; mes: number }[];
+  /** Cada día del mes, en % del cupo de un día. */
+  serieMes: { dia: string; porcentaje: number }[];
+  /** Coste medio de una pregunta de la Asistencia este mes (micro-$), si hay bastantes para fiarse. */
+  costeMedioPregunta: number | null;
 }
+
+/** Lo que se le enseña al usuario: lo mismo sin una sola cifra en dinero. */
+export interface MedidorPublico {
+  porcentajeDia: number;
+  porcentajeMes: number;
+  reinicioDia?: string;
+  reinicioMes?: string;
+  apagada: boolean;
+  plan: string;
+  funciones: { funcion: FuncionIA; nombre: string; hoy: number; tope: number; mes: number }[];
+  serieMes: { dia: string; porcentaje: number }[];
+  /** Preguntas a la Asistencia que caben, más o menos, en lo que queda (hoy y este mes). */
+  quedanHoy: number | null;
+  quedanMes: number | null;
+}
+
+const NOMBRE_CORTO: Record<FuncionIA, string> = {
+  ayuda: 'Asistencia',
+  ticket: 'Lectura de tickets',
+  voz: 'Notas de voz',
+  plantilla: 'Reconocer plantillas',
+  plantilla_ajuste: 'Ajustar plantillas',
+};
+
+const NOMBRE_NIVEL: Record<NivelIA, string> = {
+  sin_plan: 'Prueba', tpv: 'TPV', basico: 'Básico', pro: 'Pro', sin_limite: 'Sin límite', admin: 'Administración',
+};
+
+const pct = (usado: number, tope: number) => (tope > 0 ? Math.min(100, Math.round((usado / tope) * 100)) : 100);
 
 export async function medidorDe(usuario: string): Promise<MedidorIA> {
   const a = almacen();
   const [topes, consumo] = await Promise.all([a.topesDe(usuario), a.consumo(usuario)]);
-  const pct = (usado: number, tope: number) => (tope > 0 ? Math.min(100, Math.round((usado / tope) * 100)) : 100);
+  const hoy = consumo.porFuncionHoy ?? {};
+  const mes = consumo.porFuncionMes ?? {};
+  const ayudaMes = mes.ayuda;
   return {
     usadoDia: consumo.usadoDia,
     topeDia: topes.dia,
@@ -458,5 +543,37 @@ export async function medidorDe(usuario: string): Promise<MedidorIA> {
     reinicioDia: consumo.reinicioDia,
     reinicioMes: consumo.reinicioMes,
     apagada: iaApagada(),
+    nivel: topes.nivel,
+    funciones: FUNCIONES_IA.map(f => ({
+      funcion: f, nombre: NOMBRE_CORTO[f], hoy: hoy[f]?.p ?? 0, tope: topes.peticionesFuncionDia[f], mes: mes[f]?.p ?? 0,
+    })),
+    serieMes: (consumo.serieMes ?? []).map(d => ({ dia: d.dia, porcentaje: pct(d.micro, topes.dia) })),
+    costeMedioPregunta: ayudaMes && ayudaMes.p >= 3 && ayudaMes.m > 0 ? Math.ceil(ayudaMes.m / ayudaMes.p) : null,
+  };
+}
+
+/**
+ * Lo que se le enseña al usuario. `costeTipico`: lo que suele costar una
+ * pregunta con el modelo de ahora (micro-$), para cuando aún no hay
+ * bastantes preguntas suyas para sacar la media.
+ */
+export function medidorPublico(m: MedidorIA, costeTipico: number | null): MedidorPublico {
+  const coste = m.costeMedioPregunta ?? costeTipico;
+  const ayuda = m.funciones.find(f => f.funcion === 'ayuda');
+  const caben = (queda: number) => (coste && coste > 0 ? Math.max(0, Math.floor(queda / coste)) : null);
+  const porTopeHoy = ayuda ? Math.max(0, ayuda.tope - ayuda.hoy) : Infinity;
+  const hoy = caben(m.topeDia - m.usadoDia);
+  const mes = caben(m.topeMes - m.usadoMes);
+  return {
+    porcentajeDia: m.porcentajeDia,
+    porcentajeMes: m.porcentajeMes,
+    reinicioDia: m.reinicioDia,
+    reinicioMes: m.reinicioMes,
+    apagada: m.apagada,
+    plan: NOMBRE_NIVEL[m.nivel ?? 'sin_plan'],
+    funciones: m.funciones,
+    serieMes: m.serieMes,
+    quedanHoy: hoy === null ? null : Math.min(hoy, porTopeHoy, mes ?? Infinity),
+    quedanMes: mes,
   };
 }
