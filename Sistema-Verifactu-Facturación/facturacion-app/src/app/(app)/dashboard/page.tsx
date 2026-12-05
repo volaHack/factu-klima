@@ -44,8 +44,11 @@ import DeudoresHoy from '@/components/dashboard/DeudoresHoy';
 import ClientesFrios from '@/components/dashboard/ClientesFrios';
 import ObjetivoMes from '@/components/dashboard/ObjetivoMes';
 import { deudoresDe } from '@/lib/reclamar';
-import { clientesFrios } from '@/lib/clientesFrios';
 import { objetivoPropuesto } from '@/lib/objetivoMes';
+import { historicoParaPanel, NOMBRE_ORIGEN } from '@/lib/historico';
+import {
+  desdeParaPedidos, friosConHistorico, objetivoConHistorico, sumarHistoricoAMeses, topConHistorico, type HistoricoPanel,
+} from '@/lib/panelHistorico';
 import EsqueletoPanel, { EsqueletoAnalisis } from '@/components/dashboard/EsqueletoPanel';
 import NavegacionPanel, { type SeccionPanel } from '@/components/dashboard/NavegacionPanel';
 
@@ -114,6 +117,9 @@ export default function DashboardPage() {
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [extras, setExtras] = useState<Extras>(SIN_EXTRAS);
+  // El historial del programa anterior (ISECAN…): sin él, una empresa recién
+  // llegada veía el panel a cero aunque traiga años de ventas.
+  const [historico, setHistorico] = useState<HistoricoPanel | null>(null);
   // Cuándo se leyeron los datos por última vez: lo enseña la barra de
   // secciones, junto al botón de volver a leerlos.
   const [actualizado, setActualizado] = useState<Date | null>(null);
@@ -135,7 +141,7 @@ export default function DashboardPage() {
       const puestas = new Set(fichasVisibles(stg?.panel, stg?.modulos).map(f => f.id));
       const si = <T,>(ids: FichaId[], leer: () => Promise<T[]>) =>
         (ids.some(id => puestas.has(id)) ? leer().catch(() => [] as T[]) : Promise.resolve([] as T[]));
-      const [albaranes, gastos, obras, ordenes, lotes, fe, banco] = await Promise.all([
+      const [albaranes, gastos, obras, ordenes, lotes, fe, banco, hist] = await Promise.all([
         si(['albaranes_sin_facturar'], getAlbaranes),
         // Los gastos van siempre: «Para hoy» calcula con ellos el IVA del trimestre a presentar.
         getGastos().catch(() => [] as Gasto[]),
@@ -144,7 +150,9 @@ export default function DashboardPage() {
         si(['lotes_caducando'], getLotes),
         getFacturasElectronicas('recibida').catch(() => []),
         leerBanco(),
+        historicoParaPanel(desdeParaPedidos(hoyIso())).catch(() => null),
       ]);
+      setHistorico(hist);
       setExtras({
         documentos: invs, albaranes, gastos, obras, ordenes, lotes, banco,
         fe: fe.map(f => ({ id: f.id, sentido: f.sentido, estado: f.estado, numero: f.numero, nombreEmisor: f.nombreEmisor, total: f.total, fecha: f.fecha, vencimiento: f.vencimiento })),
@@ -208,12 +216,14 @@ export default function DashboardPage() {
 
       data.push({
         name: getShortMonthName(month),
+        clave: `${year}-${String(month + 1).padStart(2, '0')}`,
         total: Number(realTotal.toFixed(2)),
         count: monthInvs.length,
       });
     }
-    return data;
-  }, [invoices]);
+    // Lo del programa anterior, sumado en su mes.
+    return sumarHistoricoAMeses(data, historico);
+  }, [invoices, historico]);
 
   // Reparto por estado: cada factura en un solo grupo, y vencida con la
   // misma regla que «Vencido sin cobrar» y «Para hoy».
@@ -256,6 +266,8 @@ export default function DashboardPage() {
       .sort((a, b) => b.total - a.total)
       .slice(0, 5);
   }, [invoices]);
+  // Con historial, los mejores clientes suman lo de antes y lo de ahora.
+  const topClientes = useMemo(() => topConHistorico(topClients, historico, clients), [topClients, historico, clients]);
 
   // Top products by sales volume
   const topProducts = useMemo(() => {
@@ -306,8 +318,17 @@ export default function DashboardPage() {
   // proponer. Todo sale de los documentos que ya se han leído.
   const fichas = useMemo(() => new Map(clients.map(c => [c.id, c])), [clients]);
   const deudores = useMemo(() => deudoresDe(invoices, hoyIso()), [invoices]);
-  const frios = useMemo(() => clientesFrios(extras.documentos, clients, hoyIso()), [extras.documentos, clients]);
-  const propuesto = useMemo(() => objetivoPropuesto(invoices, hoyIso()), [invoices]);
+  const enfrian = useMemo(() => friosConHistorico(extras.documentos, clients, historico, hoyIso()), [extras.documentos, clients, historico]);
+  const frios = enfrian.frios;
+  const meta = useMemo(
+    () => objetivoConHistorico(invoices, historico, hoyIso(), objetivoPropuesto(invoices, hoyIso())),
+    [invoices, historico],
+  );
+  const propuesto = meta.objetivo;
+  // «ISECAN hasta el 21 de octubre»: lo que se dice junto a lo que suma el historial.
+  const delHistorico = historico?.hasta
+    ? `${NOMBRE_ORIGEN[historico.origen] ?? 'el programa anterior'} hasta el ${new Date(`${historico.hasta}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}`
+    : null;
 
   const sectorInfo = BUSINESS_SECTORS.find(s => s.value === settings?.sector) || BUSINESS_SECTORS[0];
 
@@ -431,7 +452,7 @@ export default function DashboardPage() {
         return (
           <ChartCard
             title="Evolución de facturación"
-            subtitle="Importe emitido en los últimos 12 meses"
+            subtitle={delHistorico ? `Últimos 12 meses · con lo de ${delHistorico}` : 'Importe emitido en los últimos 12 meses'}
             height={300}
             isEmpty={monthlyData.every(m => m.total === 0)}
             emptyLabel="Aún no has emitido ninguna factura"
@@ -514,9 +535,9 @@ export default function DashboardPage() {
         return (
           <ChartCard
             title="Clientes por facturación"
-            subtitle="Los cinco clientes con mayor volumen (€)"
-            height={altoRanking(topClients.length)}
-            isEmpty={topClients.length === 0}
+            subtitle={delHistorico ? `Los cinco con mayor volumen (€), con lo de ${delHistorico}` : 'Los cinco clientes con mayor volumen (€)'}
+            height={altoRanking(topClientes.length)}
+            isEmpty={topClientes.length === 0}
             emptyLabel="Todavía no hay facturación por cliente"
             emptyHint={<>Se calcula con las facturas emitidas, sin contar las anuladas.</>}
             tableColumns={[
@@ -524,9 +545,9 @@ export default function DashboardPage() {
               { key: 'count', label: 'Facturas', align: 'right' },
               { key: 'total', label: 'Facturado', align: 'right', format: (v: unknown) => formatCurrency(Number(v)) },
             ]}
-            tableRows={topClients}
+            tableRows={topClientes}
           >
-            <RankedBars data={topClients} />
+            <RankedBars data={topClientes} />
           </ChartCard>
         );
       case 'productos_top':
@@ -800,8 +821,8 @@ export default function DashboardPage() {
 
         {/* 4. ¿Llego a fin de mes, y a quién no he vuelto a ver? */}
         <div className="asesor-pareja">
-          <ObjetivoMes facturado={mes.total} propuesto={propuesto} hoy={hoy} />
-          <ClientesFrios frios={frios} clientes={fichas} remitente={remitente.nombre} />
+          <ObjetivoMes facturado={mes.total} propuesto={propuesto} hoy={hoy} motivo={meta.motivo} />
+          <ClientesFrios frios={frios} clientes={fichas} remitente={remitente.nombre} nota={enfrian.nota} />
         </div>
 
         {/* El resto, en el orden elegido: las grandes a todo el ancho de la

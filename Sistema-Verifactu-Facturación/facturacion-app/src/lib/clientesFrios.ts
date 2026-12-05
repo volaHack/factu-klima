@@ -54,21 +54,47 @@ function mediana(xs: number[]): number {
   return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
 }
 
+/** Un pedido de un cliente en un día: de Klima o del historial del programa anterior. */
+export interface DiaDePedido {
+  clienteId: string;
+  /** AAAA-MM-DD */
+  dia: string;
+  total: number;
+}
+
+/** Los pedidos de verdad de los documentos de Klima, uno por cliente y día. */
+export function diasDePedido(docs: readonly Invoice[]): DiaDePedido[] {
+  const out: DiaDePedido[] = [];
+  for (const d of docs) {
+    if (!d.clientId || d.sentido === 'compra' || d.posSessionId || d.cancelledAt) continue;
+    if (!QUE_CUENTA.has(d.tipo ?? 'factura') || NO_CUENTA.includes(d.status)) continue;
+    const dia = diaLocal(d.issueDate);
+    if (!dia) continue;
+    out.push({ clienteId: d.clientId, dia, total: d.total || 0 });
+  }
+  return out;
+}
+
 export function clientesFrios(docs: readonly Invoice[], clientes: readonly Client[], hoy: string): ClienteFrio[] {
+  return clientesFriosDeDias(diasDePedido(docs), clientes, hoy);
+}
+
+/**
+ * Lo mismo, sobre días de pedido sueltos: así cuentan juntos los de Klima y
+ * los del historial (ver `panelHistorico.ts`).
+ */
+export function clientesFriosDeDias(pedidos: readonly DiaDePedido[], clientes: readonly Client[], hoy: string): ClienteFrio[] {
   const desde = restarMesesIso(hoy, 12);
   const ido = restarMesesIso(hoy, MESES_PARA_DARLO_POR_IDO);
   const fichas = new Map(clientes.map(c => [c.id, c]));
 
   const porCliente = new Map<string, { dias: Map<string, number> }>();
-  for (const d of docs) {
-    if (!d.clientId || d.sentido === 'compra' || d.posSessionId || d.cancelledAt) continue;
-    if (!QUE_CUENTA.has(d.tipo ?? 'factura') || NO_CUENTA.includes(d.status)) continue;
-    const dia = diaLocal(d.issueDate);
-    if (!dia || dia < desde || dia > hoy) continue;
-    const c = porCliente.get(d.clientId) ?? { dias: new Map<string, number>() };
+  for (const p of pedidos) {
+    if (!p.dia || p.dia < desde || p.dia > hoy) continue;
+    const c = porCliente.get(p.clienteId) ?? { dias: new Map<string, number>() };
     // Un albarán y su factura del mismo día son el mismo pedido: se cuenta el mayor.
-    c.dias.set(dia, Math.max(c.dias.get(dia) ?? 0, d.total || 0));
-    porCliente.set(d.clientId, c);
+    c.dias.set(p.dia, Math.max(c.dias.get(p.dia) ?? 0, p.total || 0));
+    porCliente.set(p.clienteId, c);
   }
 
   const out: ClienteFrio[] = [];

@@ -627,3 +627,41 @@ export async function topHistorico(tipo: TipoHistorico, limite = 6): Promise<Fil
   }
   return ((data ?? []) as unknown[]).map(filaTopDe);
 }
+
+// ------------------------------------------------------------
+// Para el panel: lo de antes junto a lo de ahora (migración 087)
+// ------------------------------------------------------------
+
+/**
+ * Lo que necesita el panel del historial: ventas por mes, pedidos por
+ * cliente y día y los mejores clientes, todo sumado en la base de datos.
+ * Sin historial (o sin las funciones de la 087), `null`: el panel sigue
+ * como siempre.
+ */
+export async function historicoParaPanel(desde: string): Promise<import('./panelHistorico').HistoricoPanel | null> {
+  const origen = await origenDelHistorico();
+  if (!origen) return null;
+  const db = createClient();
+  const [mensual, pedidos, top] = await Promise.all([
+    db.rpc('historico_mensual', { p_meses: 24 }),
+    todasLasFilas((a, b) => db.rpc('historico_pedidos_dia', { p_desde: desde }).range(a, b)),
+    topHistorico('factura_venta', 10).catch(() => []),
+  ]);
+  if (mensual.error || pedidos.error) return null;
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const meses = ((mensual.data ?? []) as any[]).map(f => ({
+    mes: String(f.mes).slice(0, 7), facturas: Number(f.facturas) || 0, ventas: Number(f.ventas) || 0,
+  }));
+  const dias = ((pedidos.data ?? []) as any[])
+    .filter(f => f.client_id && f.dia)
+    .map(f => ({ clienteId: String(f.client_id), dia: String(f.dia).slice(0, 10), total: Number(f.total) || 0 }));
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  const hasta = dias.reduce<string | null>((m, d) => (!m || d.dia > m ? d.dia : m), null);
+  return {
+    origen,
+    meses,
+    pedidos: dias,
+    hasta,
+    top: top.map(t => ({ clientId: t.clientId, nombre: t.nombre ?? t.codigo, documentos: t.documentos, total: t.total })),
+  };
+}
