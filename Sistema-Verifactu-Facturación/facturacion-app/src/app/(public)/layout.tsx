@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import BotonWhatsApp from '@/components/public/BotonWhatsApp';
 
 /**
  * Layout de las páginas públicas (/, /precios, /instalar, /login).
@@ -42,6 +43,7 @@ export default function PublicLayout({
   return (
     <div className="public-layout-force-light">
       {children}
+      <BotonWhatsApp />
     </div>
   );
 }

@@ -28,6 +28,7 @@ interface PlataformaConfig {
   productor_domicilio?: string | null;
   productor_email?: string | null;
   soporte_email?: string | null;
+  contacto_whatsapp?: string | null;
   sistema_nombre?: string | null;
   sistema_id?: string | null;
   sistema_version?: string | null;
@@ -177,6 +178,7 @@ export default function ConfiguracionForm({ initialConfig }: Props) {
         domicilio: initialConfig.productor_domicilio || '',
         email: initialConfig.productor_email || '',
         soporte_email: initialConfig.soporte_email || '',
+        whatsapp: initialConfig.contacto_whatsapp ? `+${initialConfig.contacto_whatsapp}` : '',
         sistema_nombre: initialConfig.sistema_nombre || 'FactuKlima',
         sistema_id: initialConfig.sistema_id || 'FK',
         sistema_version: initialConfig.sistema_version || '1.0',

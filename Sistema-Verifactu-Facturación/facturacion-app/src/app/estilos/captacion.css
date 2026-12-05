@@ -315,3 +315,67 @@
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
   .barra-cta { transition: opacity 120ms linear; transform: none; }
 }
+
+/* ------------------------------------------------------------------
+   El botón de WhatsApp (BotonWhatsApp, en las páginas de venta)
+   En vino como el resto; la palabra dice qué es y el punto verde, que
+   hay alguien al otro lado. En el móvil es sólo el círculo, y sube
+   cuando la barra de abajo está a la vista para no taparla.
+   ------------------------------------------------------------------ */
+.wa-boton {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 105;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 16px;
+  border-radius: 999px;
+  background: var(--wine-600);
+  color: var(--text-inverse);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  box-shadow: 0 14px 30px -14px rgba(23, 15, 18, 0.55);
+  transition: transform 200ms var(--ease-settle), box-shadow 200ms ease, bottom 320ms var(--ease-settle);
+}
+.wa-boton:hover { transform: translateY(-2px); box-shadow: 0 18px 34px -14px rgba(23, 15, 18, 0.6); }
+.wa-boton:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 3px; }
+.wa-boton-punto {
+  position: absolute;
+  top: 9px;
+  left: 30px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 0 0 2px var(--wine-600);
+}
+.nav-abierta .wa-boton { display: none; }
+
+@media (max-width: 720px) {
+  .wa-boton {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .wa-boton-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .wa-boton-punto { top: 11px; left: auto; right: 11px; }
+  /* La barra de abajo ocupa el borde inferior: el círculo sube encima. */
+  body:has(.barra-cta.is-visible) .wa-boton { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-boton { transition: none; }
+  .wa-boton:hover { transform: none; }
+}

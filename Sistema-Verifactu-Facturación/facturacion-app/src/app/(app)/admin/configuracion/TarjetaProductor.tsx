@@ -117,6 +117,7 @@ export default function TarjetaProductor({ inicial }: { inicial: ProductorFormul
         {campo('lugar', 'Lugar de firma de la declaración')}
         {campo('fecha', 'Fecha de firma', 'Vacía mientras no la hayas firmado: la página pública sale como borrador.', 'date')}
         {campo('soporte_email', 'Correo para avisos de soporte', 'Aquí llega un aviso cuando alguien escribe al chat (con el correo de Resend configurado).', 'email')}
+        {campo('whatsapp', 'WhatsApp de ventas', 'Sale como botón «Escríbenos por WhatsApp» en la web pública. Vacío: sin botón.', 'tel')}
       </div>
     </div>
   );

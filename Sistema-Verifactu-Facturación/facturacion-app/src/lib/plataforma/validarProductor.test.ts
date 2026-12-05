@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  avisoNombreProductor, columnasDelProductor, pendientesDeclaracion, erroresDelProductor, productorDesdeJson, type ProductorFormulario,
+  avisoNombreProductor, columnasDelProductor, normalizarWhatsapp, pendientesDeclaracion, erroresDelProductor, productorDesdeJson,
+  type ProductorFormulario,
 } from './validarProductor';
 
 const base: ProductorFormulario = {
-  nombre: 'GARCIA LOPEZ ALEXANDER', nif: '78837942Z', domicilio: '', email: '', soporte_email: '',
+  nombre: 'GARCIA LOPEZ ALEXANDER', nif: '78837942Z', domicilio: '', email: '', soporte_email: '', whatsapp: '',
   sistema_nombre: 'FactuKlima', sistema_id: 'FK', sistema_version: '1.0', lugar: '', fecha: '',
 };
 
@@ -57,5 +58,28 @@ describe('pendientesDeclaracion', () => {
   });
   it('sin lugar no está firmada aunque tenga fecha', () => {
     expect(pendientesDeclaracion({ ...firmada, lugar: '' })).toEqual(['el lugar de firma']);
+  });
+});
+
+describe('el WhatsApp de ventas', () => {
+  it('deja el número como lo pide wa.me: cifras y prefijo', () => {
+    expect(normalizarWhatsapp('600 000 000')).toBe('34600000000');
+    expect(normalizarWhatsapp('+34 600-00-00-00')).toBe('34600000000');
+    expect(normalizarWhatsapp('0034600000000')).toBe('34600000000');
+    expect(normalizarWhatsapp('+351 912 345 678')).toBe('351912345678');
+  });
+
+  it('no acepta lo que no es un móvil', () => {
+    expect(normalizarWhatsapp('928 00 00 00')).toBeNull();
+    expect(normalizarWhatsapp('12345')).toBeNull();
+    expect(normalizarWhatsapp('abc')).toBeNull();
+  });
+
+  it('vacío es «sin botón»; mal puesto, un error', () => {
+    expect(erroresDelProductor(base).whatsapp).toBeUndefined();
+    expect(columnasDelProductor(base).contacto_whatsapp).toBeNull();
+    expect(erroresDelProductor({ ...base, whatsapp: '123' }).whatsapp).toMatch(/móvil/);
+    expect(columnasDelProductor({ ...base, whatsapp: '600 000 000' }).contacto_whatsapp).toBe('34600000000');
+    expect(productorDesdeJson({ whatsapp: '600000000' })?.whatsapp).toBe('600000000');
   });
 });
