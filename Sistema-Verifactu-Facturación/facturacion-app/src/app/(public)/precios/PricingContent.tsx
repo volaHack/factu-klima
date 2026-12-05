@@ -749,7 +749,7 @@ export default function PricingContent({ tpvDisponible = false }: { tpvDisponibl
         </p>
         <div className={s.cierreBotones}>
           {botonPlan(recomendado.id, `Empezar con ${recomendado.name}`, true, true)}
-          <Link href="/login?modo=registro" className={s.cta} data-iman="">Crear mi cuenta gratis</Link>
+          <Link href="/login?modo=registro&origen=precios" className={s.cta} data-iman="">Crear mi cuenta gratis</Link>
         </div>
       </div>
 

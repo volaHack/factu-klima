@@ -86,6 +86,14 @@ export default async function Privacidad() {
             cifrada, para frenar abusos. Se borran a los doce meses, o antes
             si lo pides.
           </li>
+          <li>
+            <strong>De dónde llegaste</strong> (por ejemplo, «Instagram»,
+            «Google» o el botón que pulsaste): una etiqueta corta que se guarda
+            con tu solicitud de información o con tu cuenta al crearla, para
+            saber qué canales nos funcionan. Sale del enlace y de la página de
+            la que vienes en ese momento; no se guarda nada en tu navegador
+            para sacarla. Base: interés legítimo.
+          </li>
         </ul>
       </section>
 

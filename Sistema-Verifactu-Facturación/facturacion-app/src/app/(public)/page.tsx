@@ -11,7 +11,13 @@ import Cinta from '@/components/public/Cinta';
 import EstudioMotion from '@/components/public/estudio/EstudioMotion';
 import Partido from '@/components/public/estudio/Partido';
 import Tiras from '@/components/public/estudio/Tiras';
+import Comprobador from '@/components/public/Comprobador';
+import BarraCta from '@/components/public/BarraCta';
+import { useOrigenDeVisita } from '@/components/public/useOrigenDeVisita';
+import { conOrigen, origenDeBoton } from '@/lib/captacion/origen';
+import { MULTA_TENENCIA } from '@/lib/captacion/comprobador';
 import { ANNUAL_MONTHS_FREE, PLAN_MOSTRADOR, PLANS } from '@/lib/plans';
+import { FECHA_VERIFACTU_TEXTO } from '@/lib/ventas/solicitudes';
 
 /* ------------------------------------------------------------------ *
  * Home.
@@ -126,6 +132,22 @@ const CONTABILIDAD = [
 
 const FAQS = [
   {
+    // La misma fecha y la misma explicación que /info, /para-gestorias y
+    // los correos (FECHA_VERIFACTU_TEXTO, RDL 43/2026). Es la pregunta que
+    // más se busca, así que va la primera y abierta.
+    q: '¿Cuándo es obligatorio Veri*Factu?',
+    a: `El ${FECHA_VERIFACTU_TEXTO}, para sociedades y autónomos por igual: el Real Decreto-ley 43/2026 lo aplazó para que coincida con la factura electrónica obligatoria entre empresas. Mientras tanto ya puedes facturar así, y empezar antes te deja hacer el cambio con calma, sin las prisas de la última semana.`,
+  },
+  {
+    // Ley 11/2021, que añadió el art. 201 bis a la LGT: 150.000 € por
+    // ejercicio a quien fabrica o vende un programa que permite alterar
+    // registros; 50.000 € por ejercicio a quien tiene uno sin certificar
+    // o alterado (apartado 4). La certificación es la declaración
+    // responsable del art. 13 del RD 1007/2023.
+    q: '¿Qué pasa si mi programa no cumple?',
+    a: `Tener un programa de facturación sin certificar, o uno alterado, se multa con ${MULTA_TENENCIA.toLocaleString('es-ES')} € por cada ejercicio (artículo 201 bis de la Ley General Tributaria). A quien fabrica o vende un programa que deja llevar dos cuentas o borrar ventas sin rastro, 150.000 €. Un programa adaptado se certifica con una declaración responsable que tiene que verse en el propio programa; la de KlimaFacturas está enlazada al pie de esta página.`,
+  },
+  {
     q: '¿Qué es la huella SHA-256 y por qué la exige la ley?',
     a: 'SHA-256 convierte el contenido de una factura en 64 caracteres. Cambia un céntimo y salen 64 caracteres completamente distintos. KlimaFacturas calcula la huella de cada factura incluyendo dentro la huella de la anterior, así que los registros quedan encadenados: alterar uno obliga a recalcular todos los que vinieron después, y eso es justo lo que una comprobación detecta.',
   },
@@ -158,6 +180,12 @@ const FAQS = [
     a: `No. Pagas mes a mes, o el año entero con ${MESES_GRATIS} meses gratis, y cancelas cuando quieras desde el portal de pagos.`,
   },
   {
+    // Lo que admite Importar (src/app/(app)/importar): .xlsx, .xls, .csv y
+    // .txt, leídos en el navegador; la lista de programas es la suya.
+    q: '¿Puedo traerme mis clientes y productos del programa que uso ahora?',
+    a: 'Sí. Exportas un Excel o un CSV desde Holded, Contasimple, Factusol, ISECAN, Quipu, Sage, Anfix, Billin o tu propia hoja de cálculo y, en Importar, ves fila a fila qué entra, qué ya tenías y qué tiene un problema antes de crear nada. El archivo se lee en tu navegador: no se sube a ningún servidor.',
+  },
+  {
     q: '¿Tengo que instalar algo?',
     a: 'No hace falta pasar por Google Play ni por la App Store: se instala desde el navegador en Android, iPhone y Windows, y para Windows además hay instalador .exe. En /instalar tienes el código QR y los pasos de tu dispositivo.',
   },
@@ -166,11 +194,25 @@ const FAQS = [
 /** «991,27» → 991.27; vacío → nada (la celda del haber en una línea del debe). */
 const importe = (texto: string) => (texto ? Number(texto.replace(/\./g, '').replace(',', '.')) : undefined);
 
+/** Las preguntas, también para Google (FAQPage). `<` escapado: nunca cierra el <script>. */
+const FAQ_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQS.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+}).replace(/</g, '\\u003c');
+
 export default function HomePage() {
   const [abierta, setAbierta] = useState<number | null>(0);
+  // De dónde viene la visita (Instagram, Google, un anuncio…), para que cada
+  // botón lo lleve a /info y al alta. Ver lib/captacion/origen.ts: no se
+  // guarda nada en el navegador.
+  const fuente = useOrigenDeVisita();
+  const registro = (lugar: string) => conOrigen('/login?modo=registro', origenDeBoton(lugar, fuente));
+  const info = (lugar: string) => conOrigen('/info', origenDeBoton(lugar, fuente));
 
   return (
     <div className="site-page home">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: FAQ_LD }} />
       <EstudioMotion />
       <SiteNav />
 
@@ -210,16 +252,23 @@ export default function HomePage() {
                 Cada factura sale sellada con su huella SHA-256 y encadenada a la
                 anterior. Si alguien toca un importe, la rotura queda a la vista.
               </p>
+              {/* «Crear cuenta» llevaba a /login, que se abre en «Iniciar
+                  sesión»: quien venía a registrarse se encontraba el formulario
+                  de entrar. Ahora abre ya en el alta (?modo=registro).
+                  El segundo botón es para quien aún no está decidido: en vez
+                  de una demostración técnica, la duda que trae («¿lo mío
+                  vale?»), resuelta en treinta segundos más abajo. */}
               <div className="home-hero-actions">
-                <Link href="/login" className="btn-primary btn-lg" data-iman>
-                  Crear cuenta
+                <Link href={registro('heroe')} className="btn-primary btn-lg" data-iman>
+                  Crear cuenta gratis
                 </Link>
-                <a href="#cadena" className="btn-ghost-light btn-lg" data-iman>
-                  Romper una cadena
+                <a href="#comprobador" className="btn-ghost-light btn-lg" data-iman>
+                  ¿Tu programa cumple?
                 </a>
               </div>
               <p className="home-hero-meta">
-                Cumple la Ley Antifraude y Verifactu. Desde {PRECIO_ENTRADA} € al mes, sin permanencia.
+                Crear la cuenta es gratis y no pide tarjeta. Planes desde {PRECIO_ENTRADA} € al mes, sin permanencia.
+                Listo para Veri*Factu.
               </p>
             </div>
 
@@ -248,6 +297,35 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* ─────────────────── ¿Tu programa cumple? ───────────────────
+          Justo después de la norma: quien acaba de leer lo que pide la ley
+          se pregunta si lo suyo vale. Tres o cuatro toques y lo sabe, sin
+          dejar el correo (ver lib/captacion/comprobador.ts). */}
+      <section id="comprobador" className="home-comprobador">
+        <div className="home-comprobador-copy">
+          <p className="home-comprobador-eyebrow">Comprobador · 30 segundos</p>
+          <Partido className="home-h2" texto={'¿Lo que usas hoy\npara facturar *cumple*?'} />
+          <p className="home-lead" data-sube>
+            Unas preguntas de un toque y te decimos si tu forma de facturar vale para Veri*Factu y qué hacer si no.
+            Sin dejar el correo.
+          </p>
+        </div>
+        <Comprobador fuente={fuente} />
+        {/* Después del comprobador en el HTML: en el móvil, las preguntas
+            van antes que las cifras (en escritorio la rejilla las sube a la
+            columna de la izquierda). */}
+        <dl className="home-comprobador-datos" data-sube="hijos">
+          <div>
+            <dt>{FECHA_VERIFACTU_TEXTO}</dt>
+            <dd>Veri*Factu, obligatorio para sociedades y autónomos.</dd>
+          </div>
+          <div>
+            <dt>{MULTA_TENENCIA.toLocaleString('es-ES')} € al año</dt>
+            <dd>La multa por tener un programa sin certificar o alterado, por cada ejercicio.</dd>
+          </div>
+        </dl>
       </section>
 
       {/* ────────────────────── La cadena ────────────────────── */}
@@ -472,18 +550,27 @@ export default function HomePage() {
       </section>
 
       {/* ────────────────────── Cierre ────────────────────── */}
-      <section className="home-cierre">
+      {/* `data-fin-barra`: al llegar aquí se esconde la barra del móvil
+          (BarraCta); este bloque ya lleva sus botones. */}
+      <section className="home-cierre" data-fin-barra>
         <div className="home-cierre-inner" data-acerca>
           <Partido texto={'La primera factura sellada\nte lleva *dos minutos*'} />
-          <p data-sube>Sin permanencia. Sin pasar por ninguna tienda de aplicaciones.</p>
+          <p data-sube>Crear la cuenta es gratis y no pide tarjeta. Sin permanencia. Sin pasar por ninguna tienda de aplicaciones.</p>
           <div className="home-cierre-actions">
-            <Link href="/login" className="btn-primary btn-lg" data-iman>
-              Crear cuenta
+            <Link href={registro('cierre')} className="btn-primary btn-lg" data-iman>
+              Crear cuenta gratis
             </Link>
             <Link href="/precios" className="btn-ghost-light btn-lg" data-iman>Ver los planes</Link>
           </div>
+          {/* Para quien aún no se decide: que se lo expliquen por correo,
+              sin llamadas (/info, con su secuencia de tres correos). */}
+          <p className="home-cierre-info">
+            ¿Prefieres leerlo con calma? <Link href={info('cierre')}>Te lo mandamos por correo</Link>, sin llamadas.
+          </p>
         </div>
       </section>
+
+      <BarraCta fuente={fuente} />
 
       <SiteFooter />
     </div>

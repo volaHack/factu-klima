@@ -20,6 +20,8 @@ import SiteNav from '@/components/public/SiteNav';
 import SiteFooter from '@/components/public/SiteFooter';
 import { PLANS } from '@/lib/plans';
 import { TITULAR } from '@/lib/legal/datos';
+import { conOrigen, origenDeBoton } from '@/lib/captacion/origen';
+import { useOrigenDeVisita } from '@/components/public/useOrigenDeVisita';
 import {
   CONSENTIMIENTO, FACTURA_CON, TIPOS, validarSolicitud,
   type FacturaCon, type TipoNegocio,
@@ -45,8 +47,12 @@ const TIPOS_CORTOS: Record<TipoNegocio, string> = { sociedad: 'Sociedad', autono
 const VACIO: Valores ={ nombre: '', negocio: '', correo: '', telefono: '', tipo: '', facturaCon: '', consiente: false, web: '' };
 const DESDE = Math.min(...PLANS.map(p => p.priceMonthly));
 
-export default function InfoContent({ origen }: { origen: string | null }) {
+export default function InfoContent({ origen: origenDelEnlace }: { origen: string | null }) {
   const id = useId();
+  // Si el enlace no traía `?origen=` (quien llega de Google, de Instagram…),
+  // se saca de la propia visita: ver lib/captacion/origen.ts.
+  const deLaVisita = useOrigenDeVisita();
+  const origen = origenDelEnlace ?? deLaVisita;
   const formRef = useRef<HTMLFormElement>(null);
   const [v, setV] = useState<Valores>(VACIO);
   const [errores, setErrores] = useState<Partial<Record<Campo, string>>>({});
@@ -150,7 +156,7 @@ export default function InfoContent({ origen }: { origen: string | null }) {
                   minutos no la ves, mira en Promociones o en Spam.
                 </p>
                 <div className={s.acciones}>
-                  <Link className={s.botonPri} href="/login?modo=registro&origen=info">
+                  <Link className={s.botonPri} href={conOrigen('/login?modo=registro', origenDeBoton('info', origen))}>
                     Crear mi cuenta gratis <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                   <Link className={s.botonSec} href="/precios">Ver los precios</Link>

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+import { conOrigen, origenDeBoton } from '@/lib/captacion/origen';
+import { useOrigenDeVisita } from './useOrigenDeVisita';
 
 /* Las tres páginas públicas (/, /precios, /instalar) llevaban cada una
    su propia copia del <nav>, con enlaces distintos entre sí: la home
@@ -14,6 +16,9 @@ import { Menu, X } from 'lucide-react';
 const LINKS = [
   { href: '/', label: 'Producto' },
   { href: '/precios', label: 'Precios' },
+  // Las gestorías son quien recomienda el programa a decenas de clientes:
+  // su página existía, pero sólo se llegaba a ella desde el pie.
+  { href: '/para-gestorias', label: 'Gestorías' },
   { href: '/instalar', label: 'Instalar' },
 ];
 
@@ -22,6 +27,10 @@ export default function SiteNav() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const cerrar = () => setOpen(false);
+  // «Crear cuenta» abre /login ya en el alta (antes abría «Iniciar sesión»)
+  // y lleva de dónde vino la visita; ver lib/captacion/origen.ts.
+  const fuente = useOrigenDeVisita();
+  const alta = conOrigen('/login?modo=registro', origenDeBoton('menu', fuente));
 
   // La barra sólo se apoya en papel translúcido cuando hay papel por
   // debajo; sobre fotografía va sin marco y con los textos en crema.
@@ -137,7 +146,7 @@ export default function SiteNav() {
 
         <div className="site-nav-actions">
           <Link href="/login" className="site-nav-link site-nav-link--login">Iniciar sesión</Link>
-          <Link href="/login" className="site-nav-cta">Crear cuenta</Link>
+          <Link href={alta} className="site-nav-cta">Crear cuenta</Link>
           <button
             type="button"
             className="site-nav-burger"
@@ -158,7 +167,7 @@ export default function SiteNav() {
           </Link>
         ))}
         <Link href="/login" className="site-nav-panel-link" onClick={cerrar}>Iniciar sesión</Link>
-        <Link href="/login" className="site-nav-cta site-nav-panel-cta" onClick={cerrar}>Crear cuenta</Link>
+        <Link href={alta} className="site-nav-cta site-nav-panel-cta" onClick={cerrar}>Crear cuenta</Link>
       </div>
     </nav>
   );

@@ -31,7 +31,8 @@ export default function SiteFooter() {
           <div>
             <h3>Cuenta</h3>
             <Link href="/login">Iniciar sesión</Link>
-            <Link href="/login">Crear cuenta</Link>
+            <Link href="/login?modo=registro&origen=pie">Crear cuenta</Link>
+            <Link href="/info?origen=pie">Pide información</Link>
           </div>
           <div>
             <h3>Normativa</h3>
