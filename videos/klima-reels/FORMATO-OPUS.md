@@ -35,6 +35,24 @@ neutro, hola, agobio, sorpresa, piensa, señala, celebra, enfada).
 revelación, `set_salon` para el final feliz), separados 60 unidades para que ninguno se vea desde otro. Cada set se
 viste distinto (color de pared, patrón, luz de la lámpara) aunque se repita.
 
+**Modelos de Poly Haven** (CC0, polyhaven.com, desde el reel del efectivo): los objetos reales del decorado (tuberías,
+herramientas, muebles, caja registradora, archivador, teléfono público…) salen del catálogo de Poly Haven y se pasan a
+dibujo, para no modelar a mano lo que ya existe bien hecho:
+1. `motor/blender/polyhaven.py <carpeta> id1 id2…` baja cada modelo en glTF a 1k con sus texturas (la API es
+   `api.polyhaven.com`; las descargas, `dl.polyhaven.org`; las miniaturas, `cdn.polyhaven.com`: los tres en la red del
+   entorno).
+2. `motor/blender/toonificar.py <carpeta>` deja al lado de cada textura de color su versión `_toon.png`: mediana,
+   más color y 12 colores → manchas planas, sin grano de foto.
+3. En Blender, `opus_poly.modelo(id, loc, alto=…, giro=…, colores={…})` importa, lleva la base al suelo, escala, pinta con
+   el grupo «toon» (tres tonos, sombra violeta con semitono) y pone la tinta. `colores` pinta piezas en un color plano de
+   la paleta (p. ej. el sofá en verde agua).
+4. Si el modelo trae texto en otro idioma, se reescribe sobre su `_toon.png` (el cartel «WET FLOOR» → «¡CUIDADO! SUELO
+   MOJADO»; se guarda la original como `.en.png`).
+5. Lo que Poly Haven no tiene (revisado el catálogo entero: 522 modelos, ni un móvil moderno ni billetes) se modela en
+   `opus_piezas.py`: `movil_pro` (marco de metal, isla, botones, módulo de tres cámaras con flash, pantallas que
+   cambian), `billete`/`abanico`/`fajo` (billetes de dibujo que NO imitan el diseño real del euro) y `en_la_mano` (pega
+   un objeto a la mano del muñeco; se pega en un fotograma en el que el muñeco ya está entero).
+
 **Transiciones**: un barrido de seis rayas inclinadas con tinta (rosa, amarillo, azul, tinta, menta, naranja) que entra
 por la derecha, tapa el corte y sale por la izquierda (`post.py`, `cortes` del JSON). El titular se queda fijo encima.
 
@@ -103,7 +121,10 @@ oficial (BOE, AEAT, Seguridad Social, OCU) y se cita en el texto de la publicaci
 - «La comunidad le cobró una derrama que no le tocaba».
 
 **Autónomos y pequeños negocios** (el terreno de Klima)
-- El IVA de una factura que no te pagan (este reel).
+- El IVA de una factura que no te pagan (reel del IVA).
+- «Le pagó 1.500 € en billetes al fontanero y la multa puede caerles a los dos» (reel del efectivo, Ley 7/2012 art. 7:
+  desde 1.000 €, 25 %, el primero que lo denuncia en tres meses se libra). La pregunta «¿Tú lo denunciarías?» es de las
+  que más comentarios traen.
 - «Pagó la cuota de autónomo de un mes que no trabajó».
 - «Hacienda le multó por una factura mal hecha»: los datos obligatorios.
 - «Perdió un cliente por mandar el presupuesto tarde»: presupuestos en 2 minutos.

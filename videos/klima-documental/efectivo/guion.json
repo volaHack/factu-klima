@@ -1,0 +1,73 @@
+{
+ "titulo": "Pagar en efectivo al fontanero: la multa es para los dos",
+ "tema": "klima",
+ "lineas": [
+  {
+   "texto": "Le pagó al fontanero 1.500 euros en billetes… y la multa puede caerles a los dos.",
+   "tts": "Le pagó al fontanero mil quinientos euros en billetes... y la multa puede caerles a los dos."
+  },
+  {
+   "texto": "Marta tenía una fuga.",
+   "tts": "Marta tenía una fuga."
+  },
+  {
+   "texto": "El fontanero la arregló y le dijo: en efectivo y sin factura, te sale más barato.",
+   "tts": "El fontanero la arregló y le dijo: en efectivo y sin factura, te sale más barato."
+  },
+  {
+   "texto": "Error. Si uno de los dos es autónomo, desde 1.000 euros no se puede pagar en efectivo.",
+   "tts": "Error. Si uno de los dos es autónomo, desde mil euros no se puede pagar en efectivo."
+  },
+  {
+   "texto": "Multa: el 25 %. 375 euros.",
+   "tts": "Multa: el veinticinco por ciento. Trescientos setenta y cinco euros."
+  },
+  {
+   "texto": "Y Hacienda puede cobrárselos a cualquiera de los dos.",
+   "tts": "Y Hacienda puede cobrárselos a cualquiera de los dos."
+  },
+  {
+   "texto": "Pero ojo: el primero que lo denuncie en tres meses… se libra.",
+   "tts": "Pero ojo: el primero que lo denuncie en tres meses... se libra."
+  },
+  {
+   "texto": "¿Tú lo denunciarías? Te leo en comentarios.",
+   "tts": "¿Tú lo denunciarías? Te leo en comentarios."
+  },
+  {
+   "texto": "Para no tener que elegir:",
+   "tts": "Para no tener que elegir:"
+  },
+  {
+   "texto": "Uno: transferencia, tarjeta o Bizum.",
+   "tts": "Uno: transferencia, tarjeta o Bizum."
+  },
+  {
+   "texto": "Dos: trocearlo no vale, se suma todo.",
+   "tts": "Dos: trocearlo no vale, se suma todo."
+  },
+  {
+   "texto": "Tres: guarda el justificante cinco años.",
+   "tts": "Tres: guarda el justificante cinco años."
+  },
+  {
+   "texto": "Marta pagó con el móvil, y con factura.",
+   "tts": "Marta pagó con el móvil, y con factura."
+  },
+  {
+   "texto": "Con Klima, la factura llega con su enlace de pago. Síguenos para más.",
+   "tts": "Con Klima, la factura llega con su enlace de pago. Síguenos para más."
+  }
+ ],
+ "fuentes": [
+  {
+   "norma": "Ley 7/2012, art. 7 (limitación de pagos en efectivo, texto consolidado)",
+   "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2012-13416"
+  },
+  {
+   "norma": "Ley 11/2021 (baja el límite a 1.000 euros)",
+   "url": "https://www.boe.es/eli/es/l/2021/07/09/11"
+  }
+ ],
+ "escenario": "opus-polyhaven"
+}

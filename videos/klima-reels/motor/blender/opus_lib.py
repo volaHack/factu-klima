@@ -368,6 +368,8 @@ REPARTO = {
     'prota':    dict(piel='#c98b5e', pelo='#2a1a14', ropa='#ff4f93', ropa2='#e23d7e', pantalon='#2c3768', zapato='#f6f1e7', suela='#ff4f93', pelo_tipo='rizos', sudadera=True),
     'cliente':  dict(piel='#f1c6a0', pelo='#26232e', ropa='#6b7385', ropa2='#575e6e', pantalon='#3a3f4c', zapato='#1f1d26', suela='#111', pelo_tipo='peinado', gafas='sol', corbata='#e0364f'),
     'hacienda': dict(piel='#f3c9a8', pelo='#e8e6ef', ropa='#2a3566', ropa2='#222b54', pantalon='#1d2448', zapato='#141826', suela='#0d0f1a', pelo_tipo='calvo', gafas='redondas', corbata='#ffcf3f', bigote=True),
+    # el fontanero: camiseta amarilla, peto azul con bolsillo de herramientas y gorra naranja
+    'fontanero': dict(piel='#d99a6c', pelo='#3b2a20', ropa='#ffd23f', ropa2='#f0b81f', pantalon='#2f6fd6', zapato='#3b2a20', suela='#1d1630', pelo_tipo='gorra', gorra='#ff8a3d', mono=True),
     'asesora':  dict(piel='#8a5a3f', pelo='#1c120e', ropa='#13a89e', ropa2='#0f8f86', pantalon='#2b2f4a', zapato='#ff5a5f', suela='#ff5a5f', pelo_tipo='mono', gafas='redondas', collar=True),
 }
 
@@ -408,6 +410,14 @@ class Muneco:
             ico = os.path.join(APP, 'icon-192.png')   # el logo OFICIAL, nunca uno dibujado
             if os.path.exists(ico):
                 plano_img(ico, L(0.06, -0.149, 0.47), alto=0.07 * k, nombre=f'{quien}-logo', padre=s.tronco)
+        elif P.get('mono'):
+            # peto: el pantalón sube en un babero con dos tirantes, botones y un bolsillo con un lápiz
+            caja(f'{quien}-peto', (0.2 * k, 0.03 * k, 0.15 * k), L(0, -0.132, 0.43), P['pantalon'], radio=0.03 * k, tinta=T * 0.7, padre=s.tronco)
+            caja(f'{quien}-bolsillo', (0.09 * k, 0.012 * k, 0.06 * k), L(0, -0.15, 0.44), _oscurece(P['pantalon'], 0.82), radio=0.012 * k, tinta=T * 0.5, padre=s.tronco)
+            cilindro(f'{quien}-lapiz', L(0.02, -0.15, 0.49), 0.006 * k, 0.07 * k, '#ff5a5f', tinta=0, padre=s.tronco)
+            for sx in (-1, 1):
+                caja(f'{quien}-tirante', (0.035 * k, 0.02 * k, 0.15 * k), L(sx * 0.075, -0.12, 0.55), P['pantalon'], radio=0.01 * k, tinta=T * 0.5, padre=s.tronco, rot=(math.radians(-14), 0, 0))
+                esfera(f'{quien}-boton', L(sx * 0.075, -0.15, 0.49), 0.013 * k, '#ffd23f', tinta=0, brillo=1.0, padre=s.tronco)
         else:
             # traje: solapas (cuña blanca de camisa) y corbata
             caja(f'{quien}-camisa', (0.06 * k, 0.02 * k, 0.12 * k), L(0, -0.142, 0.53), '#f7f4ee', radio=0.01 * k, tinta=0, padre=s.tronco, rot=(math.radians(-8), 0, 0))
@@ -480,6 +490,12 @@ class Muneco:
         elif t == 'calvo':
             for sx in (-1, 1):
                 esfera(f'{q}-canas', L(sx * 0.19, 0.04, 0.83), 0.06 * k, P['pelo'], esc=(0.6, 1.0, 0.9), tinta=T * 0.7, padre=cab)
+        elif t == 'gorra':
+            # gorra de trabajo: copa, visera hacia delante, botón arriba y el pelo asomando por detrás
+            esfera(f'{q}-pelo', L(0, 0.05, 0.86), 0.2 * k, P['pelo'], esc=(1.04, 1.0, 0.7), tinta=T, padre=cab)
+            esfera(f'{q}-gorra', L(0, 0.02, 0.965), 0.214 * k, P['gorra'], esc=(1.03, 1.03, 0.56), tinta=T, padre=cab)
+            caja(f'{q}-visera', (0.26 * k, 0.15 * k, 0.022 * k), L(0, -0.235, 0.93), _oscurece(P['gorra'], 0.85), radio=0.06 * k, tinta=T * 0.8, padre=cab, rot=(math.radians(10), 0, 0))
+            esfera(f'{q}-boton-gorra', L(0, 0.02, 1.085), 0.022 * k, _oscurece(P['gorra'], 0.8), tinta=0, padre=cab)
         elif t == 'mono':
             esfera(f'{q}-pelo', L(0, 0.025, 0.89), 0.216 * k, P['pelo'], esc=(1.04, 1.0, 0.66), tinta=T, padre=cab)
             esfera(f'{q}-mono', L(0, 0.12, 1.06), 0.085 * k, P['pelo'], tinta=T, padre=cab)
@@ -558,6 +574,7 @@ class Muneco:
         key(s.cuerpo, 'location', f + int(dur * FPS) + 1, base, 'LINEAR')
 
     def entra(s, f, desde='abajo'):
+        if desde == 'quieto': return          # ya está en escena desde el primer fotograma (el gancho)
         base = s.raiz.location.copy()
         off = {'izq': Vector((-7, 0, 0)), 'der': Vector((7, 0, 0)), 'abajo': Vector((0, 0, -6))}.get(desde)
         if desde == 'pop':
@@ -586,11 +603,17 @@ def muneco(quien, poses, x, y=0.6, alto=4.3, entra='abajo', f_entra=None):
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # DECORADOS modelados (sin fondos pintados): oficina de noche, Hacienda, azotea con lluvia, rayos, salón
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+def plana(o):
+    """Sombreado plano: en cajas grandes el suave interpola las normales de las esquinas y la sombra sale en diagonal."""
+    for p in o.data.polygons: p.use_smooth = False
+    return o
+
 def suelo(X, color='#3a2550', patron=None, ancho=34, fondo=14):
     if patron:
-        caja(f'suelo{X}', (ancho, fondo, 0.4), (X, 2.5, SUELO - 0.2), None, radio=0, tinta=0, mat=toon_patron(color, patron[0], patron[1], patron[2] if len(patron) > 2 else 1.2, 'suelo'))
+        o = caja(f'suelo{X}', (ancho, fondo, 0.4), (X, 2.5, SUELO - 0.2), None, radio=0, tinta=0, mat=toon_patron(color, patron[0], patron[1], patron[2] if len(patron) > 2 else 1.2, 'suelo'))
     else:
-        caja(f'suelo{X}', (ancho, fondo, 0.4), (X, 2.5, SUELO - 0.2), color, radio=0, tinta=0)
+        o = caja(f'suelo{X}', (ancho, fondo, 0.4), (X, 2.5, SUELO - 0.2), color, radio=0, tinta=0)
+    plana(o)
 
 def cielo(X, color='#1c1640', y=9.5, alto=34, ancho=40):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(X, y, 4), rotation=(math.radians(90), 0, 0))
@@ -699,14 +722,14 @@ def pared(X, color, y=5.2, hueco=None, patron=None, alto=14):
     """Pared del fondo. hueco=(cx, cz, ancho, alto) deja la ventana abierta (cuatro paños)."""
     mat = toon_patron(color, patron[0], patron[1], patron[2] if len(patron) > 2 else 2.0, 'pared') if patron else None
     if not hueco:
-        caja('pared', (34, 0.4, alto), (X, y, SUELO + alto / 2), color, radio=0, tinta=0, mat=mat); return
+        plana(caja('pared', (34, 0.4, alto), (X, y, SUELO + alto / 2), color, radio=0, tinta=0, mat=mat)); return
     cx, cz, w, h = hueco; zt = SUELO + alto; zb = SUELO
     for (xx, zz, ww, hh) in (
         (X - 17 + (cx - w / 2 + 17) / 2, (zb + zt) / 2, (cx - w / 2 + 17), alto),
         (X + 17 - (17 - cx - w / 2) / 2, (zb + zt) / 2, (17 - cx - w / 2), alto),
         (X + cx, (cz + h / 2 + zt) / 2, w, zt - (cz + h / 2)),
         (X + cx, (zb + cz - h / 2) / 2, w, (cz - h / 2) - zb)):
-        caja('pared', (ww, 0.4, hh), (xx, y, zz), color, radio=0, tinta=0, mat=mat)
+        plana(caja('pared', (ww, 0.4, hh), (xx, y, zz), color, radio=0, tinta=0, mat=mat))
 
 def nube(loc, tam=1.0, color='#7d7aa8'):
     raiz = vacio(loc, 'nube'); x, y, z = loc

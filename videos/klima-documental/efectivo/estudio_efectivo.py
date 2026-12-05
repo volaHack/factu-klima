@@ -1,0 +1,460 @@
+# Reel «¿Pagas en billetes? La multa es para los dos» — límite de pagos en efectivo (Ley 7/2012, art. 7).
+# Formato Opus (FORMATO-OPUS.md) con modelos de Poly Haven (CC0) pasados a dibujo (opus_poly) y piezas modeladas a mano
+# que Poly Haven no tiene (móvil, billetes: opus_piezas).
+#   ~/herramientas/venv-bpy/bin/python estudio_efectivo.py -- --prueba 30,120,200    → revision/ef-<f>.png
+#   ~/herramientas/venv-bpy/bin/python estudio_efectivo.py -- --guardar efectivo.blend
+#   ~/herramientas/venv-bpy/bin/python ../../klima-reels/motor/blender/render_blend.py -- final/efectivo.blend final/frames 1 N
+# Después: ~/herramientas/venv-media/bin/python ../../klima-reels/motor/blender/post.py . --json estudio-efectivo-post.json
+import sys, os, json, math, random
+sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../klima-reels/motor/blender')))
+from opus_lib import *
+from opus_lib import plana
+from opus_poly import modelo
+from opus_piezas import movil_pro, abanico, fajo, billete, en_la_mano
+from mathutils import Vector
+
+PROY = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+MUESTRAS = int(args[args.index('--muestras') + 1]) if '--muestras' in args else 6
+R = Reloj(PROY); F = R.f
+N = 1 + round((R.fin + 0.9) * FPS)
+s = nueva_escena(N, muestras=MUESTRAS)
+cam, mira = camara(30)
+P = lambda *a: os.path.join(PJ, *a)
+PZ = lambda n: os.path.join(PROY, 'piezas', n)
+B50, B100 = PZ('billete-50.png'), PZ('billete-100.png')
+sonidos = []
+snd = lambda fr, n, v=0.35: sonidos.append(((fr - 1) / FPS, n, v))
+W = 4
+L = {i: F(f'L{i}') for i in range(1, 15)}
+fin = N
+ESC = 60
+cortes = []
+escenas = []          # (índice del decorado, primer fotograma, último fotograma)
+
+def barrido(f):
+    cortes.append(f); snd(f - 3, 'whoosh', 0.3)
+
+# ── piezas de este reel ──────────────────────────────────────────────────────────────────────────────────────────────
+def cifra(txt, loc, tam, color, f, lado=None, hasta=None):
+    t = texto3d(txt, loc, tam, color, ext=0.22, lado=lado, tinta=0.05)
+    crece(t, f, 10, 1.0); aplasta(t, f + 10, k=0.12, dur=8)
+    if hasta: desaparece(t, hasta)
+    return t
+
+def alerta3d(loc, f, tam=1.0, color='#ff4d5e'):
+    raiz = vacio(loc, 'alerta')
+    hijo(triangulo(loc, 0.7 * tam, color, rot=(math.radians(90), 0, 0)), raiz)
+    hijo(texto3d('!', (loc[0], loc[1] - 0.14, loc[2] - 0.08 * tam), 0.6 * tam, '#ffffff', ext=0.05, tinta=0), raiz)
+    crece(raiz, f, 10, 1.0); flota(raiz, 0.06, 40)
+    key(raiz, 'rotation_euler', f, Vector((0, math.radians(-16), 0)), 'BACK', 'EASE_OUT')
+    key(raiz, 'rotation_euler', f + 12, Vector((0, math.radians(8), 0)))
+    return sin_sombra(raiz)
+
+def interrogacion3d(loc, f, tam=1.2, color='#5cc8ff'):
+    t = texto3d('?', loc, tam, color, ext=0.24, tinta=0.05)
+    crece(t, f, 12, 1.0); flota(t, 0.08, 46); gira_lento(t, 0.03, 2)
+    return t
+
+def prohibido(loc, f, tam=1.0):
+    """Señal de prohibido (aro rojo con barra) encima de un billete: «no se puede pagar en efectivo»."""
+    raiz = vacio(loc, 'prohibido'); x, y, z = loc
+    b = billete((x, y + 0.05, z), B50, 1.25 * tam, 'billete-prohibido'); hijo(b, raiz)
+    toro('aro', (x, y - 0.06, z), 0.85 * tam, 0.11 * tam, '#ff4d5e', tinta=0.02, rot=(math.radians(90), 0, 0), padre=raiz)
+    caja('barra', (1.62 * tam, 0.12, 0.2 * tam), (x, y - 0.07, z), '#ff4d5e', radio=0.04, tinta=0.02, padre=raiz, rot=(0, math.radians(-42), 0))
+    crece(raiz, f, 10, 1.0); flota(raiz, 0.05, 50)
+    return sin_sombra(raiz)
+
+def tacha(loc, f, tam=1.0):
+    """Aspa roja que cae sobre algo (la factura que no se hace)."""
+    raiz = vacio(loc, 'aspa'); x, y, z = loc
+    for a in (45, -45):
+        caja('aspa', (1.9 * tam, 0.14, 0.3 * tam), (x, y, z), '#ff4d5e', radio=0.06, tinta=0.03, padre=raiz, rot=(0, math.radians(a), 0))
+    crece(raiz, f, 7, 1.0); return sin_sombra(raiz)
+
+def pastilla(txt, loc, f, color='#1fbfb3', tam=0.32, texto_c='#ffffff'):
+    """Etiqueta redonda con grosor (métodos de pago, rótulos)."""
+    raiz = vacio(loc, 'pastilla'); x, y, z = loc
+    an = len(txt) * tam * 0.62 + tam * 1.2
+    caja('pastilla', (an, 0.18, tam * 1.6), loc, color, radio=tam * 0.7, seg=6, tinta=0.03, padre=raiz)
+    hijo(texto3d(txt, (x, y - 0.1, z - tam * 0.05), tam, texto_c, ext=0.02, tinta=0), raiz)
+    crece(raiz, f, 10, 1.0); flota(raiz, 0.05, 44)
+    return sin_sombra(raiz)
+
+def gotas(X, desde, hasta, f0, f1, n=10, semilla=3, color='#7fd3ff'):
+    """Agua que cae a chorro desde una junta de la tubería hasta el cubo (ciclos de 16 fotogramas)."""
+    rnd = random.Random(semilla); a = Vector(desde); b = Vector(hasta)
+    for i in range(n):
+        g = esfera('gota', tuple(a), 0.11, color, esc=(0.8, 0.8, 1.3), tinta=0, mat=luz_mat(color, 1.0))
+        g.visible_shadow = False
+        off = rnd.randint(0, 15); dx = rnd.uniform(-0.08, 0.08)
+        key(g, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(g, 'scale', max(2, f0 + off), Vector((1, 1, 1)), 'CONSTANT')
+        key(g, 'scale', f1, Vector((0.001,) * 3), 'CONSTANT')
+        fr = f0 + off
+        while fr < f1:
+            key(g, 'location', fr, a + Vector((dx, 0, 0)), 'QUAD', 'EASE_IN'); key(g, 'location', fr + 15, b + Vector((dx * 2, 0, 0)), 'CONSTANT')
+            fr += 16
+
+def charco(loc, ancho=1.6, fondo=0.7):
+    bpy.ops.mesh.primitive_circle_add(vertices=40, radius=1.0, fill_type='NGON', location=(loc[0], loc[1], SUELO + 0.015))
+    o = bpy.context.object; o.scale = (ancho, fondo, 1); o.data.materials.append(luz_mat('#9be3ff', 1.0, alpha=0.85)); return o
+
+def dedo3d(loc, nombre='dedo'):
+    x, y, z = loc; raiz = vacio(loc, nombre)
+    capsula(nombre + '-indice', Vector((x, y, z)), Vector((x, y, z - 0.55)), 0.09, '#c98b5e', 0.02, padre=raiz)
+    esfera(nombre + '-una', (x, y - 0.06, z + 0.02), 0.06, '#f3c3a1', esc=(1, 0.5, 1.1), tinta=0, padre=raiz)
+    esfera(nombre + '-puno', (x + 0.05, y, z - 0.75), 0.24, '#c98b5e', esc=(1.1, 0.9, 1.0), tinta=0.02, padre=raiz)
+    cilindro(nombre + '-manga', (x + 0.06, y, z - 1.35), 0.27, 0.85, '#ff4f93', tinta=0.025, padre=raiz)
+    toro(nombre + '-puno-manga', (x + 0.06, y, z - 0.95), 0.27, 0.05, '#e23d7e', padre=raiz)
+    return sin_sombra(raiz)
+
+def vuelan_billetes(desde, hacia, f0, n=6, cada=2, dur=0.7, arco=1.2, semilla=4):
+    """Billetes con su cara impresa que vuelan dando vueltas de una mano a otra."""
+    rnd = random.Random(semilla)
+    for i in range(n):
+        b = billete(desde, B50 if i % 2 else B100, 0.75, f'vuela{i}')
+        fr = f0 + i * cada
+        key(b, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(b, 'scale', fr, Vector((1, 1, 1)), 'CONSTANT')
+        b.rotation_euler = (0, rnd.uniform(-0.5, 0.5), 0)
+        vuela(b, fr, tuple(Vector(hacia) + Vector((rnd.uniform(-.3, .3), 0, rnd.uniform(-.2, .2)))), dur=dur, giro=rnd.uniform(-60, 60), arco=arco * rnd.uniform(0.8, 1.2))
+        key(b, 'scale', fr + int(dur * FPS), Vector((1, 1, 1)), 'LINEAR'); key(b, 'scale', fr + int(dur * FPS) + 3, Vector((0.001,) * 3), 'CONSTANT')
+        sin_sombra(b)
+
+FUGA = lambda X: (X + 2.1, 4.55, SUELO + 2.4)     # la junta que pierde agua (en la subida de la tubería)
+
+def chorro(X, f0, f1, n=16, semilla=5, color='#7fd3ff'):
+    """El agua que sale a presión por la junta: gotas en parábola hacia delante y abajo, hasta el charco."""
+    rnd = random.Random(semilla); a = Vector(FUGA(X))
+    for i in range(n):
+        g = esfera('chorro', tuple(a), rnd.uniform(0.06, 0.1), color, esc=(0.8, 0.8, 1.2), tinta=0, mat=luz_mat(color, 1.0)); g.visible_shadow = False
+        b = Vector((X + rnd.uniform(1.2, 2.2), rnd.uniform(2.2, 3.2), SUELO + 0.05)); per = rnd.randint(13, 18); off = rnd.randint(0, per)
+        key(g, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(g, 'scale', max(2, f0 + off), Vector((1, 1, 1)), 'CONSTANT'); key(g, 'scale', f1, Vector((0.001,) * 3), 'CONSTANT')
+        fr = f0 + off
+        while fr < f1:
+            for k in range(0, per + 1, 3):
+                q = k / per; pnt = a.lerp(b, q) + Vector((0, 0, math.sin(q * math.pi) * 0.5 - q * q * 0.2))
+                key(g, 'location', fr + k, pnt, 'LINEAR')
+            fr += per
+
+def archivador(loc, f_abre, f_cierra, color='#8fa3c7'):
+    """Archivador metálico de cuatro cajones (modelado: el de Poly Haven parecía una estantería). El segundo cajón
+    sale con sus carpetas de colores en f_abre y vuelve a entrar en f_cierra."""
+    x, y, z = loc; raiz = vacio(loc, 'archivador')
+    caja('arch-cuerpo', (1.7, 1.6, 3.5), (x, y, z + 1.75), color, radio=0.05, tinta=0.03, padre=raiz)
+    for k in range(4):
+        zc = z + 3.05 - k * 0.82
+        if k == 1:
+            cj = vacio((x, y, zc), 'cajon'); hijo(cj, raiz)
+            caja('cajon-frente', (1.5, 0.08, 0.72), (x, y - 0.82, zc), '#a9bad9', radio=0.03, tinta=0.02, padre=cj)
+            caja('cajon-caja', (1.38, 1.4, 0.62), (x, y - 0.1, zc - 0.02), '#7d90b5', radio=0.02, tinta=0.02, padre=cj)
+            for i, c in enumerate(('#ff7eb3', '#ffd23f', '#5edfb0', '#5cc8ff', '#ff9c6b')):
+                caja('carpeta', (1.2, 0.05, 0.62), (x, y - 0.55 + i * 0.22, zc + 0.12), c, radio=0.02, tinta=0.012, padre=cj)
+            capsula('cajon-tirador', Vector((x - 0.28, y - 0.9, zc + 0.12)), Vector((x + 0.28, y - 0.9, zc + 0.12)), 0.045, '#25214a', 0, padre=cj)
+            key(cj, 'location', f_abre, Vector((x, y, zc)), 'BACK', 'EASE_OUT'); key(cj, 'location', f_abre + 10, Vector((x, y - 1.05, zc)))
+            key(cj, 'location', f_cierra, Vector((x, y - 1.05, zc)), 'QUAD', 'EASE_IN'); key(cj, 'location', f_cierra + 6, Vector((x, y, zc)))
+        else:
+            caja('cajon-frente', (1.5, 0.08, 0.72), (x, y - 0.82, zc), '#a9bad9', radio=0.03, tinta=0.02, padre=raiz)
+            capsula('cajon-tirador', Vector((x - 0.28, y - 0.9, zc + 0.12)), Vector((x + 0.28, y - 0.9, zc + 0.12)), 0.045, '#25214a', 0, padre=raiz)
+        caja('etiqueta', (0.5, 0.02, 0.18), (x, y - 0.875, zc - 0.15), '#ffffff', radio=0.01, tinta=0.006, padre=raiz if k != 1 else cj)
+    sombra_suelo(x, y, 1.0, 0.7, padre=raiz)
+    return raiz
+
+def bano(X, pared_c='#ffe3cf', suelo_c='#3f7fc9'):
+    """Baño de verdad: zócalo de azulejo, mueble de lavabo con encimera, lavabo y grifo, espejo con su luz, y la
+    tubería vista conectada (subida, derivación al lavabo con llave de paso, abrazaderas y la junta que pierde)."""
+    suelo(X, suelo_c, ('#4a8ad4', 'cuadros', 1.3))
+    pared(X, pared_c, patron=('#ffeadb', 'lunares', 2.6))
+    plana(caja('azulejo', (34, 0.3, 3.6), (X, 4.98, SUELO + 1.8), None, radio=0, tinta=0, mat=toon_patron('#d9f4ef', '#c4ece5', 'cuadros', 0.55, 'azulejo')))
+    caja('remate', (34, 0.42, 0.14), (X, 4.95, SUELO + 3.62), '#2fb5a8', radio=0.03, tinta=0.02)
+    # mueble de lavabo
+    caja('mueble', (3.0, 1.3, 2.0), (X, 4.15, SUELO + 1.0), '#f4a259', radio=0.06, tinta=0.03)
+    for sx in (-1, 1):
+        caja('puerta', (1.38, 0.06, 1.66), (X + sx * 0.72, 3.48, SUELO + 1.04), '#f7b56f', radio=0.04, tinta=0.02)
+        capsula('tirador', Vector((X + sx * 0.18, 3.42, SUELO + 1.3)), Vector((X + sx * 0.18, 3.42, SUELO + 1.7)), 0.035, '#25214a', 0)
+    caja('encimera', (3.3, 1.5, 0.18), (X, 4.1, SUELO + 2.09), '#fbf6f2', radio=0.05, tinta=0.03)
+    caja('lavabo', (1.5, 0.95, 0.3), (X, 4.0, SUELO + 2.32), '#ffffff', radio=0.14, tinta=0.03)
+    caja('seno', (1.2, 0.68, 0.04), (X, 3.98, SUELO + 2.48), '#bfe7f7', radio=0.1, tinta=0)
+    cilindro('grifo', (X, 4.42, SUELO + 2.72), 0.07, 0.5, '#d9d6e6', tinta=0.015, brillo=1.0)
+    capsula('cano', Vector((X, 4.42, SUELO + 2.95)), Vector((X, 4.08, SUELO + 2.92)), 0.05, '#d9d6e6', 0.012, mat=toon('#d9d6e6', 1.0))
+    esfera('mando', (X + 0.22, 4.42, SUELO + 2.62), 0.07, '#ff5a5f', tinta=0.01)
+    # espejo y su luz
+    caja('espejo-marco', (2.3, 0.12, 2.0), (X, 4.9, SUELO + 4.75), '#2fb5a8', radio=0.12, tinta=0.03)
+    caja('espejo', (2.0, 0.06, 1.7), (X, 4.83, SUELO + 4.75), None, radio=0.08, tinta=0, mat=luz_mat('#d7f4ff', 1.0))
+    for k, (dx, an) in enumerate(((-0.35, 0.16), (0.05, 0.07))):
+        caja('reflejo', (an, 0.02, 1.9), (X + dx, 4.79, SUELO + 4.75), None, radio=0, tinta=0, mat=luz_mat('#ffffff', 1.0, alpha=0.55), rot=(0, math.radians(-32), 0))
+    capsula('aplique', Vector((X - 0.9, 4.72, SUELO + 5.95)), Vector((X + 0.9, 4.72, SUELO + 5.95)), 0.09, '#fff3c4', 0, mat=luz_mat('#fff3c4', 1.0))
+    # tubería vista: subida del suelo al techo, derivación al lavabo con llave de paso
+    TUBO = toon('#c9cfda', 1.0)
+    capsula('subida', Vector((X + 2.1, 4.72, SUELO - 0.1)), Vector((X + 2.1, 4.72, SUELO + 7.0)), 0.13, '#c9cfda', 0.022, mat=TUBO)
+    capsula('derivacion', Vector((X + 2.1, 4.72, SUELO + 1.2)), Vector((X + 1.48, 4.72, SUELO + 1.2)), 0.1, '#c9cfda', 0.02, mat=TUBO)
+    esfera('te', (X + 2.1, 4.72, SUELO + 1.2), 0.17, '#aeb6c4', tinta=0.02)
+    cilindro('llave-vastago', (X + 1.78, 4.72, SUELO + 1.38), 0.035, 0.32, '#25214a', tinta=0.01)
+    toro('llave', (X + 1.78, 4.72, SUELO + 1.55), 0.14, 0.035, '#ff4d5e', tinta=0.012)
+    for z in (SUELO + 0.04, SUELO + 2.4, SUELO + 4.6):
+        toro('junta', (X + 2.1, 4.72, z), 0.17, 0.05, '#aeb6c4', tinta=0.012)
+    for z in (SUELO + 3.3, SUELO + 5.8):
+        caja('abrazadera', (0.42, 0.3, 0.12), (X + 2.1, 4.85, z), '#8d93a3', radio=0.03, tinta=0.015)
+    # el resto del baño
+    capsula('toallero', Vector((X - 4.6, 4.75, SUELO + 3.1)), Vector((X - 2.9, 4.75, SUELO + 3.1)), 0.05, '#d9d6e6', 0.012)
+    caja('toalla', (1.2, 0.12, 1.5), (X - 3.75, 4.68, SUELO + 2.45), '#ff7eb3', radio=0.08, tinta=0.025)
+    caja('toalla-raya', (1.22, 0.13, 0.14), (X - 3.75, 4.67, SUELO + 2.0), '#ffd23f', radio=0.03, tinta=0)
+    bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.0, fill_type='NGON', location=(X, 2.3, SUELO + 0.012))
+    o = bpy.context.object; o.scale = (1.6, 0.7, 1); o.data.materials.append(toon_patron('#ff9c6b', '#ffd23f', 'rayas', 1.4, 'alfombrilla'))
+    modelo('WetFloorSign_01', (X - 4.4, 1.5, SUELO), alto=1.9, giro=28)
+    modelo('plunger', (X + 3.3, 3.6, SUELO), alto=1.5, giro=10)
+    modelo('wooden_bucket_01', (X + 2.0, 3.85, SUELO), alto=0.95)
+    modelo('potted_plant_04', (X + 4.8, 3.9, SUELO), alto=1.3)
+    caja('balda', (2.0, 0.5, 0.12), (X - 5.6, 4.78, SUELO + 4.3), '#ffffff', radio=0.03, tinta=0.02)
+    for i, c in enumerate(('#ffd23f', '#ff7eb3', '#5edfb0')):
+        cilindro('bote', (X - 6.0 + i * 0.45, 4.7, SUELO + 4.62), 0.16, 0.5, c, tinta=0.02)
+
+# ═══ 0 · GANCHO: el abanico de billetes cambia de mano… y la multa cae sobre los dos ═══════════════════════════════
+X = 0; escenas.append((0, 1, L[2] - 1))
+bano(X)
+plano(cam, mira, 1, 34, X, (-0.9, -5.0, -0.5), (-0.7, -5.4, -0.4), (-0.7, 0, -0.75), (-0.6, 0, -0.65))
+plano(cam, mira, 34, F('multa') + 2, X, (-0.7, -5.4, -0.4), (0.0, -9.7, 0.5), (-0.6, 0, -0.65), (0, 0, 0.35))
+plano(cam, mira, F('multa') + 2, L[2] - W, X, (0.0, -9.7, 0.5), (0.0, -9.9, 0.5), (0, 0, 0.35), (0, 0, 0.35))
+pr = muneco('prota', [(1, 'senala'), (F('multa'), 'sorpresa'), (F('dos'), 'agobio')], X - 1.7, alto=4.1, entra='quieto')
+fo = muneco('fontanero', [(1, 'hola'), (F('multa'), 'sorpresa')], X + 1.8, alto=4.2, entra='quieto')
+pr.mira(1, 18); fo.mira(1, -18)
+ab, hojas = abanico((0, 0, 0), [B50, B100], n=7, ancho=1.0, apertura=8)
+en_la_mano(ab, pr, lado=1, off=(0.15, -0.12, 0.05), giro=(0, 0, 0), f=20)
+for k, h in enumerate(hojas):          # el abanico se abre en el primer segundo: la acción empieza en el fotograma 1
+    a = h.rotation_euler.y
+    key(h, 'rotation_euler', 1, Vector((0, a * 0.3, 0)), 'BACK', 'EASE_OUT'); key(h, 'rotation_euler', 14 + k, Vector((0, a * 9, 0)))
+snd(2, 'monedas', 0.3)
+cifra('1.500 €', (X - 0.6, -1.0, 0.55), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+vuelan_billetes((X - 0.9, -0.8, -0.6), (X + 1.4, -0.8, -0.4), F('billetes'), n=6, arco=0.9); snd(F('billetes'), 'monedas2', 0.3)
+m = cifra('MULTA', (X, -1.8, 2.55), 1.0, '#ff4d5e', F('multa'), lado='#8f1f2f'); temblor(cam, F('multa'), 0.16); snd(F('multa'), 'golpe', 0.55)
+alerta3d((X - 1.7, -0.8, 1.55), F('dos')); alerta3d((X + 1.85, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)
+destellos(X, 1, F('multa'), n=5)
+
+# ═══ 1 · Marta tenía una fuga ═══════════════════════════════════════════════════════════════════════════════════════
+X = 1 * ESC; barrido(L[2]); escenas.append((1, L[2], L[3] - 1))
+bano(X)
+plano(cam, mira, L[2], L[3] - W, X, (-0.8, -8.8, 0.0), (0.9, -7.6, -0.2), (0.3, 0, -0.6), (1.2, 1.0, -0.9))
+pr = muneco('prota', [(L[2], 'agobio')], X - 1.6, alto=4.1, entra='izq'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)
+gotas(X, FUGA(X), (X + 2.0, 3.85, SUELO + 0.95), L[2], L[3] + 3, n=12)
+chorro(X, L[2], L[3] + 3, n=18)
+charco((X + 1.7, 2.7), 1.5, 0.75); snd(L[2], 'lluvia', 0.3)
+alerta3d((X + 2.1, 3.9, SUELO + 3.4), F('fuga')); snd(F('fuga'), 'pop', 0.35)
+
+# ═══ 2 · El fontanero lo arregla: «en efectivo y sin factura, te sale más barato» ═════════════════════════════════
+X = 2 * ESC; barrido(L[3]); escenas.append((2, L[3], L[4] - 1))
+bano(X)
+plano(cam, mira, L[3], L[4] - W, X, (1.4, -8.8, 0.6), (-0.2, -9.4, 0.5), (0.6, 0, 0.3), (0, 0, 0.35))
+fo = muneco('fontanero', [(L[3], 'piensa'), (F('efectivo'), 'senala'), (F('barato'), 'hola')], X + 1.6, alto=4.2, entra='der')
+pr = muneco('prota', [(L[3], 'neutro'), (F('barato'), 'piensa')], X - 1.8, alto=4.1, entra='pop')
+fo.mira(F('efectivo'), -18); pr.mira(L[3] + 2, 16)
+ll = en_la_mano(modelo('pipe_wrench', (0, 0, 0), alto=1.1, giro=90, sombra=False), fo, lado=1, off=(0.0, -0.12, -0.45), f=L[3] + 10)
+modelo('metal_toolbox', (X + 3.8, 0.4, SUELO), alto=1.0, giro=-25); snd(L[3] + 6, 'metal', 0.3)
+modelo('tongue_groove_pliers', (X + 3.0, -0.9, SUELO), ancho=0.9, giro=40)
+modelo('measuring_tape_01', (X + 4.4, -1.0, SUELO), alto=0.45, giro=-30)
+fac = papel(PZ('factura-fontaneria.png'), (X - 0.1, -1.3, 0.75), 1.5, F('factura'), giro=-5); snd(F('factura'), 'hoja', 0.35)
+ta = tacha((X - 0.1, -1.5, 0.75), F('factura') + 6, 0.75); snd(F('factura') + 6, 'golpe', 0.4); desaparece(ta, F('barato') - 1)
+desaparece(fac, F('barato') - 1);
+cifra('¿MÁS BARATO?', (X, -1.7, 2.45), 0.48, '#ffd23f', F('barato'), lado='#9a7a12'); snd(F('barato'), 'cifra', 0.3)
+
+# ═══ 3 · Error: si uno es autónomo, desde 1.000 € no se puede pagar en efectivo ═════════════════════════════════════
+X = 3 * ESC; barrido(L[4]); escenas.append((3, L[4], L[5] - 1))
+set_hacienda(X)
+plano(cam, mira, L[4], L[5] - W, X, (0, -9.4, -1.2), (0, -10.6, 1.0), (0, 0, -0.3), (0, 2, 0.9))
+ha = muneco('hacienda', [(L[4], 'enfada'), (F('1.000'), 'senala')], X - 1.8, alto=4.3, entra='pop')
+fo = muneco('fontanero', [(F('autónomo'), 'sorpresa')], X + 1.9, alto=4.2, entra='der', f_entra=F('autónomo')); fo.mira(F('autónomo'), -16)
+lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=F('1.000') + 8)
+cifra('ERROR', (X, -1.7, 2.6), 0.95, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
+cifra('1.000 €', (X, -1.7, 2.6), 0.85, '#ffd23f', F('1.000'), lado='#9a7a12'); snd(F('1.000'), 'cifra', 0.35)
+prohibido((X, -1.4, 0.95), F({'p': 'efectivo', 'v': 2}), 0.85); snd(F({'p': 'efectivo', 'v': 2}), 'golpe', 0.4)
+
+# ═══ 4 · Multa del 25 %: 375 €… y Hacienda se la puede cobrar a cualquiera de los dos ══════════════════════════════
+X = 4 * ESC; barrido(L[5]); escenas.append((4, L[5], L[7] - 1))
+suelo(X, '#7a6fd0', ('#857adb', 'rayas', 1.0))
+pared(X, '#d9d3ff', patron=('#e4dfff', 'rayas', 1.2))
+caja('cuadro-ley', (2.2, 0.1, 1.0), (X - 3.6, 5.0, SUELO + 5.6), '#25214a', radio=0.02, tinta=0.02)
+caja('cuadro-ley-l', (1.9, 0.05, 0.75), (X - 3.6, 4.93, SUELO + 5.6), '#ffd23f', radio=0, tinta=0)
+modelo('metal_office_desk', (X, 2.4, SUELO), alto=2.0, giro=0)
+modelo('desk_lamp_arm_01', (X - 1.7, 2.5, SUELO + 2.0), alto=1.5, giro=-35)
+modelo('binder_notebook', (X + 1.2, 2.3, SUELO + 2.0), alto=0.25, giro=20)
+modelo('stationery_supplies', (X + 0.3, 2.0, SUELO + 2.0), alto=0.25, giro=-10)
+modelo('drawer_cabinet', (X + 4.6, 3.6, SUELO), alto=3.2, giro=-10)
+modelo('potted_plant_02', (X - 5.0, 3.2, SUELO), alto=1.9)
+modelo('wall_clock', (X + 2.6, 4.95, SUELO + 5.4), alto=1.2, sombra=False)
+estanteria((X - 3.4, 4.8, SUELO + 3.2), 3.0); estanteria((X - 3.4, 4.8, SUELO + 4.6), 3.0)
+hijo(texto3d('LEY 7/2012', (X - 3.6, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
+plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
+plano(cam, mira, F('cualquiera'), L[7] - W, X, (0, -8.0, 0.4), (0, -10.2, 0.6), (0, 1.5, -0.1), (0, 0, 0.3))
+ha = muneco('hacienda', [(L[5], 'senala'), (F('cobrárselos'), 'piensa')], X, y=3.2, alto=4.3, entra='abajo')
+lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=L[5] + 10)
+pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='izq', f_entra=F('cualquiera'))
+fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
+ha.mira(F('cualquiera'), 22); ha.mira(F({'p': 'dos', 'v': 3}), -22)
+cifra('25 %', (X, -1.7, 2.6), 0.95, '#ffd23f', F('25'), lado='#9a7a12', hasta=F('375') - 2); snd(F('25'), 'cifra', 0.35)
+cifra('-375 €', (X, -1.7, 2.6), 1.0, '#ff4d5e', F('375'), lado='#8f1f2f'); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)
+alerta3d((X - 2.4, -0.8, 1.5), F('cualquiera') + 8); alerta3d((X + 2.5, -0.8, 1.55), F({'p': 'dos', 'v': 3})); snd(F({'p': 'dos', 'v': 3}), 'pop', 0.35)
+
+# ═══ 5 · El primero que lo denuncie en tres meses… se libra. ¿Tú lo denunciarías? ═════════════════════════════════
+X = 5 * ESC; barrido(L[7]); escenas.append((5, L[7], L[9] - 1))
+suelo(X, '#2f2b55', ('#38336a', 'cuadros', 1.0))
+cielo(X, '#1c1840', y=12); estrellas(X, 30, 6, y=11.8); luna(X, (4.6, 11.5, 8.4), 0.9)
+edificios(X, y=10.5, color='#2f2763', semilla=3, alto=(4, 10), base=SUELO + 0.3)
+pared(X, '#5b3f8f', y=5.0, patron=('#65489b', 'rayas', 0.9), alto=5.2)
+modelo('korean_public_payphone_01', (X + 1.6, 4.4, SUELO + 1.2), alto=2.6, giro=0)
+caja('repisa-tel', (1.8, 0.8, 0.2), (X + 1.6, 4.5, SUELO + 1.1), '#3b2a6e', radio=0.04, tinta=0.02)
+modelo('street_lamp_01', (X - 4.2, 3.0, SUELO), alto=6.4)
+bpy.ops.mesh.primitive_circle_add(vertices=40, radius=1.8, fill_type='NGON', location=(X - 4.2, 3.0, SUELO + 0.02))
+bpy.context.object.data.materials.append(luz_mat('#ffd36e', 1.0, alpha=0.3))
+lluvia(X, L[7], L[9]); snd(L[7], 'lluvia', 0.25)
+plano(cam, mira, L[7], L[8] - W, X, (-0.6, -9.6, 0.6), (0.4, -8.4, 0.8), (0.2, 0, 0.4), (0.6, 0, 0.6))
+plano(cam, mira, L[8], L[9] - W, X, (0.4, -8.4, 0.8), (0.0, -8.6, 1.2), (0.6, 0, 0.6), (0, 0, 0.8))
+pr = muneco('prota', [(L[7], 'piensa'), (F('denuncie'), 'senala'), (F('libra'), 'celebra'), (L[8], 'piensa')], X - 1.0, alto=4.1, entra='izq')
+pr.mira(F('denuncie'), 24)
+cifra('3 MESES', (X, -1.7, 2.6), 0.8, '#ffd23f', F('tres'), lado='#9a7a12', hasta=F('libra') - 2); snd(F('tres'), 'cifra', 0.35)
+cifra('SE LIBRA', (X, -1.7, 2.6), 0.85, '#3ee08a', F('libra'), lado='#1f8f55', hasta=L[8] - 1); snd(F('libra'), 'brillo', 0.4)
+nb = nube((X + 1.7, -0.2, 1.05), 0.8, '#8d89b8'); crece(nb, L[8], 12, 1.0); flota(nb, 0.08, 40)
+rayo = rayo_3d((X + 1.9, -0.4, 0.35), 0.45); crece(rayo, F('denunciarías'), 6, 1.0); desaparece(rayo, F('denunciarías') + 10, 4)
+cifra('¿TÚ LO', (X, -1.7, 3.0), 0.5, '#ffffff', F('denunciarías') - 4, lado='#8d89b8'); cifra('DENUNCIARÍAS?', (X, -1.7, 2.42), 0.44, '#ffd23f', F('denunciarías'), lado='#9a7a12'); snd(F('denunciarías'), 'golpe', 0.4); temblor(cam, F('denunciarías'), 0.1)
+cifra('COMÉNTALO', (X, -1.7, 1.85), 0.38, '#ff5a93', F('comentarios')); snd(F('comentarios'), 'pop', 0.3)
+interrogacion3d((X - 2.6, -1.2, 0.6), F('denunciarías') + 4)
+
+# ═══ 6 · Para no tener que elegir (rayos: la asesora trae la salida) ═════════════════════════════════════════════════
+X = 6 * ESC; barrido(L[9]); escenas.append((6, L[9], L[10] - 1))
+set_rayos(X, L[9], L[10]); snd(L[9], 'brillo', 0.35)
+plano(cam, mira, L[9], L[10] - W, X, (-2.4, -8.6, 0.8), (2.4, -8.2, 1.0), (0, -1, 0.7), (0, -1, 0.9))
+pr = muneco('prota', [(L[9], 'sorpresa')], X - 1.9, alto=4.1, entra='pop')
+ase = muneco('asesora', [(L[9], 'senala')], X + 1.9, alto=4.0, entra='der'); ase.mira(L[9] + 4, -14)
+mv = movil_pro((X, -1.4, 1.1), 2.2, [(L[9], PZ('pantalla-pago.png'))]); crece(mv, F('elegir'), 12, 1.0); flota(mv, 0.05, 50); sin_sombra(mv)
+snd(F('elegir'), 'pop', 0.35)
+destellos(X, L[9], L[10], n=10)
+
+# ═══ 7 · Uno: transferencia, tarjeta o Bizum ════════════════════════════════════════════════════════════════════════
+X = 7 * ESC; barrido(L[10]); escenas.append((7, L[10], L[11] - 1))
+set_oficina(X, pared_c='#3d2a6b', pared_p=('#4a3480', 'cuadros', 1.2), luz_mesa='#5cc8ff')
+plano(cam, mira, L[10], L[11] - W, X, (0, -9.8, 0.8), (0.1, -8.8, 0.8), (0, 0, 0.6), (0.1, -1, 0.7))
+cifra('1', (X - 1.0, -1.7, 2.35), 1.0, '#ffd23f', L[10]); snd(L[10], 'pop', 0.35)
+mv = movil_pro((X + 0.3, -1.2, 0.5), 3.0, [(L[10], PZ('pantalla-pago.png'))], color='#5cc8ff')
+crece(mv, L[10] + 2, 12, 1.0); sin_sombra(mv)
+key(mv, 'rotation_euler', L[10] + 2, Vector((0, 0, math.radians(180))), 'BACK', 'EASE_OUT'); key(mv, 'rotation_euler', L[10] + 20, Vector((0, 0, 0)))
+pr = muneco('prota', [(L[10], 'senala')], X - 2.3, alto=4.0, entra='pop')
+pastilla('TRANSFERENCIA', (X + 0.3, -2.0, -1.55), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
+pastilla('TARJETA', (X - 1.4, -2.1, -2.35), F('tarjeta'), '#ff4f93', 0.3); snd(F('tarjeta'), 'tarjeta', 0.35)
+pastilla('BIZUM', (X + 1.9, -2.1, -2.35), F('Bizum'), '#1fbfb3', 0.3); snd(F('Bizum'), 'tarjeta', 0.35)
+
+# ═══ 8 · Dos: trocearlo no vale, se suma todo (la caja registradora de Poly Haven) ═══════════════════════════════════
+X = 8 * ESC; barrido(L[11]); escenas.append((8, L[11], L[12] - 1))
+suelo(X, '#ff8a3d', ('#ff9a55', 'rayas', 1.0))
+pared(X, '#ffd8a8', patron=('#ffe2bb', 'lunares', 1.8))
+mostrador = caja('mostrador', (5.4, 1.6, 2.2), (X, 1.2, SUELO + 1.1), '#2fb5a8', radio=0.12, tinta=0.04)
+caja('mostrador-tapa', (5.7, 1.8, 0.18), (X, 1.2, SUELO + 2.28), '#f6f1e7', radio=0.06, tinta=0.03)
+modelo('CashRegister_01', (X + 0.2, 1.3, SUELO + 2.37), alto=1.6, giro=-12)
+modelo('potted_plant_04', (X - 2.3, 1.4, SUELO + 2.37), alto=0.9)
+estanteria((X - 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 4.8), 3.2)
+pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
+plano(cam, mira, L[11], L[12] - W, X, (-0.8, -8.6, 1.0), (0.6, -8.0, 0.8), (0, 0, -0.3), (0.2, 0, -0.2))
+cifra('2', (X - 1.0, -1.7, 2.3), 1.0, '#ffd23f', L[11]); snd(L[11], 'pop', 0.35)
+fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, y=2.6, alto=4.2, entra='pop')
+for k, (dx, fr) in enumerate(((-3.6, F('trocearlo')), (3.8, F('trocearlo') + 8))):
+    fj = fajo((X + dx, -1.6, -1.1), B50, n=7, ancho=0.85, nombre=f'fajo{k}'); crece(fj, fr, 10, 1.0); sin_sombra(fj)
+    hijo(texto3d('750 €', (X + dx, -2.1, -0.55), 0.34, '#ffffff', ext=0.05, tinta=0.03, lado='#9a4a12'), fj)
+    vuela(fj, F('suma'), (X + 0.2, -0.6, -0.4), dur=0.5, escala=0.6, giro=0, arco=0.8)
+    key(fj, 'scale', F('suma') + 16, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 18, Vector((0.001,) * 3), 'CONSTANT')
+snd(F('trocearlo'), 'pop', 0.3); snd(F('trocearlo') + 8, 'pop', 0.3)
+cifra('= 1.500 €', (X, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') + 14, lado='#8f1f2f'); snd(F('suma') + 14, 'cifra', 0.4); temblor(cam, F('suma') + 14, 0.1)
+snd(F('suma') + 2, 'monedas', 0.35)
+
+# ═══ 9 · Tres: guarda el justificante cinco años (archivador de Poly Haven) ═════════════════════════════════════════
+X = 9 * ESC; barrido(L[12]); escenas.append((9, L[12], L[13] - 1))
+suelo(X, '#3a6fd6', ('#467ae0', 'cuadros', 1.1))
+pared(X, '#9fd0ff', patron=('#aad6ff', 'rayas', 1.3))
+archivador((X + 1.7, 2.4, SUELO), F('cinco') - 8, F('años') + 6)
+modelo('wall_clock', (X + 1.7, 4.95, SUELO + 5.6), alto=1.1, sombra=False)
+modelo('potted_plant_02', (X - 4.6, 3.2, SUELO), alto=1.8)
+modelo('hanging_picture_frame_01', (X - 2.6, 4.95, SUELO + 4.2), alto=1.6, sombra=False)
+plano(cam, mira, L[12], L[13] - W, X, (0, -10.0, 0.6), (-0.4, -8.6, 0.7), (0, 0, 0.4), (0.2, 0, 0.5))
+cifra('3', (X - 1.0, -1.7, 2.3), 1.0, '#ffd23f', L[12], hasta=F('años') - 2); snd(L[12], 'pop', 0.35)
+pr = muneco('prota', [(L[12], 'hola'), (F('años'), 'celebra')], X - 1.8, alto=4.1, entra='pop')
+ju = papel(PZ('justificante.png'), (X - 0.2, -1.2, 1.25), 1.7, F('justificante'), giro=-6); snd(F('justificante'), 'hoja', 0.35)
+vuela(ju, F('cinco'), (X + 1.7, 1.2, SUELO + 2.4), dur=0.55, escala=0.35, giro=20, arco=0.8); snd(F('cinco') - 8, 'puerta', 0.3); snd(F('años') + 6, 'puerta', 0.35)
+key(ju, 'scale', F('cinco') + 17, ju.scale.copy(), 'CONSTANT'); key(ju, 'scale', F('cinco') + 18, Vector((0.001,) * 3), 'CONSTANT')
+cifra('5 AÑOS', (X, -1.7, 2.4), 0.9, '#ffffff', F('años'), lado='#3a6fd6'); snd(F('años'), 'cifra', 0.35)
+
+# ═══ 10 · Marta pagó con el móvil, y con factura (salón con muebles de Poly Haven) ══════════════════════════════════
+X = 10 * ESC; barrido(L[13]); escenas.append((10, L[13], L[14] - 1))
+suelo(X, '#c86a4f', ('#d37a5c', 'rayas', 1.2))
+pared(X, '#ffb38a', patron=('#ffc19c', 'lunares', 2.4))
+modelo('Sofa_01', (X + 2.2, 3.4, SUELO), alto=2.4, colores={'': '#2fb5a8'})
+modelo('throw_pillows_01', (X + 2.2, 3.1, SUELO + 1.05), alto=0.7)
+modelo('modern_coffee_table_01', (X + 0.4, 1.4, SUELO), alto=1.0, giro=8)
+modelo('potted_plant_02', (X - 4.8, 3.4, SUELO), alto=2.2)
+modelo('potted_plant_04', (X + 0.9, 1.4, SUELO + 1.0), alto=0.6)
+modelo('television_02', (X - 3.0, 3.6, SUELO + 1.4), alto=1.5, giro=18)
+caja('mueble-tv', (2.6, 1.0, 1.4), (X - 3.0, 3.7, SUELO + 0.7), '#ffd234', radio=0.08, tinta=0.03)
+modelo('wall_clock', (X - 0.6, 4.95, SUELO + 5.2), alto=1.1, sombra=False)
+modelo('hanging_picture_frame_01', (X + 3.2, 4.95, SUELO + 5.0), alto=1.5, sombra=False)
+plano(cam, mira, L[13], L[14] - W, X, (-1.6, -9.2, -0.4), (1.0, -9.0, -0.1), (0.4, -1.0, 0.3), (0.5, -1.0, 0.5))
+pr = muneco('prota', [(L[13], 'hola'), (F('factura', 0.0) if False else F({'p': 'factura', 'v': 3}), 'celebra')], X - 0.6, y=0.2, alto=4.2, entra='abajo')
+mv = movil_pro((0, 0, 0), 1.0, [(L[13], PZ('pantalla-pago.png')), (F('móvil'), PZ('pantalla-pagado.png'))], color='#ff7eb3')
+en_la_mano(mv, pr, lado=1, off=(0.1, -0.25, 0.25), f=L[14] - 2); sin_sombra(mv)
+fo = muneco('fontanero', [(F('móvil'), 'hola')], X + 2.1, y=0.6, alto=4.2, entra='der', f_entra=F('móvil')); fo.saluda(F('móvil') + 4, L[14])
+snd(F('móvil'), 'clic', 0.45); snd(F('móvil') + 3, 'brillo', 0.35)
+cifra('PAGADO', (X, -1.9, 2.4), 1.0, '#3ee08a', F({'p': 'factura', 'v': 3}), lado='#1f8f55'); snd(F({'p': 'factura', 'v': 3}), 'cifra', 0.4)
+confeti(X, F({'p': 'factura', 'v': 3}))
+
+# ═══ 11 · Con Klima, la factura llega con su enlace de pago. Síguenos ═══════════════════════════════════════════════
+X = 11 * ESC; barrido(L[14]); escenas.append((11, L[14], fin))
+set_rayos(X, L[14], fin)
+plano(cam, mira, L[14], fin, X, (0, -8.0, 0.6), (0, -6.9, 0.6), (0, -0.4, 0.6), (0, -0.4, 0.6))
+fs = F('Síguenos', 0.5)
+ph = movil_pro((X, -0.4, 0.55), 4.3, [(L[14], PZ('pantalla-pago.png')), (F('pago'), PZ('pantalla-pagado.png')),
+                                      (F('Síguenos'), P('estudio', 'pantalla-seguir.png')), (fs, P('estudio', 'pantalla-siguiendo.png'))], color='#ff7eb3')
+sin_sombra(ph)
+key(ph, 'location', L[14], Vector((X, -0.4, -9)), 'BACK', 'EASE_OUT'); key(ph, 'location', L[14] + 14, Vector((X, -0.4, 0.55))); snd(L[14], 'whoosh', 0.3)
+key(ph, 'rotation_euler', L[14], Vector((0, 0, math.radians(-200))), 'BACK', 'EASE_OUT'); key(ph, 'rotation_euler', L[14] + 18, Vector((0, 0, 0)))
+mk = moneda_klima((X - 1.15, -1.9, -1.55), 0.34); crece(mk, F('Klima'), 12, 1.0); snd(F('Klima'), 'brillo', 0.35)
+key(mk, 'rotation_euler', F('Klima'), Vector((0, 0, 0)), 'LINEAR'); key(mk, 'rotation_euler', fin, Vector((0, 0, math.radians(720))), 'LINEAR')
+alto_p = 4.3 * 0.93; ancho_p = alto_p * 900 / 1950
+def boton(u, v): return (X + (u - 0.5) * ancho_p, -0.95, 0.55 + (0.5 - v) * alto_p)
+dd = dedo3d(boton(0.5, 0.333))
+key(dd, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(dd, 'scale', F('Síguenos') - 4, Vector((1, 1, 1)), 'CONSTANT')
+key(dd, 'location', fs - 6, Vector(boton(0.5, 0.333)) + Vector((0, -0.4, -0.3)))
+key(dd, 'location', fs, Vector(boton(0.5, 0.333)), 'BACK', 'EASE_OUT'); key(dd, 'location', fs + 6, Vector(boton(0.5, 0.333)) + Vector((0, -0.35, 0)))
+snd(fs, 'clic', 0.45); snd(fs + 2, 'campana', 0.3)
+destellos(X, L[14], fin, n=6, zona=((-2.4, 2.4), (-2.2, -1.6), (1.2, 3.0)))
+
+for fc in cam.animation_data.action.fcurves:
+    if fc.data_path == 'location':
+        nz = fc.modifiers.new('NOISE'); nz.scale = 60; nz.strength = 0.035; nz.phase = 7 * fc.array_index
+
+# ── cada decorado sólo existe mientras está en cámara (el resto no se calcula) ───────────────────────────────────────
+fuentes = set()
+for o in bpy.data.objects:
+    for ps in getattr(o, 'particle_systems', []):
+        if ps.settings.instance_object: fuentes.add(ps.settings.instance_object.name)
+        if ps.settings.instance_collection: fuentes.update(x.name for x in ps.settings.instance_collection.objects)
+ventana = {i: (f0, f1) for i, f0, f1 in escenas}
+s.frame_set(1)
+ocultos = 0
+for o in bpy.data.objects:
+    if o.type not in ('MESH', 'CURVE', 'FONT') or o.name in fuentes: continue
+    i = int(round(o.matrix_world.translation.x / ESC))
+    if i not in ventana: continue
+    f0, f1 = ventana[i]
+    o.hide_render = f0 > 1; o.keyframe_insert('hide_render', frame=1)
+    if f0 > 1: o.hide_render = False; o.keyframe_insert('hide_render', frame=max(2, f0 - 2))
+    if f1 < fin: o.hide_render = True; o.keyframe_insert('hide_render', frame=f1 + 3)
+    ocultos += 1
+print('decorados por escena:', ocultos, 'objetos')
+
+# ── salida ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+json.dump({'frames': N, 'fps': FPS, 'sonidos': sonidos, 'cortes': cortes, 'carpeta': 'frames', 'salida': 'efectivo-opus.mp4',
+           'titular': [{'desde': 0, 'l1': '¿PAGAS EN BILLETES?', 'l2': 'LA MULTA ES PARA LOS DOS', 'c2': '#ffd23f'},
+                       {'desde': R.t('elegir'), 'l1': '¿PAGAS EN BILLETES?', 'l2': 'ASÍ PAGAS SIN MULTA', 'c2': '#3ee08a'}],
+           'musica': 'gracia--sneaky-snitch.mp3', 'vol_musica': 0.13},
+          open(os.path.join(PROY, 'estudio-efectivo-post.json'), 'w'), ensure_ascii=False, indent=1)
+if '--guardar' in args:
+    os.makedirs(os.path.join(PROY, 'final'), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(PROY, 'final', args[args.index('--guardar') + 1]))
+if '--prueba' in args:
+    os.makedirs(os.path.join(PROY, 'revision'), exist_ok=True)
+    for fr in [int(x) for x in args[args.index('--prueba') + 1].split(',')]:
+        s.frame_set(fr); s.render.filepath = os.path.join(PROY, 'revision', f'ef-{fr:04d}.png'); bpy.ops.render.render(write_still=True)
+print('✓ efectivo', N, 'fotogramas, cortes', cortes)
