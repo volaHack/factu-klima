@@ -12,18 +12,25 @@
  * dictado del navegador (se ve el texto mientras se habla) y una
  * grabación (por si el navegador no sabe dictar): al soltar, la pregunta
  * sale sola, como una nota de voz.
+ *
+ * Mientras piensa, la cara del asistente es la K de la marca hecha de
+ * puntos (OrbeK): al enviar, una bola sale del botón y vuela hasta su
+ * sitio, la K se monta y piensa con luces que la recorren; cuando llega
+ * la respuesta se tiñe de rosa, se recoge en un remolino y la respuesta
+ * se despliega en su lugar.
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, ArrowRight, ArrowUp, Check, Clock, Copy, FileText, Loader2, Menu, MessageSquare,
-  Mic, PackageX, Plus, RotateCcw, Settings2, Sparkles, Square, Trash2, TrendingUp,
+  Mic, PackageX, Plus, RotateCcw, Settings2, Square, Trash2, TrendingUp,
   Truck, Users, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
 
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import OrbeK, { vueloK, type FaseOrbe } from '@/components/ui/OrbeK';
 import { useToast } from '@/hooks/useToast';
 import {
   getClients, getCompanySettings, getInvoices, getProducts,
@@ -174,6 +181,43 @@ function sugerenciasPara(r: RetratoDelPanel | null): Sugerencia[] {
 }
 
 const PASOS_PENSANDO = ['Leyendo tus documentos', 'Cruzando las cifras', 'Preparando la respuesta'];
+/** La luz que recorre la K en cada paso (ver OrbeK). */
+const LUZ_DEL_PASO = [1, 0, 2];
+
+/** La K oficial, la cara del asistente en reposo. */
+function CaraK({ mini = false }: { mini?: boolean }) {
+  return (
+    <span className={`asis-orbe asis-orbe--k ${mini ? 'asis-orbe--mini' : ''}`} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/klima-mark.svg" alt="" width={mini ? 28 : 34} height={mini ? 28 : 34} />
+    </span>
+  );
+}
+
+/**
+ * Un rótulo que cambia: el anterior sale hacia arriba mientras el nuevo
+ * entra desde abajo (el de «Pensando… / Buscando…» del MorphOrb). Guarda
+ * el anterior ajustando el estado durante el render, que es lo que React
+ * recomienda para «lo que había antes».
+ */
+function RotuloQueCambia({ texto, puntos }: { texto: string; puntos: boolean }) {
+  const [par, setPar] = useState<{ cur: string; prev: string | null; n: number }>({ cur: texto, prev: null, n: 0 });
+  if (par.cur !== texto) setPar({ cur: texto, prev: par.cur, n: par.n + 1 });
+  const contenido = (t: string, conPuntos: boolean) => (
+    <>
+      <span className="asis-pensando-texto">{t}</span>
+      {conPuntos && <span className="asis-puntos" aria-hidden="true"><i /><i /><i /></span>}
+    </>
+  );
+  return (
+    <span className="asis-rotulos">
+      {par.prev !== null && (
+        <span key={`p${par.n}`} className="asis-rotulo asis-rotulo--sale" aria-hidden="true">{contenido(par.prev, true)}</span>
+      )}
+      <span key={`c${par.n}`} className="asis-rotulo asis-rotulo--entra">{contenido(par.cur, puntos)}</span>
+    </span>
+  );
+}
 
 type EstadoVoz = 'reposo' | 'grabando' | 'transcribiendo';
 const BARRAS = 36;
@@ -200,6 +244,14 @@ export default function AsistenciaPage() {
   const [texto, setTexto] = useState('');
   const [pensando, setPensando] = useState(false);
   const [paso, setPaso] = useState(0);
+  // La K que piensa: su fase, la respuesta que espera escondida mientras
+  // la K se recoge (cierre) y la que se está desplegando.
+  const [faseK, setFaseK] = useState<FaseOrbe>('espera');
+  const [cierre, setCierre] = useState<string | null>(null);
+  const [desplegada, setDesplegada] = useState<string | null>(null);
+  const [lanzando, setLanzando] = useState(false);
+  const escenaK = useRef<HTMLDivElement>(null);
+  const enviarRef = useRef<HTMLButtonElement>(null);
 
   const [hayVoz, setHayVoz] = useState(false);
   const [estadoVoz, setEstadoVoz] = useState<EstadoVoz>('reposo');
@@ -350,8 +402,64 @@ export default function AsistenciaPage() {
     const c = cajaRef.current;
     if (!c) return;
     const cerca = c.scrollHeight - c.scrollTop - c.clientHeight < 160;
-    if (cerca) finRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    // Al empezar a pensar, el salto es seco: la bola vuela hacia la K y
+    // la K tiene que estar ya en su sitio cuando se mide.
+    if (cerca) finRef.current?.scrollIntoView({ behavior: pensando ? 'auto' : 'smooth', block: 'end' });
   }, [mensajes.length, pensando]);
+
+  /* --- La K: vuelo, montaje y cierre --- */
+  // Empieza a pensar: la bola sale del botón de enviar y vuela hasta la
+  // K; al llegar, la K se monta. Sin el botón a la vista (o con menos
+  // movimiento), la K se monta directamente.
+  useLayoutEffect(() => {
+    if (!pensando || escribiendo) return;
+    let vivo = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- arranque de la animación al pasar a «pensando»
+    setFaseK('espera');
+    setLanzando(true);
+    const fin = window.setTimeout(() => { if (vivo) setLanzando(false); }, 620);
+    const raf = requestAnimationFrame(() => {
+      const desde = enviarRef.current;
+      const hasta = escenaK.current;
+      const montar = () => { if (vivo) setFaseK('monta'); };
+      if (!desde || !hasta) { montar(); return; }
+      void vueloK(desde, hasta).then(montar);
+    });
+    return () => { vivo = false; cancelAnimationFrame(raf); window.clearTimeout(fin); };
+    // Sólo al cambiar de «no piensa» a «piensa».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pensando]);
+
+  // Llega la respuesta: la K se tiñe, se recoge y la respuesta se
+  // despliega en su sitio. Se marca en el mismo lote que el mensaje, así
+  // la fila de la K no llega a desmontarse (y su lienzo sigue siendo el
+  // mismo). Con un error no hay ceremonia: se ve el error y ya.
+  const llegaRespuesta = useCallback((idMensaje: string) => {
+    setCierre(idMensaje);
+    setFaseK('resuelve');
+  }, []);
+
+  const terminarCierre = useCallback(() => {
+    setCierre((id) => {
+      if (id) setDesplegada(id);
+      return null;
+    });
+    setFaseK('espera');
+  }, []);
+
+  // Por si la K no llegara a avisar (pestaña oculta, lienzo fuera de
+  // pantalla…): la respuesta nunca se queda escondida.
+  useEffect(() => {
+    if (!cierre) return;
+    const t = window.setTimeout(terminarCierre, 1800);
+    return () => window.clearTimeout(t);
+  }, [cierre, terminarCierre]);
+
+  useEffect(() => {
+    if (!desplegada) return;
+    const t = window.setTimeout(() => setDesplegada(null), 1200);
+    return () => window.clearTimeout(t);
+  }, [desplegada]);
 
   useEffect(() => {
     if (!pensando) return;
@@ -458,6 +566,7 @@ export default function AsistenciaPage() {
         const { cuerpo: texto, siguientes } = separarSiguientes(String(cuerpo.texto ?? ''));
         if (res.ok && texto) {
           anadirMensaje(id, { id: idRespuesta, deQuien: 'asistente', hora: Date.now(), texto, siguientes });
+          llegaRespuesta(idRespuesta);
         } else {
           fallo(cuerpo?.error || 'No he podido responder. Vuelve a intentarlo.');
         }
@@ -486,6 +595,7 @@ export default function AsistenciaPage() {
               empezada = true;
               setEscribiendo(idRespuesta);
               anadirMensaje(id, { id: idRespuesta, deQuien: 'asistente', hora: Date.now(), texto: visible });
+              llegaRespuesta(idRespuesta);
             } else {
               cambiarMensaje(id, idRespuesta, { texto: visible });
             }
@@ -502,7 +612,7 @@ export default function AsistenciaPage() {
       const { cuerpo: texto, siguientes } = separarSiguientes(final.texto || acumulado);
       if (!texto) { fallo('No he podido responder. Vuelve a intentarlo.'); return; }
       if (empezada) cambiarMensaje(id, idRespuesta, { texto, siguientes, hora: Date.now() });
-      else anadirMensaje(id, { id: idRespuesta, deQuien: 'asistente', hora: Date.now(), texto, siguientes });
+      else { anadirMensaje(id, { id: idRespuesta, deQuien: 'asistente', hora: Date.now(), texto, siguientes }); llegaRespuesta(idRespuesta); }
     } catch {
       fallo(empezada
         ? 'La respuesta se ha cortado. Revisa la conexión y vuelve a intentarlo.'
@@ -511,7 +621,7 @@ export default function AsistenciaPage() {
       setEscribiendo(null);
       setPensando(false);
     }
-  }, [mensajes, pensando, retrato, sesionActiva, refrescarDatos]);
+  }, [mensajes, pensando, retrato, sesionActiva, refrescarDatos, llegaRespuesta]);
 
   useEffect(() => { preguntarRef.current = preguntar; }, [preguntar]);
 
@@ -738,7 +848,7 @@ export default function AsistenciaPage() {
           <button type="button" className="asis-icono asis-solo-movil" onClick={() => setPanelAbierto(true)} aria-label="Ver conversaciones">
             <Menu size={18} />
           </button>
-          <span className="asis-orbe" aria-hidden="true"><Sparkles size={16} /></span>
+          <CaraK />
           <div className="asis-cabeza-texto">
             <strong>{sesion ? sesion.titulo : 'Asistente'}</strong>
             <span className="asis-estado">
@@ -756,6 +866,7 @@ export default function AsistenciaPage() {
         <div className="asis-scroll" ref={cajaRef}>
           {sinChat ? (
             <div className="asis-bienvenida">
+              <OrbeK fase="quieta" tam={112} className="asis-bienvenida-k" />
               <h1 className="asis-saludo">{nombre ? <>Hola, <em>{nombre}</em></> : 'Hola'}</h1>
               <p className="asis-saludo-sub">
                 Pregúntame lo que quieras de tu negocio. Escribe o pulsa el micrófono y habla:
@@ -797,13 +908,11 @@ export default function AsistenciaPage() {
             </div>
           ) : (
             <ol className="asis-mensajes">
-              {mensajes.map((m, i) => (
-                <li key={m.id} className={`asis-msg asis-msg--${m.deQuien} ${m.error ? 'asis-msg--error' : ''}`}>
-                  {m.deQuien === 'asistente' && (
-                    <span className="asis-orbe asis-orbe--mini" aria-hidden="true">
-                      {m.error ? <AlertTriangle size={13} /> : <Sparkles size={13} />}
-                    </span>
-                  )}
+              {mensajes.map((m, i) => m.id === cierre ? null : (
+                <li key={m.id} className={`asis-msg asis-msg--${m.deQuien} ${m.error ? 'asis-msg--error' : ''} ${m.id === desplegada ? 'asis-msg--despliega' : ''}`}>
+                  {m.deQuien === 'asistente' && (m.error
+                    ? <span className="asis-orbe asis-orbe--mini" aria-hidden="true"><AlertTriangle size={13} /></span>
+                    : <CaraK mini />)}
                   <div className="asis-msg-cuerpo">
                     <div className={`asis-msg-burbuja ${escribiendo === m.id ? 'asis-msg-burbuja--escribiendo' : ''}`}>
                       {m.deQuien === 'asistente' ? <TextoRespuesta texto={m.texto} /> : <p>{m.texto}</p>}
@@ -859,11 +968,15 @@ export default function AsistenciaPage() {
                   </div>
                 </li>
               ))}
-              {pensando && !escribiendo && (
-                <li className="asis-msg asis-msg--asistente" role="status" aria-live="polite">
-                  <span className="asis-orbe asis-orbe--mini asis-orbe--vivo" aria-hidden="true"><Sparkles size={13} /></span>
+              {((pensando && !escribiendo) || cierre) && (
+                <li className={`asis-msg asis-msg--asistente asis-piensa ${cierre ? 'asis-piensa--cierra' : ''}`} role="status" aria-live="polite">
+                  <div className="asis-piensa-escena" ref={escenaK}>
+                    <span className="asis-piensa-halo" aria-hidden="true" />
+                    <span className="asis-piensa-pulso" aria-hidden="true" />
+                    <OrbeK fase={faseK} programa={LUZ_DEL_PASO[paso] ?? 1} tam={92} alTerminar={terminarCierre} />
+                  </div>
                   <div className="asis-pensando">
-                    <span key={paso} className="asis-pensando-texto">{PASOS_PENSANDO[paso]}…</span>
+                    <RotuloQueCambia texto={cierre ? 'Respuesta lista' : PASOS_PENSANDO[paso]} puntos={!cierre} />
                   </div>
                 </li>
               )}
@@ -877,7 +990,7 @@ export default function AsistenciaPage() {
           className="asis-compositor"
           onSubmit={(e) => { e.preventDefault(); void preguntar(texto); }}
         >
-          <div className={`asis-caja ${grabando ? 'asis-caja--grabando' : ''}`}>
+          <div className={`asis-caja ${grabando ? 'asis-caja--grabando' : ''} ${lanzando ? 'asis-caja--lanza' : ''}`}>
             {grabando || transcribiendo ? (
               <div className="asis-grabando" aria-live="polite">
                 <button type="button" className="asis-icono" onClick={() => terminarVozRef.current(false)} aria-label="Descartar nota de voz" title="Descartar (Esc)" disabled={transcribiendo}>
@@ -936,7 +1049,7 @@ export default function AsistenciaPage() {
                   {transcribiendo ? <Loader2 size={18} className="spin" /> : <Square size={14} fill="currentColor" />}
                 </button>
               ) : (
-                <button type="submit" className="asis-enviar" disabled={pensando || !texto.trim()} aria-label="Enviar">
+                <button type="submit" className="asis-enviar" ref={enviarRef} disabled={pensando || !texto.trim()} aria-label="Enviar">
                   {pensando ? <Loader2 size={18} className="spin" /> : <ArrowUp size={18} />}
                 </button>
               )}
