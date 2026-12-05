@@ -1,10 +1,12 @@
 # Pinta un tramo de un .blend ya montado (sin volver a construir la escena, que es lo lento).
 #   ~/herramientas/venv-bpy/bin/python render_blend.py -- <archivo.blend> <carpeta_salida> <desde> <hasta> [muestras]
 #   … --prueba <archivo.blend> <carpeta> 60,250,400 [muestras]   → sólo esos fotogramas, como opus-####.png
+#   … --rehacer <archivo.blend> <carpeta> <desde> <hasta> [muestras]  → vuelve a pintar ese tramo aunque ya exista
 import bpy, os, sys
 a = sys.argv[sys.argv.index('--') + 1:]
 prueba = a[0] == '--prueba'
-if prueba: a = a[1:]
+rehacer = a[0] == '--rehacer'
+if prueba or rehacer: a = a[1:]
 blend, salida = a[0], a[1]
 bpy.ops.wm.open_mainfile(filepath=blend)
 s = bpy.context.scene
@@ -17,6 +19,6 @@ if prueba:
 else:
     if len(a) > 4: s.eevee.taa_render_samples = int(a[4])
     s.frame_start, s.frame_end = int(a[2]), int(a[3])
-    s.render.filepath = os.path.join(salida, ''); s.render.use_overwrite = False; s.render.use_placeholder = True
+    s.render.filepath = os.path.join(salida, ''); s.render.use_overwrite = rehacer; s.render.use_placeholder = not rehacer
     bpy.ops.render.render(animation=True)
 print('✓ hecho')
