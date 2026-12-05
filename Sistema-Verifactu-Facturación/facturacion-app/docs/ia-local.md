@@ -110,6 +110,46 @@ El orden en que se decide:
 3. Si no hay nada, la ayuda contesta que no está configurada — que es
    mejor que inventarse respuestas.
 
+## Cuánto puede gastar cada usuario
+
+La IA de pago la pagamos nosotros, por token, así que **todo lo que llama a
+un modelo pasa por un presupuesto** (`src/lib/ia/presupuesto.ts`, migración
+084). Es el mismo esquema que usan los servicios que revenden IA:
+
+- **Un cupo por usuario, por día y por mes**, en *créditos* (tokens
+  ponderados: uno de salida cuenta como cuatro de entrada). Los topes
+  dependen del plan: TPV, Básico, Pro, Sin límite; sin suscripción activa,
+  sólo un cupo de prueba.
+- **Reservar antes, liquidar después.** Antes de llamar se reserva el peor
+  caso (lo que entra más lo máximo que puede contestar); si no cabe, no se
+  llama. Al volver se ajusta al consumo real que informa el proveedor. La
+  comprobación y la reserva son una sola operación atómica en Postgres:
+  treinta peticiones a la vez contra un tope de 100 aceptan exactamente 10.
+- **Un tope por petición** (150.000 créditos) y **un tope diario por
+  función** (12 reconocimientos de plantilla al día, por ejemplo): frena un
+  bucle aunque sobren créditos.
+- **Un cortafuegos global**: tope de gasto de TODOS los usuarios por día, y
+  un interruptor que apaga la IA entera sin tocar código.
+- **Falla cerrado.** Si no se puede comprobar el presupuesto (la base de
+  datos no contesta), un modelo de pago NO se llama. Un modelo local, que no
+  cuesta nada, sí sigue funcionando.
+- **Nadie se lo salta.** Un test recorre el código y falla si algún fichero
+  habla con un proveedor sin pasar por `reservarGasto`.
+
+| Variable | Para qué |
+|---|---|
+| `IA_APAGADA=1` | Apaga la IA para todos al instante. |
+| `IA_FACTOR_TOPES=0.5` | Multiplica todos los topes (0,5 = la mitad). |
+| `IA_TOPE_GLOBAL_DIA=40000000` | Créditos por día entre todos los usuarios (por defecto, 40 millones). |
+| `IA_PRESUPUESTO_DESACTIVADO=1` | **Sólo desarrollo**: trabajar con un modelo de pago sin la clave de servicio de Supabase. En producción se ignora. |
+
+**Los números son un punto de partida.** Lo que cuesta de verdad un crédito
+depende del modelo y del precio del proveedor, que cambian: contrástalos con
+la factura real del primer mes y escala con `IA_FACTOR_TOPES`.
+
+El usuario ve su consumo en `GET /api/ia/uso` (porcentajes y cuándo se
+renueva, nunca euros).
+
 ## El aviso importante: esto NO arregla la web publicada
 
 Un modelo local sirve a quien pueda abrir `127.0.0.1`. El servidor de

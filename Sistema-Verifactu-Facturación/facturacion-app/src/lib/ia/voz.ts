@@ -32,8 +32,16 @@
  */
 
 import {
-  ESPERAS_ENTRE_INTENTOS_MS, FalloIA, esCuotaAgotada, limpiarRespuesta, mereceOtroIntento,
+  ESPERAS_ENTRE_INTENTOS_MS, FalloIA, esCuotaAgotada, esLimiteDeLaCuenta, limpiarRespuesta, mereceOtroIntento,
 } from './cliente';
+import { maxPriceOpenRouter, peorTarifa, tarifaDe, type Tarifa } from './precios';
+import {
+  creditosDeUso, estimarEntrada, liquidarGasto, reservarGasto, reservaDe, usoDeRespuesta,
+  type ControlGasto, type UsoTokens,
+} from './presupuesto';
+
+/** Lo más que contesta una transcripción (`max_tokens` de abajo). */
+const SALIDA_MAXIMA_VOZ = 600;
 
 export interface ConfiguracionVoz {
   baseUrl: string;
@@ -121,11 +129,11 @@ const INSTRUCCION = [
   'Si no se oye a nadie hablar, devuelve exactamente: [silencio]',
 ].join(' ');
 
-export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string) {
+export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string, tope: Tarifa | null = null) {
   return {
     model: config.modelo,
     temperature: 0,
-    max_tokens: 600,
+    max_tokens: SALIDA_MAXIMA_VOZ,
     messages: [{
       role: 'user',
       content: [
@@ -136,6 +144,8 @@ export function cuerpoTranscripcion(config: ConfiguracionVoz, wavBase64: string)
     // Sólo en OpenRouter y sólo a los modelos que razonan: Gemini directo
     // rechaza los campos que no conoce, y GPT Audio no razona.
     ...(config.esOpenRouter && /^(google|qwen)\//.test(config.modelo) ? { reasoning: { enabled: false } } : {}),
+    // Lo mismo que en el texto: ningún proveedor por encima del precio máximo.
+    ...(config.esOpenRouter && tope ? { provider: { max_price: maxPriceOpenRouter(tope), sort: 'price' } } : {}),
   };
 }
 
@@ -146,27 +156,47 @@ export function limpiarTranscripcion(texto: string): string {
   return limpio;
 }
 
-export async function transcribir(wavBase64: string): Promise<string> {
+export async function transcribir(wavBase64: string, control: ControlGasto): Promise<string> {
   const config = configuracionVoz();
   if (!config) throw new FalloIA('sin-configurar');
+
+  // Se reserva UNA vez, aunque se pruebe más de un modelo: sólo cuesta el
+  // que contesta. El audio es lo que más pesa (unos 32 tokens por segundo).
+  const entrada = estimarEntrada({ instrucciones: INSTRUCCION, audioBase64: wavBase64 });
+  // El peor caso es el modelo más caro de la lista, a su precio máximo (el
+  // audio se paga al precio de audio si es más caro: ver `precios.ts`).
+  const modelos = config.modelos ?? [config.modelo];
+  const servidor = { baseUrl: config.baseUrl, proveedor: config.esOpenRouter || !/generativelanguage/.test(config.baseUrl) ? 'local' as const : 'gemini' as const };
+  const tarifas = await Promise.all(modelos.map(m => tarifaDe(m, servidor)));
+  const { reserva: tarifa } = peorTarifa(tarifas);
+  const reserva = await reservarGasto(control, reservaDe(entrada, SALIDA_MAXIMA_VOZ, tarifa));
 
   // Un modelo tras otro. Sin saldo o sin cuota no se sigue probando: el
   // siguiente va con la misma cuenta y fallaría igual.
   let ultimo: FalloIA | null = null;
-  for (const modelo of config.modelos ?? [config.modelo]) {
+  for (const [k, modelo] of modelos.entries()) {
     try {
-      return await transcribirCon({ ...config, modelo }, wavBase64);
+      const { texto, uso } = await transcribirCon({ ...config, modelo }, wavBase64, tarifas[k]?.tope ?? null);
+      // Lo gastado de verdad si el proveedor lo dice; si no, lo reservado
+      // (el audio ya está contado, y la respuesta es de pocas palabras).
+      await liquidarGasto(reserva, uso ? creditosDeUso(uso, tarifa) : null, uso?.modelo ?? modelo);
+      return texto;
     } catch (err) {
       const fallo = err instanceof FalloIA ? err : new FalloIA('rechazado', String(err));
       console.error('[ayuda/voz]', modelo, fallo.motivo, fallo.detalle?.slice(0, 300));
-      if (fallo.motivo === 'sin-cuota' || fallo.motivo === 'sin-configurar') throw fallo;
+      if (fallo.motivo === 'sin-cuota' || fallo.motivo === 'sin-configurar') {
+        await liquidarGasto(reserva, 0);
+        throw fallo;
+      }
       ultimo = fallo;
     }
   }
+  // Ningún modelo contestó: no ha costado nada.
+  await liquidarGasto(reserva, 0);
   throw ultimo ?? new FalloIA('vacio');
 }
 
-async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Promise<string> {
+async function transcribirCon(config: ConfiguracionVoz, wavBase64: string, tope: Tarifa | null): Promise<{ texto: string; uso: UsoTokens | null }> {
   // Los mismos reintentos que la IA principal: un 503 «mucha demanda» de
   // Gemini salió en la primera prueba de esto y al repetir, pasó.
   let respuesta: Response | null = null;
@@ -179,7 +209,7 @@ async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Prom
           'Content-Type': 'application/json',
           ...(config.clave ? { Authorization: `Bearer ${config.clave}` } : {}),
         },
-        body: JSON.stringify(cuerpoTranscripcion(config, wavBase64)),
+        body: JSON.stringify(cuerpoTranscripcion(config, wavBase64, tope)),
         signal: AbortSignal.timeout(40_000),
       });
     } catch (err) {
@@ -189,7 +219,7 @@ async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Prom
     if (respuesta.ok) break;
     const detalle = await respuesta.text().catch(() => '');
     // 402 es «sin saldo» en OpenRouter: tan definitivo como un cupo agotado.
-    if (respuesta.status === 402 || (respuesta.status === 429 && esCuotaAgotada(detalle))) {
+    if (esLimiteDeLaCuenta(respuesta.status, detalle) || (respuesta.status === 429 && esCuotaAgotada(detalle))) {
       throw new FalloIA('sin-cuota', `${respuesta.status} ${detalle.slice(0, 500)}`);
     }
     if (intento < ESPERAS_ENTRE_INTENTOS_MS.length && mereceOtroIntento(respuesta.status)) continue;
@@ -199,11 +229,11 @@ async function transcribirCon(config: ConfiguracionVoz, wavBase64: string): Prom
 
   // OpenRouter a veces contesta 200 con el error DENTRO del cuerpo.
   const datos = await respuesta.json().catch(() => null) as
-    { choices?: { message?: { content?: unknown } }[]; error?: { code?: number; message?: string } } | null;
+    { choices?: { message?: { content?: unknown } }[]; error?: { code?: number; message?: string }; usage?: unknown } | null;
   if (datos?.error) {
     throw new FalloIA('rechazado', `${datos.error.code ?? 200} ${String(datos.error.message ?? '').slice(0, 500)}`);
   }
   const contenido = datos?.choices?.[0]?.message?.content;
   if (typeof contenido !== 'string') throw new FalloIA('vacio', 'sin texto en la respuesta');
-  return limpiarTranscripcion(contenido);
+  return { texto: limpiarTranscripcion(contenido), uso: usoDeRespuesta(datos, 'local') };
 }

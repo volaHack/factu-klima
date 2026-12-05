@@ -30,6 +30,16 @@
  * clave de Gemini.
  */
 
+import { FalloIA, type MotivoFalloIA } from './fallo';
+import {
+  creditosDeUso, estimarEntrada, estimarSalida, liquidarGasto, mensajeDeCuota, reservarGasto, reservaDe, usoDeRespuesta,
+  type ControlGasto, type UsoTokens,
+} from './presupuesto';
+import { maxPriceOpenRouter, microDe, peorTarifa, tarifaDe, type Tarifa } from './precios';
+
+export { FalloIA, type MotivoFalloIA };
+export type { ControlGasto };
+
 /** Dónde escucha el servidor de modelos local (llama.cpp) por defecto. */
 export const IA_LOCAL_POR_DEFECTO = 'http://127.0.0.1:8080/v1';
 
@@ -54,20 +64,6 @@ export interface ConfiguracionIA {
   baseUrl: string;
   modelo: string;
   clave?: string;
-}
-
-/** Por qué no se ha podido responder. Cada motivo tiene su código HTTP. */
-export type MotivoFalloIA = 'sin-configurar' | 'sin-contacto' | 'rechazado' | 'vacio' | 'sin-cuota';
-
-export class FalloIA extends Error {
-  constructor(
-    readonly motivo: MotivoFalloIA,
-    /** Lo que se apunta en el registro, que puede llevar detalles internos. */
-    readonly detalle?: string,
-  ) {
-    super(detalle ?? motivo);
-    this.name = 'FalloIA';
-  }
 }
 
 /** Qué servidor de modelos hay configurado, si hay alguno. */
@@ -99,6 +95,12 @@ export function configuracionIA(): ConfiguracionIA | null {
 }
 
 export interface PeticionIA {
+  /**
+   * A NOMBRE DE QUIÉN SE GASTA Y EN QUÉ. Obligatorio a propósito: sin esto
+   * no hay forma de ponerle tope al gasto, y que el compilador proteste en
+   * cada llamada nueva es lo que impide olvidarse (ver `presupuesto.ts`).
+   */
+  control: ControlGasto;
   /** Todo el enunciado: papel, reglas y pregunta. */
   instrucciones: string;
   /** 0 = siempre la misma respuesta. Por defecto, casi nada de invención. */
@@ -126,6 +128,9 @@ export interface PeticionIA {
   /** Otro modelo del mismo proveedor para esta petición. */
   modelo?: string;
 }
+
+/** Lo que se le pide al modelo, sin quién lo paga (para armar el cuerpo de la petición). */
+export type EnunciadoIA = Omit<PeticionIA, 'control'>;
 
 /**
  * El modelo para peticiones con imagen. Gemini ve con el modelo normal;
@@ -161,8 +166,14 @@ export function limpiarRespuesta(texto: string): string {
     .trim();
 }
 
-/** El cuerpo que espera un servidor que hable como OpenAI. */
-export function cuerpoOpenAI(config: ConfiguracionIA, p: PeticionIA) {
+/**
+ * El cuerpo que espera un servidor que hable como OpenAI.
+ *
+ * `tope`: lo más que se acepta pagar por token (ver `precios.ts`). Con
+ * OpenRouter viaja como `provider.max_price`, y OpenRouter no puede mandar
+ * la petición a un proveedor más caro que eso.
+ */
+export function cuerpoOpenAI(config: ConfiguracionIA, p: EnunciadoIA, tope: Tarifa | null = null) {
   const contenido = p.imagenes?.length
     ? [
       { type: 'text', text: p.instrucciones },
@@ -195,7 +206,14 @@ export function cuerpoOpenAI(config: ConfiguracionIA, p: PeticionIA) {
     // siguiente de la lista dentro de la MISMA petición, sin reintentos
     // nuestros ni segundos de espera para quien pregunta.
     ...(/openrouter\.ai/.test(config.baseUrl)
-      ? { models: [...new Set([p.modelo ?? config.modelo, MODELO_RESERVA_OPENROUTER])] }
+      ? { models: modelosDeLaPeticion(config, p) }
+      : {}),
+    // NO COBRAR DE MÁS: el mismo modelo lo sirven proveedores a precios muy
+    // distintos (el nivel «priority» de Gemini Flash Lite cuesta 3,6 veces
+    // el «flex»). Con esto OpenRouter sólo elige entre los que no pasan del
+    // tope, y de ésos, el más barato primero.
+    ...(/openrouter\.ai/.test(config.baseUrl) && tope
+      ? { provider: { max_price: maxPriceOpenRouter(tope), sort: 'price' } }
       : {}),
     ...(p.json ? { response_format: { type: 'json_object' } } : {}),
   };
@@ -204,7 +222,13 @@ export function cuerpoOpenAI(config: ConfiguracionIA, p: PeticionIA) {
 /** A quién se pasa OpenRouter si el modelo principal no responde. */
 export const MODELO_RESERVA_OPENROUTER = 'google/gemini-3.5-flash-lite';
 
-function cuerpoGemini(p: PeticionIA) {
+/** Los modelos que pueden contestar una petición: el pedido y, en OpenRouter, el de reserva. */
+export function modelosDeLaPeticion(config: ConfiguracionIA, p: Pick<EnunciadoIA, 'modelo'>): string[] {
+  const principal = p.modelo ?? config.modelo;
+  return /openrouter\.ai/.test(config.baseUrl) ? [...new Set([principal, MODELO_RESERVA_OPENROUTER])] : [principal];
+}
+
+function cuerpoGemini(p: EnunciadoIA) {
   return {
     contents: [{
       parts: [
@@ -268,6 +292,15 @@ export function esCuotaAgotada(detalle: string): boolean {
 }
 
 /**
+ * ¿Es el límite que pusimos NOSOTROS en OpenRouter? 402: sin saldo o el
+ * tope de la clave agotado; 403 con «budget»: un presupuesto de la
+ * organización. Repetir no sirve: hasta que se renueve o se suba, igual.
+ */
+export function esLimiteDeLaCuenta(estado: number, detalle: string): boolean {
+  return estado === 402 || (estado === 403 && /budget|limit|credit/i.test(detalle));
+}
+
+/**
  * Lo que se espera antes de cada reintento, en milisegundos.
  *
  * Creciente y corta: un 503 de «high demand» rara vez se despeja en un
@@ -276,10 +309,87 @@ export function esCuotaAgotada(detalle: string): boolean {
  */
 export const ESPERAS_ENTRE_INTENTOS_MS = [1_200, 3_000];
 
-/** El texto que venga, del proveedor que sea, ya limpio. */
+/** ¿Corre en esta misma máquina? Entonces no cuesta nada. */
+export function esGratuita(config: ConfiguracionIA): boolean {
+  return config.proveedor === 'local' && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(config.baseUrl);
+}
+
+/** Cuánto se reserva antes de llamar y a qué precio se cobra si el proveedor no dice el suyo. */
+export interface PlanDeGasto {
+  /** El peor caso, en micro-$. */
+  reserva: number;
+  /** La tarifa del peor caso (la del modelo más caro que puede contestar, a su precio máximo). */
+  tarifa: Tarifa;
+  /** Lo más que se acepta pagar (`max_price`), o `null` si no se sabe. */
+  tope: Tarifa | null;
+}
+
+/** Lo que se le pide de verdad al modelo como máximo de salida. */
+function salidaMaxima(p: EnunciadoIA, config: ConfiguracionIA): number {
+  // Gemini cuenta lo que piensa dentro del tope de salida y se le da holgura
+  // (ver `cuerpoGemini`): hay que reservar lo que se le pide de verdad.
+  return config.proveedor === 'gemini' ? Math.max(p.maximoTokens ?? 1024, 2048) : (p.maximoTokens ?? 1024);
+}
+
+/**
+ * Lo más que puede costar esta petición: lo que entra más lo máximo que
+ * puede contestar, al precio máximo del modelo más caro que puede
+ * contestarla. Es lo que se reserva antes de llamar.
+ */
+export async function costeReservado(p: EnunciadoIA, config: ConfiguracionIA): Promise<PlanDeGasto> {
+  const servidor = { baseUrl: config.baseUrl, proveedor: config.proveedor, gratuito: esGratuita(config) };
+  const tarifas = await Promise.all(modelosDeLaPeticion(config, p).map(m => tarifaDe(m, servidor)));
+  const { reserva: tarifa, tope } = peorTarifa(tarifas);
+  return {
+    reserva: reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), salidaMaxima(p, config), tarifa),
+    tarifa,
+    tope,
+  };
+}
+
+/**
+ * Lo que suele costar una pregunta a la Asistencia con el modelo de ahora
+ * (micro-$): unos 6.000 tokens de contexto y una respuesta de 350, al
+ * precio de referencia. Para decirle al usuario cuántas le quedan cuando
+ * aún no hay bastantes suyas para sacar la media.
+ */
+export async function costeTipicoPregunta(): Promise<number | null> {
+  const config = configuracionIA();
+  if (!config) return null;
+  const t = await tarifaDe(config.modelo, { baseUrl: config.baseUrl, proveedor: config.proveedor, gratuito: esGratuita(config) });
+  const coste = microDe({ entrada: 6_000, salida: 350 }, t.referencia);
+  return coste > 0 ? Math.ceil(coste * 1.2) : null;
+}
+
+/** El texto que venga, del proveedor que sea, ya limpio, con el gasto apuntado. */
 export async function generarTexto(p: PeticionIA): Promise<string> {
   const config = configuracionIA();
   if (!config) throw new FalloIA('sin-configurar');
+
+  // RESERVAR ANTES, LIQUIDAR DESPUÉS (ver `presupuesto.ts`). Si no hay sitio
+  // en el presupuesto, aquí se acaba: no se llama al modelo.
+  const plan = await costeReservado(p, config);
+  const reserva = await reservarGasto(p.control, plan.reserva, { gratuito: esGratuita(config) });
+  try {
+    const { texto, uso } = await llamarProveedor(config, p, plan.tope);
+    // Lo cobrado de verdad si el proveedor lo dice (OpenRouter siempre); si
+    // no, lo estimado por lo que entró y salió al precio máximo (nunca cero).
+    await liquidarGasto(reserva, uso
+      ? creditosDeUso(uso, plan.tarifa)
+      : reservaDe(estimarEntrada({ instrucciones: p.instrucciones, imagenes: p.imagenes }), estimarSalida(texto), plan.tarifa),
+    uso?.modelo ?? p.modelo ?? config.modelo);
+    if (!texto) throw new FalloIA('vacio');
+    return texto;
+  } catch (err) {
+    // Una petición que falla no ha dado nada: se devuelve lo reservado. (Lo
+    // que sí queda apuntado es la PETICIÓN, y con ella el tope por función
+    // que frena un bucle de reintentos.)
+    if (!(err instanceof FalloIA && err.motivo === 'vacio')) await liquidarGasto(reserva, 0);
+    throw err;
+  }
+}
+
+async function llamarProveedor(config: ConfiguracionIA, p: PeticionIA, tope: Tarifa | null): Promise<{ texto: string; uso: UsoTokens | null }> {
 
   const esGemini = config.proveedor === 'gemini';
   const url = esGemini
@@ -312,7 +422,7 @@ export async function generarTexto(p: PeticionIA): Promise<string> {
           'Content-Type': 'application/json',
           ...(config.clave && !esGemini ? { Authorization: `Bearer ${config.clave}` } : {}),
         },
-        body: JSON.stringify(esGemini ? cuerpoGemini(p) : cuerpoOpenAI(config, p)),
+        body: JSON.stringify(esGemini ? cuerpoGemini(p) : cuerpoOpenAI(config, p, tope)),
         signal: AbortSignal.timeout(p.tiempoLimiteMs ?? 20_000),
       });
     } catch (err) {
@@ -338,8 +448,8 @@ export async function generarTexto(p: PeticionIA): Promise<string> {
 
     if (!respuesta.ok) {
       const detalle = await respuesta.text().catch(() => '');
-      if (respuesta.status === 429 && esCuotaAgotada(detalle)) {
-        throw new FalloIA('sin-cuota', `429 ${detalle.slice(0, 500)}`);
+      if ((respuesta.status === 429 && esCuotaAgotada(detalle)) || esLimiteDeLaCuenta(respuesta.status, detalle)) {
+        throw new FalloIA('sin-cuota', `${respuesta.status} ${detalle.slice(0, 500)}`);
       }
       ultimoFallo = new FalloIA('rechazado', `${respuesta.status} ${detalle.slice(0, 500)}`);
       if (intento < intentos && mereceOtroIntento(respuesta.status)) continue;
@@ -353,9 +463,12 @@ export async function generarTexto(p: PeticionIA): Promise<string> {
       throw new FalloIA('vacio', 'la respuesta no era JSON');
     }
 
-    const texto = limpiarRespuesta(extraerTexto(datos, config.proveedor));
-    if (!texto) throw new FalloIA('vacio');
-    return texto;
+    // Una respuesta vacía también se cobra: los tokens ya se gastaron (el
+    // modelo se los pasó pensando). Quien llama decide qué hacer con ella.
+    return {
+      texto: limpiarRespuesta(extraerTexto(datos, config.proveedor)),
+      uso: usoDeRespuesta(datos, config.proveedor),
+    };
   }
 
   throw ultimoFallo ?? new FalloIA('vacio');
@@ -401,6 +514,16 @@ export function respuestaDeFallo(fallo: FalloIA, contexto: string): {
         estado: 429,
         error: `El servicio de IA ha agotado su cupo de uso. Vuelve a intentarlo dentro de un rato. ${contexto}`,
       };
+    case 'limite-usuario':
+      // El tope es DEL USUARIO, no del proveedor: se le dice cuál y cuándo
+      // vuelve, y que ampliar el plan es una salida.
+      return { estado: 429, error: `${mensajeDeCuota(fallo.cuota)} ${contexto}`.trim() };
+    case 'ia-apagada':
+      return { estado: 503, error: `La IA está desactivada temporalmente. Inténtalo más tarde. ${contexto}`.trim() };
+    case 'peticion-excesiva':
+      return { estado: 413, error: 'Es demasiado grande para la IA. Prueba con algo más corto.' };
+    case 'presupuesto-no-disponible':
+      return { estado: 503, error: `No se puede comprobar tu cupo de IA ahora mismo. Vuelve a intentarlo en un rato. ${contexto}`.trim() };
     case 'sin-contacto':
       return {
         estado: 502,

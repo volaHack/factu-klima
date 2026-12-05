@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
   const hoy = new Date().toISOString().slice(0, 10);
   try {
     const texto = await generarTexto({
+      control: { usuario: user.id, funcion: 'ticket' },
       instrucciones: instruccionesTicket(igic, hoy),
       imagenes: [{ mime: m[1], base64: m[2] }],
       modelo: modeloVision(config),
