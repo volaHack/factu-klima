@@ -14,6 +14,8 @@ export interface ProductorFormulario {
   domicilio: string;
   email: string;
   soporte_email: string;
+  /** El WhatsApp de ventas del botón de la web pública (vacío = sin botón). */
+  whatsapp: string;
   sistema_nombre: string;
   sistema_id: string;
   sistema_version: string;
@@ -29,6 +31,18 @@ const PERSONA_FISICA = /^([0-9]{8}|[XYZ][0-9]{7})[A-Z]$/;
 
 export const limpiarNif = (nif: string) => nif.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+/**
+ * El número tal como lo quiere wa.me: sólo cifras y con el prefijo del país.
+ * Un móvil español de nueve cifras (6…, 7…) lleva el 34 delante; «+34 621…»
+ * o «0034 621…» se quedan en «34621…». `null` si no parece un teléfono.
+ */
+export function normalizarWhatsapp(v: string): string | null {
+  let d = v.replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^[67]\d{8}$/.test(d)) return `34${d}`;
+  return /^[1-9]\d{9,14}$/.test(d) ? d : null;
+}
+
 /** Qué está mal, campo a campo. Vacío = se puede guardar. */
 export function erroresDelProductor(p: ProductorFormulario): ErroresProductor {
   const e: ErroresProductor = {};
@@ -36,6 +50,9 @@ export function erroresDelProductor(p: ProductorFormulario): ErroresProductor {
   if (nif && !isValidNif(nif)) e.nif = `${nif} no es un NIF válido: revisa la letra.`;
   for (const campo of ['email', 'soporte_email'] as const) {
     if (p[campo].trim() && !EMAIL.test(p[campo].trim())) e[campo] = 'Correo no válido.';
+  }
+  if (p.whatsapp.trim() && !normalizarWhatsapp(p.whatsapp)) {
+    e.whatsapp = 'Pon un móvil de 9 cifras (621 000 000) o con prefijo (+34 621 000 000).';
   }
   if (p.fecha && !/^\d{4}-\d{2}-\d{2}$/.test(p.fecha)) e.fecha = 'Fecha no válida.';
   if (p.sistema_id.trim() && !/^[A-Za-z0-9]{2}$/.test(p.sistema_id.trim())) e.sistema_id = 'Dos letras o cifras (p. ej. FK).';
@@ -83,6 +100,7 @@ export function columnasDelProductor(p: ProductorFormulario) {
     productor_domicilio: txt(p.domicilio, 300),
     productor_email: txt(p.email, 200),
     soporte_email: txt(p.soporte_email, 200),
+    contacto_whatsapp: p.whatsapp.trim() ? normalizarWhatsapp(p.whatsapp) : null,
     sistema_nombre: txt(p.sistema_nombre, 30) ?? 'FactuKlima',
     sistema_id: txt(p.sistema_id, 2)?.toUpperCase() ?? 'FK',
     sistema_version: txt(p.sistema_version, 50) ?? '1.0',
@@ -97,7 +115,7 @@ export function productorDesdeJson(v: unknown): ProductorFormulario | null {
   const o = v as Record<string, unknown>;
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : '');
   return {
-    nombre: s('nombre'), nif: s('nif'), domicilio: s('domicilio'), email: s('email'), soporte_email: s('soporte_email'),
+    nombre: s('nombre'), nif: s('nif'), domicilio: s('domicilio'), email: s('email'), soporte_email: s('soporte_email'), whatsapp: s('whatsapp'),
     sistema_nombre: s('sistema_nombre'), sistema_id: s('sistema_id'), sistema_version: s('sistema_version'),
     lugar: s('lugar'), fecha: s('fecha'),
   };

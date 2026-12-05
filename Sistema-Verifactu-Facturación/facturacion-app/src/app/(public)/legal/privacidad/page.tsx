@@ -94,6 +94,11 @@ export default async function Privacidad() {
             la que vienes en ese momento; no se guarda nada en tu navegador
             para sacarla. Base: interés legítimo.
           </li>
+          <li>
+            <strong>Si nos escribes por WhatsApp</strong>: tu número y lo que nos
+            cuentes, para responderte. La conversación pasa por WhatsApp (Meta),
+            con sus propias condiciones. Base: tu solicitud.
+          </li>
         </ul>
       </section>
 
