@@ -12,6 +12,8 @@
 
 import { NextResponse } from 'next/server';
 import { supabaseServicio } from '@/lib/supabase/servicio';
+import { avisoFacturaRecibida } from '@/lib/push/avisos';
+import { enviarPush } from '@/lib/push/servidor';
 import { avisar, origenDe } from '@/lib/seguridad/eventos';
 import { secretosIguales } from '@/lib/seguridad/secretos';
 import { leerCorreoPostmark } from '@/lib/buzon/correo';
@@ -52,5 +54,10 @@ export async function POST(request: Request) {
     console.error('No se ha podido guardar el correo del buzón:', error.message);
     return NextResponse.json({ error: 'No se ha podido guardar' }, { status: 500 });
   }
+  // Al móvil: «Te ha llegado una factura». Sólo el nombre del remitente (sin la dirección).
+  const remitente = (correo.remitente ?? '').replace(/<[^>]*>/g, '').replace(/["']/g, '').trim();
+  await enviarPush(dir.user_id, avisoFacturaRecibida({
+    remitente: remitente && !remitente.includes('@') ? remitente : null, documentos: correo.adjuntos.length,
+  }), db);
   return NextResponse.json({ ok: true, guardados: correo.adjuntos.length, descartados: correo.descartados });
 }

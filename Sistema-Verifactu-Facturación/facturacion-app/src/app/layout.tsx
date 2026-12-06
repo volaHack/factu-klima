@@ -17,6 +17,7 @@ import './estilos/estudio.css';
 import './estilos/orbe-k.css';
 import './estilos/limites-ia.css';
 import './estilos/captacion.css';
+import './estilos/avisos.css';
 import type { Metadata, Viewport } from 'next';
 import RegistroErrores from '@/components/RegistroErrores';
 import AuthWrapper from '@/components/AuthWrapper';

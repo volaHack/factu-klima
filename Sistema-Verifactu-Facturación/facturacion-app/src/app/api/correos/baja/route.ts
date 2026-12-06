@@ -26,13 +26,13 @@ function pagina(titulo: string, cuerpo: string, estado = 200) {
 
 export async function GET(request: Request) {
   const t = new URL(request.url).searchParams.get('t') ?? '';
-  if (!RE_TOKEN.test(t)) return pagina('Enlace no válido', '<p>Este enlace no es correcto. Puedes apagar los correos en Ajustes → Notificaciones por correo.</p>', 400);
+  if (!RE_TOKEN.test(t)) return pagina('Enlace no válido', '<p>Este enlace no es correcto. Puedes apagar los correos en Ajustes → Notificaciones.</p>', 400);
   return pagina('¿Dejar de recibir estos correos?', `
 <p style="line-height:1.5;">Dejarás de recibir los avisos y el resumen del mes por correo. Los correos de tu cuenta (contraseña, seguridad) seguirán llegando.</p>
 <form method="post" action="/api/correos/baja?t=${encodeURIComponent(t)}">
 <button type="submit" style="margin-top:8px;padding:12px 20px;border:0;border-radius:10px;background:${COLOR};color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Dejar de recibirlos</button>
 </form>
-<p style="margin-top:18px;font-size:13px;color:#6b6b76;">Puedes volver a activarlos cuando quieras en Ajustes → Notificaciones por correo.</p>`);
+<p style="margin-top:18px;font-size:13px;color:#6b6b76;">Puedes volver a activarlos cuando quieras en Ajustes → Notificaciones.</p>`);
 }
 
 export async function POST(request: Request) {
@@ -42,5 +42,5 @@ export async function POST(request: Request) {
     .update({ avisos: false, resumen_mensual: false, actualizado_en: new Date().toISOString() })
     .eq('token_baja', t);
   // Siempre lo mismo, exista o no el enlace: no da pistas a quien pruebe.
-  return pagina('Hecho', '<p style="line-height:1.5;">Ya no recibirás los avisos ni el resumen del mes. Puedes volver a activarlos en Ajustes → Notificaciones por correo.</p>');
+  return pagina('Hecho', '<p style="line-height:1.5;">Ya no recibirás los avisos ni el resumen del mes. Puedes volver a activarlos en Ajustes → Notificaciones.</p>');
 }

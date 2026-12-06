@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
 import { avisar, origenDe } from '@/lib/seguridad/eventos';
+import { avisoAprobacion } from '@/lib/push/avisos';
+import { avisarAlInstante } from '@/lib/notificaciones/alInstante';
 
 interface RespondBody {
   items: { lineItemId: string; accepted: boolean; adjustedQuantity?: number; rejectionReason?: string }[];
@@ -98,16 +100,29 @@ export async function POST(
   const status = allAccepted ? 'approved' : allRejected ? 'rejected' : 'partial';
   const invoiceStatus = allAccepted ? 'aprobado' : allRejected ? 'rechazado' : 'aprobado_parcial';
 
-  await admin.from('order_approvals').update({
+  // Sólo si seguía pendiente: dos envíos a la vez no cuentan (ni avisan) dos veces.
+  const { data: respondida } = await admin.from('order_approvals').update({
     status,
     client_message: body.clientMessage || '',
     responded_at: new Date().toISOString(),
-  }).eq('id', approvalRow.id);
+  }).eq('id', approvalRow.id).eq('status', 'pending').select('id');
 
-  await admin.from('invoices').update({
+  const { data: pedido } = await admin.from('invoices').update({
     status: invoiceStatus,
     updated_at: new Date().toISOString(),
-  }).eq('id', approvalRow.invoice_id);
+  }).eq('id', approvalRow.invoice_id).select('user_id, number, client_name').maybeSingle();
+
+  if (respondida?.length && pedido?.user_id) {
+    const aviso = avisoAprobacion({
+      documento: pedido.number || 'el pedido', cliente: pedido.client_name,
+      aprobado: status !== 'rejected', comentario: body.clientMessage || null, documentoId: approvalRow.invoice_id,
+    });
+    if (status === 'partial') aviso.cuerpo = body.clientMessage ? aviso.cuerpo : 'Lo ha aprobado con cambios: mira qué líneas ha ajustado.';
+    await avisarAlInstante(admin, pedido.user_id, aviso, {
+      ceja: status === 'rejected' ? 'Pedido rechazado' : status === 'partial' ? 'Pedido aprobado con cambios' : 'Pedido aprobado',
+      boton: 'Ver el pedido',
+    });
+  }
 
   return NextResponse.json({ success: true });
 }

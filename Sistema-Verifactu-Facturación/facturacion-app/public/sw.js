@@ -205,3 +205,67 @@ self.addEventListener('sync', (event) => {
     );
   }
 });
+
+// ============================================================
+// AVISOS PUSH — llegan aunque la app esté cerrada
+// ============================================================
+// El servidor (lib/push/servidor.ts) manda { t: título, b: texto,
+// u: pantalla a abrir, g: etiqueta }. La etiqueta hace que dos avisos de lo
+// mismo se sustituyan en vez de amontonarse.
+
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { b: event.data ? event.data.text() : '' }; }
+  const titulo = typeof d.t === 'string' && d.t ? d.t : 'KlimaFacturas';
+  const url = typeof d.u === 'string' && /^\/(?!\/)/.test(d.u) ? d.u : '/dashboard';
+  const etiqueta = typeof d.g === 'string' && d.g ? d.g : undefined;
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: typeof d.b === 'string' ? d.b : '',
+      icon: '/icon-192.png',
+      tag: etiqueta,
+      renotify: !!etiqueta,
+      lang: 'es',
+      data: { url },
+    }),
+  );
+});
+
+// Al tocar el aviso: si la app ya está abierta, se trae delante y va a esa
+// pantalla; si no, se abre en ella.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const ruta = (event.notification.data && event.notification.data.url) || '/dashboard';
+  const destino = new URL(/^\/(?!\/)/.test(ruta) ? ruta : '/dashboard', self.location.origin).href;
+  event.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const abierta = ventanas.find((c) => new URL(c.url).origin === self.location.origin);
+    if (abierta) {
+      await abierta.focus();
+      try { await abierta.navigate(destino); return; } catch { /* no controlada: se abre otra */ }
+    }
+    await self.clients.openWindow(destino);
+  })());
+});
+
+// El navegador a veces renueva la «dirección» de los avisos (caduca, se
+// reinstala…). Se apunta la nueva en el servidor sin que nadie haga nada.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    const vieja = event.oldSubscription;
+    const clave = vieja && vieja.options ? vieja.options.applicationServerKey : null;
+    const nueva = event.newSubscription
+      || (clave ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave }) : null);
+    if (!nueva) return;
+    await fetch('/api/push/suscripcion', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nueva.toJSON()),
+    });
+    if (vieja && vieja.endpoint !== nueva.endpoint) {
+      await fetch('/api/push/suscripcion', {
+        method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: vieja.endpoint }),
+      });
+    }
+  })().catch(() => {}));
+});

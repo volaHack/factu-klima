@@ -27,7 +27,8 @@ export function usePreferenciasCorreo() {
       setUsuario({ id: user.id, correo: user.email ?? '' });
       const { data } = await db.from('notificaciones_correo').select('avisos, resumen_mensual').eq('user_id', user.id).maybeSingle();
       if (!vivo) return;
-      if (data) setPrefs({ avisos: !!data.avisos, resumen_mensual: !!data.resumen_mensual });
+      // Sin fila todavía valen los de por defecto: los dos encendidos (migración 089).
+      setPrefs(data ? { avisos: !!data.avisos, resumen_mensual: !!data.resumen_mensual } : { avisos: true, resumen_mensual: true });
       setCargado(true);
     })();
     return () => { vivo = false; };

@@ -21,6 +21,7 @@ import SelectorSector from '@/components/ajustes/SelectorSector';
 import SelectorModulos from '@/components/ajustes/SelectorModulos';
 import EditorPanel from '@/components/ajustes/EditorPanel';
 import NotificacionesCorreo from '@/components/ajustes/NotificacionesCorreo';
+import AvisosEnElMovil from '@/components/ajustes/AvisosEnElMovil';
 import SeguridadCuenta from '@/components/ajustes/SeguridadCuenta';
 import EstadoSuscripcion from '@/components/ajustes/EstadoSuscripcion';
 import IndiceAjustes, { type SeccionDelIndice } from '@/components/ajustes/IndiceAjustes';
@@ -785,11 +786,14 @@ export default function AjustesPage() {
       <div className="card settings-section" id="notificaciones">
         <div className="settings-section-header">
           <Mail size={18} />
-          <h2 className="settings-section-title">Notificaciones por correo</h2>
+          <h2 className="settings-section-title">Notificaciones</h2>
         </div>
         <p className="settings-section-subtitle">
-          Lo importante de tu negocio en tu correo, sin tener que entrar a mirarlo.
+          Lo importante de tu negocio en el móvil y en tu correo, sin tener que entrar a mirarlo.
         </p>
+        <h3 className="notif-grupo-ajustes">En el móvil y el ordenador</h3>
+        <AvisosEnElMovil />
+        <h3 className="notif-grupo-ajustes">Por correo</h3>
         <NotificacionesCorreo />
       </div>
 

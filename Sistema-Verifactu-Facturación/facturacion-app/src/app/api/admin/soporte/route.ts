@@ -11,6 +11,8 @@ import { NextResponse } from 'next/server';
 import { adminParaApi } from '@/lib/admin/dal';
 import { createClient } from '@/lib/supabase/server';
 import { avisarPorCorreo } from '@/lib/soporteServidor';
+import { avisoSoporte } from '@/lib/push/avisos';
+import { enviarPush } from '@/lib/push/servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,12 +36,14 @@ export async function POST(request: Request) {
   const texto = String(c.texto ?? '').trim().slice(0, 4000);
   if (!texto) return NextResponse.json({ error: 'El mensaje está vacío.' }, { status: 400 });
 
-  const { data: conv } = await supabase.from('soporte_conversaciones').select('email').eq('id', conversacionId).single();
+  const { data: conv } = await supabase.from('soporte_conversaciones').select('email, user_id').eq('id', conversacionId).single();
   const { error } = await supabase.from('soporte_mensajes')
     .insert({ conversacion_id: conversacionId, autor_id: admin.user.id, de_admin: true, texto });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await supabase.from('soporte_conversaciones').update({ no_leidos_admin: 0 }).eq('id', conversacionId);
 
+  // Al móvil de la empresa (si tiene los avisos activados) y por correo.
+  if (conv?.user_id) await enviarPush(conv.user_id, avisoSoporte({ asunto: null }));
   if (conv?.email) {
     await avisarPorCorreo({
       a: conv.email,

@@ -22,7 +22,7 @@ export interface Enlaces {
 }
 
 const saludo = (d: Destinatario) => (d.nombre?.trim() ? `Hola, ${d.nombre.trim().split(/\s+/)[0]}:` : 'Hola,');
-const pie = (d: Destinatario) => `Te llega porque en KlimaFacturas, para ${d.empresa}, tienes activados estos correos (Ajustes → Notificaciones por correo).`;
+const pie = (d: Destinatario) => `Te llega porque en KlimaFacturas, para ${d.empresa}, tienes activados estos correos (Ajustes → Notificaciones).`;
 const con = (base: string, ruta: string) => new URL(ruta, base).toString();
 
 const euros = (n: number) => formatCurrency(n);
@@ -125,4 +125,27 @@ export function correoAvisos(tareas: TareaHoy[], d: Destinatario, u: Enlaces) {
     bajaUrl: u.baja,
   });
   return { asunto, html, texto };
+}
+
+/**
+ * El correo de algo que acaba de pasar (te han pagado, tu cliente ha
+ * respondido al pedido…): lo mismo que el aviso del móvil, con su botón.
+ */
+export function correoAlInstante(
+  a: { titulo: string; cuerpo: string; url: string; ceja: string; boton: string; cifra?: { etiqueta: string; valor: string } },
+  d: Destinatario, u: Enlaces,
+) {
+  const { html, texto } = correoBase({
+    ceja: a.ceja,
+    titulo: a.titulo,
+    entradilla: d.empresa,
+    preheader: a.cuerpo,
+    saludo: saludo(d),
+    parrafos: [a.cuerpo],
+    ...(a.cifra ? { destacado: { etiqueta: a.cifra.etiqueta, valor: a.cifra.valor } } : {}),
+    boton: { texto: a.boton, url: con(u.app, a.url) },
+    pie: pie(d),
+    bajaUrl: u.baja,
+  });
+  return { asunto: `KlimaFacturas: ${a.titulo}`, html, texto };
 }
