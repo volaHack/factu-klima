@@ -294,7 +294,7 @@ plano(cam, mira, L[4], L[5] - W, X, (0, -9.4, -1.2), (0, -10.6, 1.0), (0, 0, -0.
 ha = muneco('hacienda', [(L[4], 'enfada'), (F('1.000'), 'senala')], X - 1.8, alto=4.3, entra='pop')
 fo = muneco('fontanero', [(F('autónomo'), 'sorpresa')], X + 1.9, alto=4.2, entra='der', f_entra=F('autónomo')); fo.mira(F('autónomo'), -16)
 lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=F('1.000') + 8)
-cifra('ERROR', (X, -1.7, 2.6), 0.95, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
+cifra('ERROR', (X, -1.7, 1.85), 0.85, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
 cifra('1.000 €', (X, -1.7, 2.6), 0.85, '#ffd23f', F('1.000'), lado='#9a7a12'); snd(F('1.000'), 'cifra', 0.35)
 prohibido((X, -1.4, 0.95), F({'p': 'efectivo', 'v': 2}), 0.85); snd(F({'p': 'efectivo', 'v': 2}), 'golpe', 0.4)
 
@@ -320,8 +320,8 @@ lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=Fals
 pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='izq', f_entra=F('cualquiera'))
 fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
 ha.mira(F('cualquiera'), 22); ha.mira(F({'p': 'dos', 'v': 3}), -22)
-cifra('25 %', (X, -1.7, 2.6), 0.95, '#ffd23f', F('25'), lado='#9a7a12', hasta=F('375') - 2); snd(F('25'), 'cifra', 0.35)
-cifra('-375 €', (X, -1.7, 2.6), 1.0, '#ff4d5e', F('375'), lado='#8f1f2f'); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)
+cifra('25 %', (X, -1.7, 1.45), 0.9, '#ffd23f', F('25'), lado='#9a7a12', hasta=F('375') - 2); snd(F('25'), 'cifra', 0.35)
+cifra('-375 €', (X, -1.7, 1.5), 0.9, '#ff4d5e', F('375'), lado='#8f1f2f'); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)
 alerta3d((X - 2.4, -0.8, 1.5), F('cualquiera') + 8); alerta3d((X + 2.5, -0.8, 1.55), F({'p': 'dos', 'v': 3})); snd(F({'p': 'dos', 'v': 3}), 'pop', 0.35)
 
 # ═══ 5 · El primero que lo denuncie en tres meses… se libra. ¿Tú lo denunciarías? ═════════════════════════════════
@@ -382,16 +382,16 @@ modelo('potted_plant_04', (X - 2.3, 1.4, SUELO + 2.37), alto=0.9)
 estanteria((X - 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 4.8), 3.2)
 pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
 plano(cam, mira, L[11], L[12] - W, X, (-0.8, -8.6, 1.0), (0.6, -8.0, 0.8), (0, 0, -0.3), (0.2, 0, -0.2))
-cifra('2', (X - 1.0, -1.7, 2.3), 1.0, '#ffd23f', L[11], hasta=F('suma') + 8); snd(L[11], 'pop', 0.35)   # se va antes de «= 1.500 €»
+cifra('2', (X - 1.0, -1.7, 1.45), 1.0, '#ffd23f', L[11], hasta=F('suma') - 6); snd(L[11], 'pop', 0.35)   # bajo el titular fijo; se va antes de «= 1.500 €»
 fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, y=2.6, alto=4.2, entra='pop')
 for k, (dx, fr) in enumerate(((-1.45, F('trocearlo')), (1.55, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
     fj = fajo((X + dx, -1.6, -1.35), B50, n=8, ancho=1.2, nombre=f'fajo{k}'); crece(fj, fr, 10, 1.0); sin_sombra(fj)
     hijo(texto3d('750 €', (X + dx, -2.1, -0.6), 0.46, '#ffffff', ext=0.06, tinta=0.03, lado='#9a4a12'), fj)
-    vuela(fj, F('suma'), (X + 0.2, -0.6, -0.4), dur=0.5, escala=0.6, giro=0, arco=0.8)
-    key(fj, 'scale', F('suma') + 16, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 18, Vector((0.001,) * 3), 'CONSTANT')
+    vuela(fj, F('suma') - 5, (X + 0.2, -0.6, -0.4), dur=0.4, escala=0.6, giro=0, arco=0.8)   # en «se suma»: el total se ve antes de la cortinilla
+    key(fj, 'scale', F('suma') + 8, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 10, Vector((0.001,) * 3), 'CONSTANT')
 snd(F('trocearlo'), 'pop', 0.3); snd(F('trocearlo') + 8, 'pop', 0.3)
-cifra('= 1.500 €', (X, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') + 14, lado='#8f1f2f'); snd(F('suma') + 14, 'cifra', 0.4); temblor(cam, F('suma') + 14, 0.1)
-snd(F('suma') + 2, 'monedas', 0.35)
+cifra('= 1.500 €', (X, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') - 2, lado='#8f1f2f'); snd(F('suma') - 2, 'cifra', 0.4); temblor(cam, F('suma') - 2, 0.1)
+snd(F('suma') - 5, 'monedas', 0.35)
 
 # ═══ 9 · Tres: guarda el justificante cinco años (archivador de Poly Haven) ═════════════════════════════════════════
 X = 9 * ESC; barrido(L[12]); escenas.append((9, L[12], L[13] - 1))
