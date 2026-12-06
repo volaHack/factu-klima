@@ -294,7 +294,9 @@ plano(cam, mira, L[4], L[5] - W, X, (0, -9.4, -1.2), (0, -10.6, 1.0), (0, 0, -0.
 ha = muneco('hacienda', [(L[4], 'enfada'), (F('1.000'), 'senala')], X - 1.8, alto=4.3, entra='pop')
 fo = muneco('fontanero', [(F('autónomo'), 'sorpresa')], X + 1.9, alto=4.2, entra='der', f_entra=F('autónomo')); fo.mira(F('autónomo'), -16)
 lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=F('1.000') + 8)
-cifra('ERROR', (X, -1.7, 1.85), 0.85, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
+er = cifra('ERROR', (X, -1.7, 1.85), 0.85, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
+for fz, z in ((L[4], 1.85), (L[4] + 21, 1.87), (L[4] + 36, 2.02), (L[4] + 51, 2.29), (F('1.000') - 2, 2.6)):   # sube con la cámara: quieto en pantalla, entre el titular y el cartel
+    key(er, 'location', fz, Vector((X, -1.7, z)))
 cifra('1.000 €', (X, -1.7, 2.6), 0.85, '#ffd23f', F('1.000'), lado='#9a7a12'); snd(F('1.000'), 'cifra', 0.35)
 prohibido((X, -1.4, 0.95), F({'p': 'efectivo', 'v': 2}), 0.85); snd(F({'p': 'efectivo', 'v': 2}), 'golpe', 0.4)
 
@@ -387,6 +389,7 @@ fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, 
 for k, (dx, fr) in enumerate(((-1.45, F('trocearlo')), (1.55, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
     fj = fajo((X + dx, -1.6, -1.35), B50, n=8, ancho=1.2, nombre=f'fajo{k}'); crece(fj, fr, 10, 1.0); sin_sombra(fj)
     hijo(texto3d('750 €', (X + dx, -2.1, -0.6), 0.46, '#ffffff', ext=0.06, tinta=0.03, lado='#9a4a12'), fj)
+    fj.scale = Vector((1.0,) * 3)   # hijo() deja la escala evaluada en el fotograma 1 (0): sin esto el fajo se encogía antes de volar
     vuela(fj, F('suma') - 5, (X + 0.2, -0.6, -0.4), dur=0.4, escala=0.6, giro=0, arco=0.8)   # en «se suma»: el total se ve antes de la cortinilla
     key(fj, 'scale', F('suma') + 8, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 10, Vector((0.001,) * 3), 'CONSTANT')
 snd(F('trocearlo'), 'pop', 0.3); snd(F('trocearlo') + 8, 'pop', 0.3)
