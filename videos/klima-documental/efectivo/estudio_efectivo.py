@@ -310,7 +310,7 @@ for i, (c, g) in enumerate((('#5cc8ff', 4), ('#ff7eb3', -6), ('#ffd23f', 9))):  
     caja('carpeta-mesa', (1.0, 0.72, 0.07), (X + 1.05, 2.15, SUELO + 2.05 + i * 0.075), c, radio=0.015, tinta=0.012, rot=(0, 0, math.radians(g)))
 modelo('drawer_cabinet', (X + 4.6, 3.6, SUELO), alto=3.2, giro=-10)
 modelo('potted_plant_02', (X - 5.0, 3.2, SUELO), alto=1.9)
-reloj((X + 2.4, 4.86, SUELO + 5.3), 0.75)
+reloj((X + 3.2, 4.86, SUELO + 5.3), 0.75)   # apartado: «25 %» y «-375 €» van a su altura
 estanteria((X - 3.4, 4.8, SUELO + 3.2), 3.0); estanteria((X - 3.4, 4.8, SUELO + 4.6), 3.0)
 hijo(texto3d('LEY 7/2012', (X - 3.6, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
 plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
@@ -321,7 +321,7 @@ pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='iz
 fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
 ha.mira(F('cualquiera'), 22); ha.mira(F({'p': 'dos', 'v': 3}), -22)
 cifra('25 %', (X, -1.7, 1.45), 0.9, '#ffd23f', F('25'), lado='#9a7a12', hasta=F('375') - 2); snd(F('25'), 'cifra', 0.35)
-cifra('-375 €', (X, -1.7, 1.5), 0.9, '#ff4d5e', F('375'), lado='#8f1f2f'); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)
+cifra('-375 €', (X, -1.7, 1.5), 0.85, '#ff4d5e', F('375'), lado='#8f1f2f', hasta=F('cualquiera') + 4); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)   # se va al entrar los dos y sus alertas
 alerta3d((X - 2.4, -0.8, 1.5), F('cualquiera') + 8); alerta3d((X + 2.5, -0.8, 1.55), F({'p': 'dos', 'v': 3})); snd(F({'p': 'dos', 'v': 3}), 'pop', 0.35)
 
 # ═══ 5 · El primero que lo denuncie en tres meses… se libra. ¿Tú lo denunciarías? ═════════════════════════════════
@@ -390,7 +390,7 @@ for k, (dx, fr) in enumerate(((-1.45, F('trocearlo')), (1.55, F('trocearlo') + 8
     vuela(fj, F('suma') - 5, (X + 0.2, -0.6, -0.4), dur=0.4, escala=0.6, giro=0, arco=0.8)   # en «se suma»: el total se ve antes de la cortinilla
     key(fj, 'scale', F('suma') + 8, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 10, Vector((0.001,) * 3), 'CONSTANT')
 snd(F('trocearlo'), 'pop', 0.3); snd(F('trocearlo') + 8, 'pop', 0.3)
-cifra('= 1.500 €', (X, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') - 2, lado='#8f1f2f'); snd(F('suma') - 2, 'cifra', 0.4); temblor(cam, F('suma') - 2, 0.1)
+cifra('= 1.500 €', (X + 0.6, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') - 2, lado='#8f1f2f'); snd(F('suma') - 2, 'cifra', 0.4); temblor(cam, F('suma') - 2, 0.1)
 snd(F('suma') - 5, 'monedas', 0.35)
 
 # ═══ 9 · Tres: guarda el justificante cinco años (archivador de Poly Haven) ═════════════════════════════════════════
