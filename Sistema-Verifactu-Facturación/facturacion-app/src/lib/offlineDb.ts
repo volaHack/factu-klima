@@ -5,12 +5,12 @@
 // ============================================================
 
 const DB_NAME = 'facturacion-offline';
-const DB_VERSION = 17;
+const DB_VERSION = 18;
 
 export type SyncAction = 'upsert' | 'delete';
 export type SyncTable = 'invoices' | 'clients' | 'products' | 'company_settings' |
   'invoice_line_items' | 'invoice_tax_breakdown' | 'order_approvals' |
-  'order_approval_items' | 'user_profiles' | 'pos_sessions' |
+  'order_approval_items' | 'user_profiles' | 'pos_sessions' | 'pos_movimientos' |
   'albaranes' | 'albaran_line_items' |
   'devoluciones' | 'devolucion_line_items' |
   'abonos' | 'abono_aplicaciones' | 'document_templates' | 'vendedores' |
@@ -206,6 +206,11 @@ function openDB(): Promise<IDBDatabase> {
       // Store nueva (v17) — bandeja de errores de sincronización
       if (!db.objectStoreNames.contains(STORE_ERRORES)) {
         db.createObjectStore(STORE_ERRORES, { keyPath: 'id' });
+      }
+
+      // Store nueva (v18) — entradas y retiradas de dinero de la caja del TPV
+      if (!db.objectStoreNames.contains('pos_movimientos')) {
+        db.createObjectStore('pos_movimientos', { keyPath: 'id' });
       }
     };
 

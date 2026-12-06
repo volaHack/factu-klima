@@ -204,6 +204,7 @@ const TABLE_MAP: Record<SyncTable, string> = {
   order_approval_items: 'order_approval_items',
   user_profiles: 'user_profiles',
   pos_sessions: 'pos_sessions',
+  pos_movimientos: 'pos_movimientos',
   albaranes: 'albaranes',
   albaran_line_items: 'albaran_line_items',
   devoluciones: 'devoluciones',
@@ -516,6 +517,11 @@ async function processItem(supabase: any, item: SyncQueueItem): Promise<void> {
           : supabase.from(table).insert(payload)),
         item.data,
       );
+      if (error) throw error;
+    } else if (item.table === 'pos_movimientos') {
+      // Los movimientos de caja sólo se crean (migración 090: no hay permiso
+      // para cambiarlos). Si ya subió, no se toca.
+      const { error } = await supabase.from(table).upsert(item.data, { onConflict: 'id', ignoreDuplicates: true });
       if (error) throw error;
     } else {
       await upsertConNumeroLibre(supabase, table, item.data);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Printer, Plus, Mail, MessageCircle, CloudOff, CheckCircle2 } from 'lucide-react';
+import { Printer, Plus, Mail, MessageCircle, CloudOff, CheckCircle2, Gift } from 'lucide-react';
 import TpvDialogo from './TpvDialogo';
 import { Invoice, CompanySettings } from '@/lib/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -46,6 +46,9 @@ export default function TpvTicket({ invoice, settings, cashGiven, cambio, onNewS
   useEffect(() => { queueMicrotask(() => setImpresion(leerAjustesImpresion())); }, []);
   const cambiarImpresion = (a: AjustesImpresion) => { setImpresion(a); guardarAjustesImpresion(a); };
   const imprimir = () => { if (ticketRef.current) void imprimirTicket(ticketRef.current, impresion?.papel); };
+  // TICKET REGALO: lo mismo sin precios ni forma de pago, para quien lo recibe.
+  const regaloRef = useRef<HTMLDivElement>(null);
+  const imprimirRegalo = () => { if (regaloRef.current) void imprimirTicket(regaloRef.current, impresion?.papel); };
 
   /**
    * EL QR TRIBUTARIO DEL TICKET
@@ -130,6 +133,11 @@ export default function TpvTicket({ invoice, settings, cashGiven, cambio, onNewS
           <button type="button" className="tpvd-boton tpvt-compartir" onClick={shareEmail} title="Enviar por correo">
             <Mail size={17} /> <span>Email</span>
           </button>
+          {!esDevolucion && (
+            <button type="button" className="tpvd-boton tpvt-compartir" onClick={imprimirRegalo} title="Ticket sin precios para quien recibe el regalo">
+              <Gift size={17} /> <span>Regalo</span>
+            </button>
+          )}
           <button type="button" className="tpvd-boton" onClick={imprimir}>
             <Printer size={17} /> Imprimir
           </button>
@@ -224,6 +232,32 @@ export default function TpvTicket({ invoice, settings, cashGiven, cambio, onNewS
             </p>
           </div>
         </div>
+
+        {!esDevolucion && (
+          <div className="tpvt-regalo-papel" aria-hidden="true">
+            <div className="tpv-ticket" ref={regaloRef}>
+              <div className="tpv-ticket-header">
+                <strong>{settings.tradeName || settings.businessName}</strong>
+                <span>{settings.address}, {settings.city}</span>
+                <span><b>TICKET REGALO</b></span>
+              </div>
+              <div className="tpv-ticket-meta">
+                <span>{invoice.number}</span>
+                <span>{formatDate(invoice.issueDate)}</span>
+              </div>
+              <div className="tpv-ticket-divider" />
+              <table className="tpv-ticket-lines">
+                <tbody>
+                  {invoice.lineItems.map(li => (
+                    <tr key={li.id}><td>{li.quantity}× {li.productName}</td><td /></tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="tpv-ticket-divider" />
+              <p className="tpv-ticket-footer">Guarda este ticket para cualquier cambio. Sin importes: es un regalo.</p>
+            </div>
+          </div>
+        )}
 
         {impresion && (
           <div className="tpvt-impresora">
