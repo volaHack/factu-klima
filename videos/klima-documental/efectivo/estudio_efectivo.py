@@ -265,7 +265,7 @@ destellos(X, 1, F('multa'), n=5)
 X = 1 * ESC; barrido(L[2]); escenas.append((1, L[2], L[3] - 1))
 bano(X)
 plano(cam, mira, L[2], L[3] - W, X, (0.0, -8.8, 0.0), (1.9, -7.8, -0.2), (1.0, 0, -0.6), (2.3, 1.0, -0.9))
-pr = muneco('prota', [(L[2], 'agobio')], X + 0.6, alto=4.1, entra='izq')   # entera en cuadro al llegar a la fuga; pr.tiembla(F('fuga') + 4, 0.7, 0.05)
+pr = muneco('prota', [(L[2], 'agobio')], X + 0.6, alto=4.1, entra='izq'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)   # entera en cuadro al llegar a la fuga
 gotas(X, FUGA(X), (X + TUBO_DX - 0.1, 3.85, SUELO + 0.95), L[2], L[3] + 3, n=12)
 chorro(X, L[2], L[3] + 3, n=18)
 charco((X + 2.9, 2.7), 1.5, 0.75); snd(L[2], 'lluvia', 0.3)
@@ -368,7 +368,7 @@ crece(mv, L[10] + 2, 12, 1.0); sin_sombra(mv)
 key(mv, 'rotation_euler', L[10] + 2, Vector((0, 0, math.radians(180))), 'BACK', 'EASE_OUT'); key(mv, 'rotation_euler', L[10] + 20, Vector((0, 0, 0)))
 pr = muneco('prota', [(L[10], 'senala')], X - 2.3, alto=4.0, entra='pop')
 pastilla('TRANSFERENCIA', (X + 0.3, -2.0, -1.55), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
-pastilla('TARJETA', (X - 0.8, -2.1, -2.25), F('tarjeta'), '#ff4f93', 0.27)   # las tres dentro del encuadre y sin pisarse; snd(F('tarjeta'), 'tarjeta', 0.35)
+pastilla('TARJETA', (X - 0.8, -2.1, -2.25), F('tarjeta'), '#ff4f93', 0.27); snd(F('tarjeta'), 'tarjeta', 0.35)   # las tres dentro del encuadre y sin pisarse
 pastilla('BIZUM', (X + 0.85, -2.1, -2.25), F('Bizum'), '#1fbfb3', 0.27); snd(F('Bizum'), 'tarjeta', 0.35)
 
 # ═══ 8 · Dos: trocearlo no vale, se suma todo (la caja registradora de Poly Haven) ═══════════════════════════════════
@@ -402,7 +402,7 @@ reloj((X - 0.4, 4.86, SUELO + 5.5), 0.75, hora=4, minuto=50)
 modelo('potted_plant_02', (X - 4.6, 3.2, SUELO), alto=1.8)
 cuadro((X - 4.1, 4.92, SUELO + 5.0), 1.7, 1.25, '#ff9c6b', ('#ffd23f', '#5cc8ff'))   # lejos de la cabeza de Marta
 plano(cam, mira, L[12], L[13] - W, X, (0, -10.0, 0.6), (-0.4, -8.6, 0.7), (0, 0, 0.4), (0.2, 0, 0.5))
-cifra('3', (X - 1.0, -1.7, 2.3), 1.0, '#ffd23f', L[12], hasta=F('cinco') - 4)   # fuera antes de «5 AÑOS»: juntos se leía «35 AÑOS»; snd(L[12], 'pop', 0.35)
+cifra('3', (X - 1.0, -1.7, 2.3), 1.0, '#ffd23f', L[12], hasta=F('cinco') - 4); snd(L[12], 'pop', 0.35)   # fuera antes de «5 AÑOS»: juntos se leía «35 AÑOS»
 pr = muneco('prota', [(L[12], 'hola'), (F('años'), 'celebra')], X - 1.8, alto=4.1, entra='pop')
 ju = papel(PZ('justificante.png'), (X - 0.2, -1.2, 1.25), 1.7, F('justificante'), giro=-6); snd(F('justificante'), 'hoja', 0.35)
 vuela(ju, F('cinco'), (X + 1.7, 1.2, SUELO + 2.4), dur=0.55, escala=0.35, giro=20, arco=0.8); snd(F('cinco') - 8, 'puerta', 0.3); snd(F('años') + 6, 'puerta', 0.35)
