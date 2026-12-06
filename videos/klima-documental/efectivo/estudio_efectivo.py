@@ -382,7 +382,7 @@ caja('mostrador-tapa', (5.7, 1.8, 0.18), (X, 1.2, SUELO + 2.28), '#f6f1e7', radi
 modelo('CashRegister_01', (X + 0.2, 1.3, SUELO + 2.37), alto=1.6, giro=-12)
 modelo('potted_plant_04', (X - 2.3, 1.4, SUELO + 2.37), alto=0.9)
 estanteria((X - 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 3.4), 3.2); estanteria((X + 3.6, 4.8, SUELO + 4.8), 3.2)
-pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
+letrero_caja = pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
 plano(cam, mira, L[11], L[12] - W, X, (-0.8, -8.6, 1.0), (0.6, -8.0, 0.8), (0, 0, -0.3), (0.2, 0, -0.2))
 cifra('2', (X - 1.0, -1.7, 1.45), 1.0, '#ffd23f', L[11], hasta=F('suma') - 6); snd(L[11], 'pop', 0.35)   # bajo el titular fijo; se va antes de «= 1.500 €»
 fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, y=2.6, alto=4.2, entra='pop')
@@ -393,7 +393,8 @@ for k, (dx, fr) in enumerate(((-1.45, F('trocearlo')), (1.55, F('trocearlo') + 8
     vuela(fj, F('suma') - 5, (X + 0.2, -0.6, -0.4), dur=0.4, escala=0.6, giro=0, arco=0.8)   # en «se suma»: el total se ve antes de la cortinilla
     key(fj, 'scale', F('suma') + 8, Vector((0.6,) * 3), 'LINEAR'); key(fj, 'scale', F('suma') + 10, Vector((0.001,) * 3), 'CONSTANT')
 snd(F('trocearlo'), 'pop', 0.3); snd(F('trocearlo') + 8, 'pop', 0.3)
-cifra('= 1.500 €', (X + 0.6, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') - 2, lado='#8f1f2f'); snd(F('suma') - 2, 'cifra', 0.4); temblor(cam, F('suma') - 2, 0.1)
+letrero_caja.scale = Vector((1.0,) * 3); desaparece(letrero_caja, F('suma') - 6)   # el total va delante: que no asome entre las cifras (escala explícita: hijo() la deja evaluada en el fotograma 1)
+cifra('= 1.500 €', (X + 0.25, -1.7, 1.75), 0.75, '#ff4d5e', F('suma') - 2, lado='#8f1f2f'); snd(F('suma') - 2, 'cifra', 0.4); temblor(cam, F('suma') - 2, 0.1)
 snd(F('suma') - 5, 'monedas', 0.35)
 
 # ═══ 9 · Tres: guarda el justificante cinco años (archivador de Poly Haven) ═════════════════════════════════════════
