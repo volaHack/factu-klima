@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Lock, Unlock, List, X, Store, Settings as SettingsIcon, Keyboard, PlusCircle, Receipt, ScanBarcode, TrendingUp, Armchair, CircleHelp, UsersRound, ChefHat, Split } from 'lucide-react';
+import TpvCaja from '@/components/tpv/TpvCaja';
+import { resumenDeCaja, type MovimientoCaja, type ResumenCaja } from '@/lib/tpv/caja';
 import TpvProductGrid from '@/components/tpv/TpvProductGrid';
 import TpvCart from '@/components/tpv/TpvCart';
 import TpvCheckout, { type CobroConfirmado } from '@/components/tpv/TpvCheckout';
@@ -24,7 +26,7 @@ import TpvDividirCuenta from '@/components/tpv/TpvDividirCuenta';
 import {
   getProducts, getCompanySettings, saveCompanySettings, getCompanyCategories,
   getActivePosSession, openPosSession, closePosSession, ensureWalkInClient,
-  issueInvoice, saveProduct, getOnboardingStatus, getInvoices, getOfertas, getLotes,
+  issueInvoice, saveProduct, getOnboardingStatus, getInvoices, getOfertas, getLotes, getMovimientosCaja,
 } from '@/lib/storage';
 import {
   getOpenChecks, createOpenCheck, saveOpenCheck, deleteOpenCheck, OpenCheck,
@@ -87,6 +89,8 @@ export default function TpvPage() {
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [weightProduct, setWeightProduct] = useState<Product | null>(null);
   const [cashModalMode, setCashModalMode] = useState<'open' | 'close' | null>(null);
+  // La caja del turno (F8): informe X, entradas y retiradas, y desde ahí el cierre.
+  const [cajaOpen, setCajaOpen] = useState(false);
   const [lastSale, setLastSale] = useState<{ invoice: Invoice; cashGiven?: number; cambio?: number; recienCobrada?: boolean } | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -164,8 +168,8 @@ export default function TpvPage() {
   const isAnyModalOpen = useMemo(
     () => checkoutOpen || customItemOpen || quickCreateOpen || shortcutsOpen ||
       heldListOpen || cashModalMode !== null || lastSale !== null || todaySalesOpen || insightsOpen || weightProduct !== null || ayudaOpen ||
-      lineaEditada !== null || dividirOpen || comandaOpen,
-    [checkoutOpen, customItemOpen, quickCreateOpen, shortcutsOpen, heldListOpen, cashModalMode, lastSale, todaySalesOpen, insightsOpen, weightProduct, ayudaOpen, lineaEditada, dividirOpen, comandaOpen],
+      lineaEditada !== null || dividirOpen || comandaOpen || cajaOpen,
+    [checkoutOpen, customItemOpen, quickCreateOpen, shortcutsOpen, heldListOpen, cashModalMode, lastSale, todaySalesOpen, insightsOpen, weightProduct, ayudaOpen, lineaEditada, dividirOpen, comandaOpen, cajaOpen],
   );
 
   const holdSale = useCallback(() => {
@@ -237,6 +241,14 @@ export default function TpvPage() {
         }
         return;
       }
+      if (e.key === 'F8') {
+        if (!isAnyModalOpen) {
+          e.preventDefault();
+          if (session) setCajaOpen(true);
+          else setSessionDismissed(false);
+        }
+        return;
+      }
       if (e.key === 'F12' || (e.key === '?' && document.activeElement?.tagName !== 'INPUT')) {
         e.preventDefault();
         setShortcutsOpen(prev => !prev);
@@ -245,7 +257,7 @@ export default function TpvPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, isAnyModalOpen, holdSale, activeCheck]);
+  }, [cart, isAnyModalOpen, holdSale, activeCheck, session]);
 
   /**
    * LAS OFERTAS Y LOS DESCUENTOS, SOBRE EL CARRITO Y EN VIVO
@@ -376,9 +388,15 @@ export default function TpvPage() {
   };
 
   // Selector unificado: va a la cuenta activa si hay una, si no al carrito
+  // «3*» en el buscador: el siguiente producto (tocado o escaneado) entra por 3.
+  const [multiplicador, setMultiplicador] = useState<number | null>(null);
+
   const handleSelectProduct = (product: Product) => {
-    if (activeCheck) { addToCheck(product).then(); return; }
-    addProductToCart(product);
+    // Lo que se vende a peso pide el peso; el multiplicador es para unidades.
+    const cantidad = product.unit === UnitOfMeasure.KG ? 1 : (multiplicador ?? 1);
+    if (multiplicador) setMultiplicador(null);
+    if (activeCheck) { addToCheck(product, cantidad).then(); return; }
+    addProductToCart(product, cantidad);
   };
 
   const handleAddWeight = (kg: number) => {
@@ -554,16 +572,21 @@ export default function TpvPage() {
    * falla, se devuelve `undefined` y el cierre se queda sin resumen, que es
    * mejor que un cierre que no se puede completar.
    */
+  // Lo del turno: lo cobrado con esta caja abierta (también sin conexión,
+  // en la serie propia de la caja) y sin lo anulado. Un ticket pagado con
+  // dos cosas cuenta en las dos, cada una por su parte.
+  const facturasDelTurno = useCallback(async (): Promise<Invoice[]> => {
+    if (!session || !settings) return [];
+    const desde = new Date(session.openedAt).getTime();
+    return (await getInvoices()).filter(i => i.status !== InvoiceStatus.ANULADA && (
+      i.posSessionId === session.id
+      || (!i.posSessionId && i.series === settings.tpvSeries && new Date(i.createdAt).getTime() >= desde)));
+  }, [session, settings]);
+
   const datosDelTurno = async (): Promise<DatosTurno | undefined> => {
     if (!session || !settings) return undefined;
     try {
-      const desde = new Date(session.openedAt).getTime();
-      // Lo del turno: lo cobrado con esta caja abierta (también sin conexión,
-      // en la serie propia de la caja) y sin lo anulado. Un ticket pagado
-      // con dos cosas cuenta en las dos, cada una por su parte.
-      const delTurno = (await getInvoices()).filter(i => i.status !== InvoiceStatus.ANULADA && (
-        i.posSessionId === session.id
-        || (!i.posSessionId && i.series === settings.tpvSeries && new Date(i.createdAt).getTime() >= desde)));
+      const delTurno = await facturasDelTurno();
       const cobrado = cobradoPorMetodo(delTurno);
       const porMetodo = (m: PaymentMethod) => cobrado.get(m) ?? 0;
 
@@ -604,6 +627,17 @@ export default function TpvPage() {
   // cuerpo de un efecto encadena renders, y aquí basta con no pasar lo del
   // turno anterior cuando el modal no está abierto.
   const turnoActual = cashModalMode === 'close' ? turno : undefined;
+
+  // El informe Z (para imprimirlo al cerrar): lo mismo que el X, con lo contado.
+  const [informeZ, setInformeZ] = useState<{ resumen: ResumenCaja; movimientos: MovimientoCaja[] } | undefined>(undefined);
+  useEffect(() => {
+    if (cashModalMode !== 'close' || !session) return;
+    let vivo = true;
+    void Promise.all([facturasDelTurno(), getMovimientosCaja(session.id).catch(() => [] as MovimientoCaja[])])
+      .then(([f, m]) => { if (vivo) setInformeZ({ resumen: resumenDeCaja(session.startingCash, f, m), movimientos: m }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [cashModalMode, session, facturasDelTurno]);
 
   const finishClosingSession = () => {
     setSession(undefined);
@@ -898,8 +932,9 @@ export default function TpvPage() {
           </button>
 
           {session ? (
-            <button className="tpv-session-status is-open" onClick={() => setCashModalMode('close')}>
-              <Unlock size={14} /> Caja abierta
+            <button className="tpv-session-status is-open" onClick={() => setCajaOpen(true)}
+              title="Caja: cómo va el turno (informe X), meter o sacar dinero y cerrar (F8)">
+              <Unlock size={14} /> Caja abierta · F8
             </button>
           ) : (
             <button className="tpv-session-status" onClick={() => setSessionDismissed(false)}>
@@ -940,6 +975,8 @@ export default function TpvPage() {
                 setQuickCreateOpen(true);
               }}
               searchInputRef={searchInputRef}
+              multiplicador={multiplicador}
+              onMultiplicador={setMultiplicador}
             />
           ) : (
             <TpvTables
@@ -1146,6 +1183,18 @@ export default function TpvPage() {
           onSubmit={handleCloseSession}
           onDone={finishClosingSession}
           datosTurno={turnoActual}
+          informe={cashModalMode === 'close' ? informeZ : undefined}
+          settings={settings ?? undefined}
+        />
+      )}
+
+      {cajaOpen && session && settings && (
+        <TpvCaja
+          session={session}
+          settings={settings}
+          cargarFacturas={facturasDelTurno}
+          onCerrarCaja={() => { setCajaOpen(false); setCashModalMode('close'); }}
+          onClose={() => setCajaOpen(false)}
         />
       )}
 

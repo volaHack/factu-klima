@@ -117,3 +117,18 @@ describe('mesas', () => {
     expect(pendienteDeCocina(marcarEnviado(cuenta))).toEqual([]);
   });
 });
+
+describe('el multiplicador de cantidad', () => {
+  it('«3*» y «6x» antes del producto o del código', async () => {
+    const { leerMultiplicador } = await import('./cobro');
+    expect(leerMultiplicador('3*')).toEqual({ cantidad: 3, resto: '' });
+    expect(leerMultiplicador('6x8410000000017')).toEqual({ cantidad: 6, resto: '8410000000017' });
+    expect(leerMultiplicador(' 12 × ')).toEqual({ cantidad: 12, resto: '' });
+    // Ni 1, ni 0, ni nombres que empiezan por número, ni cantidades absurdas.
+    expect(leerMultiplicador('1*')).toBeNull();
+    expect(leerMultiplicador('0*')).toBeNull();
+    expect(leerMultiplicador('7up')).toBeNull();
+    expect(leerMultiplicador('1000*')).toBeNull();
+    expect(leerMultiplicador('8410000000017')).toBeNull();
+  });
+});

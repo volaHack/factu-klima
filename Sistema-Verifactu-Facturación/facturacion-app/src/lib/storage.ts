@@ -46,7 +46,8 @@ import { calculateInvoiceTotals, formatCurrency, generateId, generateInvoiceNumb
 import { expectedCashForSession } from './tpvOffline';
 import { efectivoDe } from './tpv/cobro';
 import { lineasConCustomCols } from './plantillas/datos';
-import { registrarActividad } from './perfilesCliente';
+import { perfilActivo, registrarActividad } from './perfilesCliente';
+import { fusionarMovimientos, normalizarMovimiento, type MovimientoCaja, type TipoMovimiento } from './tpv/caja';
 import { totalAPagar } from './retenciones';
 import { porTrozos, todasLasFilas } from './porTandas';
 import { leerDescuentosFamilia, leerPreciosEspeciales } from './preciosCliente';
@@ -2119,7 +2120,11 @@ async function cerrarCaja(sessionId: string, countedCash: number): Promise<PosSe
   const cashSales = invoices
     .filter(i => i.posSessionId === sessionId && i.status !== InvoiceStatus.ANULADA)
     .map(efectivoDe);
-  const expectedCash = expectedCashForSession(Number(cached.starting_cash), cashSales);
+  // Más lo que se metió en el cajón y menos lo que se sacó (pagos a
+  // proveedores, retiradas a la caja fuerte…), cada cosa con su motivo.
+  const movimientos = await getMovimientosCaja(sessionId);
+  const neto = movimientos.reduce((s, m) => s + (m.tipo === 'entrada' ? m.importe : -m.importe), 0);
+  const expectedCash = Number((expectedCashForSession(Number(cached.starting_cash), cashSales) + neto).toFixed(2));
 
   const session: PosSession = {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -2142,6 +2147,60 @@ async function cerrarCaja(sessionId: string, countedCash: number): Promise<PosSe
     await enqueueSyncAction('upsert', 'pos_sessions', row);
   }
   return session;
+}
+
+// ============================================================
+// MOVIMIENTOS DE CAJA (entradas y retiradas con su motivo)
+// ============================================================
+
+/**
+ * Los movimientos de un turno: los de este equipo (también los hechos sin
+ * conexión que aún no han subido) y, con red, los del servidor (los de
+ * otro terminal con la misma caja). Sin repetir y por orden.
+ */
+export async function getMovimientosCaja(sessionId: string): Promise<MovimientoCaja[]> {
+  const offlineAvail = await isOfflineDbAvailable();
+  const locales = offlineAvail
+    ? (await getAll<Record<string, unknown>>('pos_movimientos'))
+      .filter(f => f.session_id === sessionId).map(normalizarMovimiento).filter((m): m is MovimientoCaja => !!m)
+    : [];
+  if (typeof navigator === 'undefined' || !navigator.onLine) return fusionarMovimientos(locales);
+  try {
+    // Con mala cobertura no se espera más de 5 s: se sigue con lo de este equipo.
+    const { data, error } = await Promise.race([
+      supabase().from('pos_movimientos').select('*').eq('session_id', sessionId).order('creado_en'),
+      new Promise<never>((_, mal) => setTimeout(() => mal(new Error('tope')), 5000)),
+    ]);
+    if (error) throw error;
+    if (offlineAvail && data?.length) await putMany('pos_movimientos', data);
+    const remotos = ((data ?? []) as Record<string, unknown>[]).map(f => normalizarMovimiento(f)).filter((m): m is MovimientoCaja => m !== null);
+    return fusionarMovimientos(locales, remotos);
+  } catch {
+    return fusionarMovimientos(locales);
+  }
+}
+
+/** Mete o saca dinero del cajón. Funciona sin conexión (sube al volver). */
+export async function registrarMovimientoCaja(sessionId: string, tipo: TipoMovimiento, importe: number, motivo: string): Promise<MovimientoCaja> {
+  const userId = await requireUserId();
+  const fila = {
+    id: generateId(), user_id: userId, session_id: sessionId, tipo,
+    importe: Math.round(importe * 100) / 100, motivo: motivo.trim().slice(0, 80),
+    quien: perfilActivo()?.nombre?.slice(0, 80) ?? null,
+    creado_en: new Date().toISOString(),
+  };
+  const offlineAvail = await isOfflineDbAvailable();
+  if (offlineAvail) await put('pos_movimientos', fila);
+  let subido = false;
+  if (navigator.onLine) {
+    const { error } = await supabase().from('pos_movimientos').insert(fila);
+    subido = !error;
+  }
+  if (!subido) {
+    if (!offlineAvail) throw new Error('No se ha podido guardar el movimiento. Prueba otra vez.');
+    await enqueueSyncAction('upsert', 'pos_movimientos', fila);
+  }
+  return normalizarMovimiento(fila)!;
 }
 
 // ============================================================
