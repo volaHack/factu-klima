@@ -99,13 +99,21 @@ def charco(loc, ancho=1.6, fondo=0.7):
     bpy.ops.mesh.primitive_circle_add(vertices=40, radius=1.0, fill_type='NGON', location=(loc[0], loc[1], SUELO + 0.015))
     o = bpy.context.object; o.scale = (ancho, fondo, 1); o.data.materials.append(luz_mat('#9be3ff', 1.0, alpha=0.85)); return o
 
-def dedo3d(loc, nombre='dedo'):
+def dedo3d(loc, nombre='dedo', inclina=-32):
+    """Una mano que señala con el índice: la punta en `loc`, el brazo entrando en diagonal desde abajo a la derecha
+    (`inclina`, grados sobre el eje Y). Lleva nudillos de los dedos doblados y el pulgar para que se lea como una mano
+    y no como un objeto (sin ellos, el índice y la manga juntos parecían un desatascador)."""
     x, y, z = loc; raiz = vacio(loc, nombre)
-    capsula(nombre + '-indice', Vector((x, y, z)), Vector((x, y, z - 0.55)), 0.09, '#c98b5e', 0.02, padre=raiz)
-    esfera(nombre + '-una', (x, y - 0.06, z + 0.02), 0.06, '#f3c3a1', esc=(1, 0.5, 1.1), tinta=0, padre=raiz)
-    esfera(nombre + '-puno', (x + 0.05, y, z - 0.75), 0.24, '#c98b5e', esc=(1.1, 0.9, 1.0), tinta=0.02, padre=raiz)
-    cilindro(nombre + '-manga', (x + 0.06, y, z - 1.35), 0.27, 0.85, '#ff4f93', tinta=0.025, padre=raiz)
-    toro(nombre + '-puno-manga', (x + 0.06, y, z - 0.95), 0.27, 0.05, '#e23d7e', padre=raiz)
+    PIEL, PIEL2 = '#c98b5e', '#b97a4f'
+    capsula(nombre + '-indice', Vector((x, y, z)), Vector((x, y, z - 0.5)), 0.085, PIEL, 0.02, padre=raiz)
+    esfera(nombre + '-una', (x, y - 0.06, z + 0.01), 0.055, '#f3c3a1', esc=(1, 0.5, 1.1), tinta=0, padre=raiz)
+    esfera(nombre + '-palma', (x + 0.04, y, z - 0.72), 0.25, PIEL, esc=(1.05, 0.85, 1.0), tinta=0.02, padre=raiz)
+    for k, dx in enumerate((-0.02, 0.1, 0.2)):          # medio, anular y meñique, doblados hacia la palma
+        esfera(nombre + '-nudillo', (x + dx, y - 0.17, z - 0.6 - k * 0.05), 0.085, PIEL2, tinta=0.015, padre=raiz)
+    capsula(nombre + '-pulgar', Vector((x - 0.17, y - 0.08, z - 0.86)), Vector((x - 0.25, y - 0.14, z - 0.62)), 0.075, PIEL, 0.018, padre=raiz)
+    toro(nombre + '-puno-manga', (x + 0.04, y, z - 0.98), 0.25, 0.055, '#e23d7e', padre=raiz)
+    cilindro(nombre + '-manga', (x + 0.04, y, z - 1.5), 0.27, 1.0, '#ff4f93', tinta=0.025, padre=raiz)
+    raiz.rotation_euler = (0, math.radians(inclina), 0)
     return sin_sombra(raiz)
 
 def vuelan_billetes(desde, hacia, f0, n=6, cada=2, dur=0.7, arco=1.2, semilla=4):
@@ -120,7 +128,8 @@ def vuelan_billetes(desde, hacia, f0, n=6, cada=2, dur=0.7, arco=1.2, semilla=4)
         key(b, 'scale', fr + int(dur * FPS), Vector((1, 1, 1)), 'LINEAR'); key(b, 'scale', fr + int(dur * FPS) + 3, Vector((0.001,) * 3), 'CONSTANT')
         sin_sombra(b)
 
-FUGA = lambda X: (X + 2.1, 4.55, SUELO + 2.4)     # la junta que pierde agua (en la subida de la tubería)
+TUBO_DX = 3.4                                    # la subida de la tubería: a la derecha del fontanero, no detrás de su cabeza
+FUGA = lambda X: (X + TUBO_DX, 4.55, SUELO + 2.4)  # la junta que pierde agua (en la subida de la tubería)
 
 def chorro(X, f0, f1, n=16, semilla=5, color='#7fd3ff'):
     """El agua que sale a presión por la junta: gotas en parábola hacia delante y abajo, hasta el charco."""
@@ -159,6 +168,19 @@ def archivador(loc, f_abre, f_cierra, color='#8fa3c7'):
     sombra_suelo(x, y, 1.0, 0.7, padre=raiz)
     return raiz
 
+def reloj(loc, r=0.75, hora=10, minuto=10):
+    """Reloj de pared: esfera, aro, doce marcas (las de las horas en punto, más largas) y las dos agujas."""
+    x, y, z = loc; R90 = math.radians(90)
+    cilindro('reloj-esfera', (x, y, z), r, 0.12, '#fbf6f2', tinta=0.03, rot=(R90, 0, 0))
+    toro('reloj-aro', (x, y - 0.07, z), r, 0.075, '#25214a', tinta=0.015, rot=(R90, 0, 0))
+    for i in range(12):
+        a = i * math.pi / 6; larga = i % 3 == 0; lm = 0.17 if larga else 0.1
+        d = r * 0.8
+        caja('reloj-marca', (0.06 if larga else 0.04, 0.03, lm), (x + d * math.sin(a), y - 0.09, z + d * math.cos(a)), '#25214a', radio=0, tinta=0, rot=(0, a, 0))
+    for nombre, ang, largo, grueso in (('hora', (hora % 12 + minuto / 60) * math.pi / 6, 0.45 * r, 0.075), ('minuto', minuto * math.pi / 30, 0.72 * r, 0.05)):
+        caja('reloj-' + nombre, (grueso, 0.03, largo), (x + largo / 2 * math.sin(ang), y - 0.11, z + largo / 2 * math.cos(ang)), '#25214a', radio=0.01, tinta=0, rot=(0, ang, 0))
+    esfera('reloj-eje', (x, y - 0.13, z), 0.06, '#ff4d5e', tinta=0)
+
 def cuadro(loc, ancho=1.5, alto=1.1, fondo='#5cc8ff', formas=('#ffd23f', '#ff7eb3')):
     """Cuadro de pared modelado: marco con tinta y una lámina Memphis (círculo, triángulo y zigzag de colores)."""
     x, y, z = loc; raiz = vacio(loc, 'cuadro')
@@ -194,15 +216,16 @@ def bano(X, pared_c='#ffe3cf', suelo_c='#3f7fc9'):
     capsula('aplique', Vector((X - 0.9, 4.72, SUELO + 5.95)), Vector((X + 0.9, 4.72, SUELO + 5.95)), 0.09, '#fff3c4', 0, mat=luz_mat('#fff3c4', 1.0))
     # tubería vista: subida del suelo al techo, derivación al lavabo con llave de paso
     TUBO = toon('#c9cfda', 1.0)
-    capsula('subida', Vector((X + 2.1, 4.72, SUELO - 0.1)), Vector((X + 2.1, 4.72, SUELO + 7.0)), 0.13, '#c9cfda', 0.022, mat=TUBO)
-    capsula('derivacion', Vector((X + 2.1, 4.72, SUELO + 1.2)), Vector((X + 1.48, 4.72, SUELO + 1.2)), 0.1, '#c9cfda', 0.02, mat=TUBO)
-    esfera('te', (X + 2.1, 4.72, SUELO + 1.2), 0.17, '#aeb6c4', tinta=0.02)
-    cilindro('llave-vastago', (X + 1.78, 4.72, SUELO + 1.38), 0.035, 0.32, '#25214a', tinta=0.01)
-    toro('llave', (X + 1.78, 4.72, SUELO + 1.55), 0.14, 0.035, '#ff4d5e', tinta=0.012)
+    T = X + TUBO_DX
+    capsula('subida', Vector((T, 4.72, SUELO - 0.1)), Vector((T, 4.72, SUELO + 7.0)), 0.13, '#c9cfda', 0.022, mat=TUBO)
+    capsula('derivacion', Vector((T, 4.72, SUELO + 1.2)), Vector((X + 1.48, 4.72, SUELO + 1.2)), 0.1, '#c9cfda', 0.02, mat=TUBO)
+    esfera('te', (T, 4.72, SUELO + 1.2), 0.17, '#aeb6c4', tinta=0.02)
+    cilindro('llave-vastago', (X + 2.4, 4.72, SUELO + 1.38), 0.035, 0.32, '#25214a', tinta=0.01)
+    toro('llave', (X + 2.4, 4.72, SUELO + 1.55), 0.14, 0.035, '#ff4d5e', tinta=0.012)
     for z in (SUELO + 0.04, SUELO + 2.4, SUELO + 4.6):
-        toro('junta', (X + 2.1, 4.72, z), 0.17, 0.05, '#aeb6c4', tinta=0.012)
+        toro('junta', (T, 4.72, z), 0.17, 0.05, '#aeb6c4', tinta=0.012)
     for z in (SUELO + 3.3, SUELO + 5.8):
-        caja('abrazadera', (0.42, 0.3, 0.12), (X + 2.1, 4.85, z), '#8d93a3', radio=0.03, tinta=0.015)
+        caja('abrazadera', (0.42, 0.3, 0.12), (T, 4.85, z), '#8d93a3', radio=0.03, tinta=0.015)
     # el resto del baño
     capsula('toallero', Vector((X - 4.6, 4.75, SUELO + 3.1)), Vector((X - 2.9, 4.75, SUELO + 3.1)), 0.05, '#d9d6e6', 0.012)
     caja('toalla', (1.2, 0.12, 1.5), (X - 3.75, 4.68, SUELO + 2.45), '#ff7eb3', radio=0.08, tinta=0.025)
@@ -210,9 +233,9 @@ def bano(X, pared_c='#ffe3cf', suelo_c='#3f7fc9'):
     bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.0, fill_type='NGON', location=(X, 2.3, SUELO + 0.012))
     o = bpy.context.object; o.scale = (1.6, 0.7, 1); o.data.materials.append(toon_patron('#ff9c6b', '#ffd23f', 'rayas', 1.4, 'alfombrilla'))
     modelo('WetFloorSign_01', (X - 4.4, 1.5, SUELO), alto=1.9, giro=28)
-    modelo('plunger', (X + 3.3, 3.6, SUELO), alto=1.5, giro=10)
-    modelo('wooden_bucket_01', (X + 2.0, 3.85, SUELO), alto=0.95)
-    modelo('potted_plant_04', (X + 4.8, 3.9, SUELO), alto=1.3)
+    modelo('plunger', (X + 4.3, 3.6, SUELO), alto=1.5, giro=10)
+    modelo('wooden_bucket_01', (X + TUBO_DX - 0.1, 3.85, SUELO), alto=0.95)   # bajo la junta: recoge las gotas
+    modelo('potted_plant_04', (X + 5.6, 3.9, SUELO), alto=1.3)
     caja('balda', (2.0, 0.5, 0.12), (X - 5.6, 4.78, SUELO + 4.3), '#ffffff', radio=0.03, tinta=0.02)
     for i, c in enumerate(('#ffd23f', '#ff7eb3', '#5edfb0')):
         cilindro('bote', (X - 6.0 + i * 0.45, 4.7, SUELO + 4.62), 0.16, 0.5, c, tinta=0.02)
@@ -241,12 +264,12 @@ destellos(X, 1, F('multa'), n=5)
 # ═══ 1 · Marta tenía una fuga ═══════════════════════════════════════════════════════════════════════════════════════
 X = 1 * ESC; barrido(L[2]); escenas.append((1, L[2], L[3] - 1))
 bano(X)
-plano(cam, mira, L[2], L[3] - W, X, (-0.8, -8.8, 0.0), (0.9, -7.6, -0.2), (0.3, 0, -0.6), (1.2, 1.0, -0.9))
-pr = muneco('prota', [(L[2], 'agobio')], X - 1.6, alto=4.1, entra='izq'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)
-gotas(X, FUGA(X), (X + 2.0, 3.85, SUELO + 0.95), L[2], L[3] + 3, n=12)
+plano(cam, mira, L[2], L[3] - W, X, (0.0, -8.8, 0.0), (1.9, -7.8, -0.2), (1.0, 0, -0.6), (2.3, 1.0, -0.9))
+pr = muneco('prota', [(L[2], 'agobio')], X - 0.6, alto=4.1, entra='izq'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)
+gotas(X, FUGA(X), (X + TUBO_DX - 0.1, 3.85, SUELO + 0.95), L[2], L[3] + 3, n=12)
 chorro(X, L[2], L[3] + 3, n=18)
-charco((X + 1.7, 2.7), 1.5, 0.75); snd(L[2], 'lluvia', 0.3)
-alerta3d((X + 2.1, 3.9, SUELO + 3.4), F('fuga')); snd(F('fuga'), 'pop', 0.35)
+charco((X + 2.9, 2.7), 1.5, 0.75); snd(L[2], 'lluvia', 0.3)
+alerta3d((X + TUBO_DX, 3.9, SUELO + 3.4), F('fuga')); snd(F('fuga'), 'pop', 0.35)
 
 # ═══ 2 · El fontanero lo arregla: «en efectivo y sin factura, te sale más barato» ═════════════════════════════════
 X = 2 * ESC; barrido(L[3]); escenas.append((2, L[3], L[4] - 1))
@@ -283,16 +306,16 @@ caja('cuadro-ley', (2.2, 0.1, 1.0), (X - 3.6, 5.0, SUELO + 5.6), '#25214a', radi
 caja('cuadro-ley-l', (1.9, 0.05, 0.75), (X - 3.6, 4.93, SUELO + 5.6), '#ffd23f', radio=0, tinta=0)
 modelo('metal_office_desk', (X, 2.4, SUELO), alto=2.0, giro=0)
 modelo('desk_lamp_arm_01', (X - 1.7, 2.5, SUELO + 2.0), alto=1.5, giro=-35)
-modelo('binder_notebook', (X + 1.2, 2.3, SUELO + 2.0), alto=0.25, giro=20)
-modelo('stationery_supplies', (X + 0.3, 2.0, SUELO + 2.0), alto=0.25, giro=-10)
+for i, (c, g) in enumerate((('#5cc8ff', 4), ('#ff7eb3', -6), ('#ffd23f', 9))):   # un montón de carpetas, dentro de la mesa
+    caja('carpeta-mesa', (1.0, 0.72, 0.07), (X + 1.05, 2.15, SUELO + 2.05 + i * 0.075), c, radio=0.015, tinta=0.012, rot=(0, 0, math.radians(g)))
 modelo('drawer_cabinet', (X + 4.6, 3.6, SUELO), alto=3.2, giro=-10)
 modelo('potted_plant_02', (X - 5.0, 3.2, SUELO), alto=1.9)
-modelo('wall_clock', (X + 2.4, 4.95, SUELO + 5.3), alto=1.6, sombra=False)
+reloj((X + 2.4, 4.86, SUELO + 5.3), 0.75)
 estanteria((X - 3.4, 4.8, SUELO + 3.2), 3.0); estanteria((X - 3.4, 4.8, SUELO + 4.6), 3.0)
 hijo(texto3d('LEY 7/2012', (X - 3.6, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
 plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
 plano(cam, mira, F('cualquiera'), L[7] - W, X, (0, -8.0, 0.4), (0, -10.2, 0.6), (0, 1.5, -0.1), (0, 0, 0.3))
-ha = muneco('hacienda', [(L[5], 'senala'), (F('cobrárselos'), 'piensa')], X, y=3.2, alto=4.3, entra='abajo')
+ha = muneco('hacienda', [(L[5], 'senala'), (F('cobrárselos'), 'piensa')], X, y=4.0, alto=4.3, entra='abajo')   # detrás de la mesa, no dentro
 lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=L[5] + 10)
 pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='izq', f_entra=F('cualquiera'))
 fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
@@ -375,7 +398,7 @@ X = 9 * ESC; barrido(L[12]); escenas.append((9, L[12], L[13] - 1))
 suelo(X, '#3a6fd6', ('#467ae0', 'cuadros', 1.1))
 pared(X, '#9fd0ff', patron=('#aad6ff', 'rayas', 1.3))
 archivador((X + 1.7, 2.4, SUELO), F('cinco') - 8, F('años') + 6)
-modelo('wall_clock', (X - 0.4, 4.95, SUELO + 5.5), alto=1.6, sombra=False)
+reloj((X - 0.4, 4.86, SUELO + 5.5), 0.75, hora=4, minuto=50)
 modelo('potted_plant_02', (X - 4.6, 3.2, SUELO), alto=1.8)
 cuadro((X - 2.6, 4.92, SUELO + 4.3), 1.7, 1.25, '#ff9c6b', ('#ffd23f', '#5cc8ff'))
 plano(cam, mira, L[12], L[13] - W, X, (0, -10.0, 0.6), (-0.4, -8.6, 0.7), (0, 0, 0.4), (0.2, 0, 0.5))
@@ -397,7 +420,7 @@ modelo('potted_plant_02', (X - 4.8, 3.4, SUELO), alto=2.2)
 modelo('potted_plant_04', (X + 0.9, 1.4, SUELO + 1.0), alto=0.6)
 modelo('television_02', (X - 3.0, 3.6, SUELO + 1.4), alto=1.5, giro=18)
 caja('mueble-tv', (2.6, 1.0, 1.4), (X - 3.0, 3.7, SUELO + 0.7), '#ffd234', radio=0.08, tinta=0.03)
-modelo('wall_clock', (X - 0.6, 4.95, SUELO + 5.2), alto=1.6, sombra=False)
+reloj((X - 0.6, 4.86, SUELO + 5.2), 0.75, hora=7, minuto=25)
 cuadro((X + 3.2, 4.92, SUELO + 5.0), 1.6, 1.2, '#5cc8ff', ('#ffd23f', '#ff7eb3'))
 plano(cam, mira, L[13], L[14] - W, X, (-1.6, -9.2, -0.4), (1.0, -9.0, -0.1), (0.4, -1.0, 0.3), (0.5, -1.0, 0.5))
 pr = muneco('prota', [(L[13], 'hola'), (F('factura', 0.0) if False else F({'p': 'factura', 'v': 3}), 'celebra')], X - 0.6, y=0.2, alto=4.2, entra='abajo')
@@ -424,7 +447,7 @@ alto_p = 4.3 * 0.93; ancho_p = alto_p * 900 / 1950
 def boton(u, v): return (X + (u - 0.5) * ancho_p, -0.95, 0.55 + (0.5 - v) * alto_p)
 dd = dedo3d(boton(0.5, 0.333))
 key(dd, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(dd, 'scale', F('Síguenos') - 4, Vector((1, 1, 1)), 'CONSTANT')
-key(dd, 'location', fs - 6, Vector(boton(0.5, 0.333)) + Vector((0, -0.4, -0.3)))
+key(dd, 'location', fs - 6, Vector(boton(0.5, 0.333)) + Vector((0.45, -0.4, -0.7)))   # llega por el eje del brazo
 key(dd, 'location', fs, Vector(boton(0.5, 0.333)), 'BACK', 'EASE_OUT'); key(dd, 'location', fs + 6, Vector(boton(0.5, 0.333)) + Vector((0, -0.35, 0)))
 snd(fs, 'clic', 0.45); snd(fs + 2, 'campana', 0.3)
 destellos(X, L[14], fin, n=6, zona=((-2.4, 2.4), (-2.2, -1.6), (1.2, 3.0)))
