@@ -33,6 +33,8 @@ import { avisosImportantes, huellaAvisos, tocaAvisar } from './avisos';
 import { correoAvisos, correoResumen, type Destinatario } from './correos';
 import { mesAnteriorA, resumenDelMes } from './resumen';
 import { porTrozos, todasLasFilas } from '../porTandas';
+import { avisoDelDia } from '../push/avisos';
+import { enviarPush } from '../push/servidor';
 
 interface Preferencias {
   user_id: string;
@@ -42,6 +44,9 @@ interface Preferencias {
   ultimo_aviso_huella: string | null;
   ultimo_aviso_en: string | null;
   ultimo_resumen: string | null;
+  push: boolean;
+  ultimo_push_huella: string | null;
+  ultimo_push_en: string | null;
 }
 
 export interface DatosEmpresa {
@@ -135,23 +140,77 @@ export interface ResultadoCorreos {
   revisadas: number;
   avisos: number;
   resumenes: number;
+  /** Empresas a las que les ha llegado el aviso del día al móvil. */
+  push: number;
   fallos: number;
 }
 
-export async function procesarNotificaciones(db: SupabaseClient, ahora: Date = new Date()): Promise<ResultadoCorreos> {
+/**
+ * `correo: false` cuando el servidor no tiene correo configurado: entonces
+ * sólo salen los avisos push (no dependen del correo).
+ */
+/**
+ * Cada cuenta tiene su fila de preferencias con los valores por defecto
+ * (avisos y resumen encendidos, migración 089) aunque nunca haya entrado en
+ * Ajustes. Las que ya la tienen no se tocan.
+ */
+async function asegurarFilas(db: SupabaseClient): Promise<void> {
+  for (let pagina = 1; pagina <= 50; pagina++) {
+    const { data, error } = await db.auth.admin.listUsers({ page: pagina, perPage: 500 });
+    if (error || !data?.users?.length) return;
+    await db.from('notificaciones_correo')
+      .upsert(data.users.map(u => ({ user_id: u.id })), { onConflict: 'user_id', ignoreDuplicates: true });
+    if (data.users.length < 500) return;
+  }
+}
+
+export async function procesarNotificaciones(db: SupabaseClient, ahora: Date = new Date(), opciones: { correo?: boolean } = {}): Promise<ResultadoCorreos> {
+  const conCorreo = opciones.correo ?? true;
+  await asegurarFilas(db).catch(e => console.error('[correos] filas de cuentas nuevas:', e instanceof Error ? e.message : e));
+  // Quién tiene algún aparato con los avisos push activados.
+  const { data: aparatos } = await db.from('push_suscripciones').select('user_id');
+  const conAparato = new Set((aparatos ?? []).map((a: { user_id: string }) => a.user_id));
   const { data } = await db.from('notificaciones_correo')
-    .select('user_id, avisos, resumen_mensual, token_baja, ultimo_aviso_huella, ultimo_aviso_en, ultimo_resumen')
-    .or('avisos.eq.true,resumen_mensual.eq.true');
-  const r: ResultadoCorreos = { revisadas: 0, avisos: 0, resumenes: 0, fallos: 0 };
+    .select('user_id, avisos, resumen_mensual, token_baja, ultimo_aviso_huella, ultimo_aviso_en, ultimo_resumen, push, ultimo_push_huella, ultimo_push_en')
+    .or('avisos.eq.true,resumen_mensual.eq.true,push.eq.true');
+  const r: ResultadoCorreos = { revisadas: 0, avisos: 0, resumenes: 0, push: 0, fallos: 0 };
 
   for (const p of (data ?? []) as Preferencias[]) {
+    const quierePush = p.push && conAparato.has(p.user_id);
+    if (!quierePush && !(conCorreo && (p.avisos || p.resumen_mensual))) continue;
     r.revisadas += 1;
     try {
       const d = await datosDeEmpresa(db, p.user_id);
       if (!d) continue;
       const u = enlaces(p.token_baja);
 
-      if (p.avisos) {
+      // El aviso del día al móvil: lo mismo que el correo de avisos, con la
+      // misma regla (algo nuevo, o una vez a la semana si sigue igual) y su
+      // propia reclamación, para que no se repita aunque el cron corra dos veces.
+      if (quierePush) {
+        const importantes = avisosDeHoy(d, ahora);
+        const huella = huellaAvisos(importantes);
+        const aviso = avisoDelDia(importantes.map(t => t.titulo));
+        if (aviso && tocaAvisar({ importantes: importantes.length, huella, ultimaHuella: p.ultimo_push_huella, ultimoEn: p.ultimo_push_en, ahora })) {
+          let q = db.from('notificaciones_correo')
+            .update({ ultimo_push_huella: huella, ultimo_push_en: ahora.toISOString() })
+            .eq('user_id', p.user_id);
+          q = p.ultimo_push_en ? q.eq('ultimo_push_en', p.ultimo_push_en) : q.is('ultimo_push_en', null);
+          const { data: reclamada } = await q.select('user_id');
+          if (reclamada?.length) {
+            const enviado = await enviarPush(p.user_id, aviso, db);
+            if (enviado.enviados) r.push += 1;
+            else {
+              // No ha llegado a ningún aparato: se deshace para intentarlo mañana.
+              await db.from('notificaciones_correo')
+                .update({ ultimo_push_huella: p.ultimo_push_huella, ultimo_push_en: p.ultimo_push_en })
+                .eq('user_id', p.user_id);
+            }
+          }
+        }
+      }
+
+      if (conCorreo && p.avisos) {
         const importantes = avisosDeHoy(d, ahora);
         const huella = huellaAvisos(importantes);
         if (tocaAvisar({ importantes: importantes.length, huella, ultimaHuella: p.ultimo_aviso_huella, ultimoEn: p.ultimo_aviso_en, ahora })) {
@@ -177,7 +236,7 @@ export async function procesarNotificaciones(db: SupabaseClient, ahora: Date = n
 
       const mes = mesAnteriorA(ahora);
       // Sin ninguna factura nunca no hay nada que resumir.
-      if (p.resumen_mensual && p.ultimo_resumen !== mes && d.documentos.length) {
+      if (conCorreo && p.resumen_mensual && p.ultimo_resumen !== mes && d.documentos.length) {
         let q = db.from('notificaciones_correo').update({ ultimo_resumen: mes }).eq('user_id', p.user_id);
         q = p.ultimo_resumen ? q.eq('ultimo_resumen', p.ultimo_resumen) : q.is('ultimo_resumen', null);
         const { data: reclamada } = await q.select('user_id');

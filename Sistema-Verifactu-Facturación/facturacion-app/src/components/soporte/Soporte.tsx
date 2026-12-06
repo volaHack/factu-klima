@@ -68,7 +68,10 @@ export default function Soporte() {
   useEffect(() => {
     const abrir = () => setAbierto(true);
     window.addEventListener(ABRIR_SOPORTE, abrir);
-    return () => window.removeEventListener(ABRIR_SOPORTE, abrir);
+    // Desde el aviso del móvil «Te han contestado en soporte» (…?soporte=1).
+    const desdeAviso = new URLSearchParams(window.location.search).get('soporte') === '1'
+      ? setTimeout(abrir, 400) : undefined;
+    return () => { window.removeEventListener(ABRIR_SOPORTE, abrir); clearTimeout(desdeAviso); };
   }, []);
 
   useEffect(() => {

@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, PackageX, PlusCircle, Tag, Star } from 'lucide-react';
+import { Search, PackageX, PlusCircle, Tag, Star, X } from 'lucide-react';
 import { Product, TpvMode } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 import { sortByUnitsSold } from '@/lib/tpvOffline';
+import { leerMultiplicador } from '@/lib/tpv/cobro';
 
 interface CategoryOption {
   value: string;
@@ -20,6 +21,9 @@ interface TpvProductGridProps {
   onOpenCustomItem: () => void;
   onOpenQuickCreateProduct?: (barcode?: string) => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  /** «3*» en el buscador: lo siguiente entra por 3. */
+  multiplicador?: number | null;
+  onMultiplicador?: (cantidad: number | null) => void;
 }
 
 export default function TpvProductGrid({
@@ -31,6 +35,8 @@ export default function TpvProductGrid({
   onOpenCustomItem,
   onOpenQuickCreateProduct,
   searchInputRef,
+  multiplicador,
+  onMultiplicador,
 }: TpvProductGridProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -57,11 +63,22 @@ export default function TpvProductGrid({
   }, [products, category, query]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape' && multiplicador) { onMultiplicador?.(null); return; }
     if (e.key !== 'Enter') return;
-    const value = query.trim();
+    let value = query.trim();
     if (!value) return;
+    // «6*8410…»: el multiplicador y el código en la misma línea.
+    const mult = onMultiplicador ? leerMultiplicador(value) : null;
+    if (mult?.resto) { onMultiplicador?.(mult.cantidad); value = mult.resto; }
     const scanned = onScan(value);
     if (scanned) setQuery('');
+  };
+
+  const alEscribir = (texto: string) => {
+    // «3*» a secas: se queda puesto para lo siguiente que se toque o se escanee.
+    const mult = onMultiplicador ? leerMultiplicador(texto) : null;
+    if (mult && !mult.resto) { onMultiplicador?.(mult.cantidad); setQuery(''); return; }
+    setQuery(texto);
   };
 
   const categoriesInUse = categories.filter(c => products.some(p => p.category === c.value));
@@ -77,10 +94,16 @@ export default function TpvProductGrid({
             inputMode="search"
             placeholder="Escanea un código de barras o busca por nombre (F1)…"
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => alEscribir(e.target.value)}
             onKeyDown={handleKeyDown}
             autoComplete="off"
           />
+          {multiplicador ? (
+            <span className="tpv-multiplicador" role="status" aria-live="polite">
+              × {multiplicador}
+              <button type="button" onClick={() => onMultiplicador?.(null)} aria-label="Quitar el multiplicador"><X size={13} /></button>
+            </span>
+          ) : null}
         </div>
         <button
           type="button"

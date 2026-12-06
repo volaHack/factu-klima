@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Lock, Unlock, Banknote, CheckCircle2, Coins, ChartNoAxesColumn } from 'lucide-react';
+import { Loader2, Lock, Unlock, Banknote, CheckCircle2, Coins, ChartNoAxesColumn, Printer } from 'lucide-react';
 import TpvDialogo from './TpvDialogo';
-import { PosSession } from '@/lib/types';
+import type { CompanySettings, PosSession } from '@/lib/types';
+import { InformeCajaPapel } from './TpvCaja';
+import type { MovimientoCaja, ResumenCaja } from '@/lib/tpv/caja';
+import { imprimirTicket } from '@/lib/tpv/impresion';
 import { formatCurrency } from '@/lib/utils';
 
 interface TpvOpenSessionProps {
@@ -33,6 +36,9 @@ interface TpvCloseSessionProps {
    * depender de que un servicio de IA conteste.
    */
   datosTurno?: DatosTurno;
+  /** Para imprimir el informe Z al cerrar (con las entradas y retiradas del turno). */
+  informe?: { resumen: ResumenCaja; movimientos: MovimientoCaja[] };
+  settings?: CompanySettings;
 }
 
 type TpvCashSessionProps = TpvOpenSessionProps | TpvCloseSessionProps;
@@ -53,6 +59,7 @@ export default function TpvCashSession(props: TpvCashSessionProps) {
   // veces, y ponerlo en el estado obligaría a escribirlo dentro del efecto
   // —lo que dispara un render en cascada— para algo que no se pinta.
   const resumenPedido = useRef(false);
+  const papelZ = useRef<HTMLDivElement>(null);
 
   const value = Number(amount.replace(',', '.')) || 0;
   const [porPiezas, setPorPiezas] = useState(true);
@@ -187,8 +194,29 @@ export default function TpvCashSession(props: TpvCashSessionProps) {
         tono={cuadra ? 'exito' : 'aviso'}
         ancho="md"
         onClose={props.onDone}
-        pie={<button type="button" className="tpvd-boton tpvd-boton--principal" style={{ flex: 1 }} onClick={props.onDone} data-autofocus>Hecho</button>}
+        pie={
+          <>
+            {props.informe && props.settings && (
+              <button type="button" className="tpvd-boton" onClick={() => {
+                const nodo = papelZ.current?.querySelector<HTMLElement>('.tpv-ticket');
+                if (nodo) void imprimirTicket(nodo);
+              }}>
+                <Printer size={17} /> Imprimir informe Z
+              </button>
+            )}
+            <button type="button" className="tpvd-boton tpvd-boton--principal" style={{ flex: 1 }} onClick={props.onDone} data-autofocus>Hecho</button>
+          </>
+        }
       >
+        {props.informe && props.settings && (
+          <div ref={papelZ} className="tpvcj-papel" aria-hidden="true">
+            <InformeCajaPapel
+              tipo="Z" resumen={{ ...props.informe.resumen, esperado: closed.expectedCash ?? props.informe.resumen.esperado }}
+              movimientos={props.informe.movimientos} session={closed} settings={props.settings}
+              contado={closed.countedCash} diferencia={closed.cashDifference}
+            />
+          </div>
+        )}
         <div className="tpvx-pila">
           <div className={`tpvs-veredicto tpvs-veredicto--${estado}`}>
             <span>{cuadra ? 'La caja cuadra' : diff > 0 ? 'Sobra dinero' : 'Falta dinero'}</span>

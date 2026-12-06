@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServicio } from '@/lib/supabase/servicio';
+import { avisoVerifactu } from '@/lib/push/avisos';
+import { enviarPush } from '@/lib/push/servidor';
 import { cronAutorizado } from '@/lib/seguridad/secretos';
 import { enviarPendientes } from '@/lib/verifactu/enviarPendientes';
 
@@ -51,7 +53,10 @@ export async function GET(request: Request) {
       if (r.estado === 429 || r.estado === 409) resumen.enEspera++;
       else if (r.estado >= 400) resumen.conError++;
       resumen.aceptados += Number(r.cuerpo.aceptados ?? 0) + Number(r.cuerpo.conAvisos ?? 0);
-      resumen.rechazados += Number(r.cuerpo.rechazados ?? 0);
+      const rechazados = Number(r.cuerpo.rechazados ?? 0);
+      resumen.rechazados += rechazados;
+      // Un rechazo de Hacienda hay que verlo ya: aviso al móvil de esa empresa.
+      if (rechazados > 0) await enviarPush(c.user_id as string, avisoVerifactu({ rechazados }), db);
     } catch {
       // Una cuenta que falla no para a las demás.
       resumen.conError++;

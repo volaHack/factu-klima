@@ -298,3 +298,16 @@ export function anulacionDeCocina(linea: PosCartLine, despues: number): LineaCom
   const quitado = Math.round((enviado - Math.min(enviado, Math.max(0, despues))) * 1000) / 1000;
   return quitado > 0 ? { nombre: linea.productName, cantidad: -quitado, nota: linea.note || undefined } : null;
 }
+
+/**
+ * EL MULTIPLICADOR DE LAS CAJAS DE TODA LA VIDA
+ * «3*» (o «3x») y luego el producto o el código: entran 3 de golpe. Con el
+ * código detrás («6*8410…») también vale. Devuelve null si no es eso.
+ */
+export function leerMultiplicador(texto: string): { cantidad: number; resto: string } | null {
+  const m = /^\s*(\d{1,3})\s*[*xX×]\s*(.*)$/.exec(texto);
+  if (!m) return null;
+  const cantidad = Number(m[1]);
+  if (!(cantidad >= 2 && cantidad <= 999)) return null;
+  return { cantidad, resto: m[2].trim() };
+}

@@ -12,6 +12,7 @@ import { terminarSesionDeEsteEquipo } from '@/lib/sesionesPerfiles';
 import { clearOfflineCache, getSyncQueueCount } from '@/lib/offlineDb';
 import { processSyncQueue } from '@/lib/syncEngine';
 import { olvidarPantallas } from '@/lib/pwa/sinConexion';
+import { soltarAvisos } from '@/lib/push/cliente';
 
 const conTope = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<void>(listo => setTimeout(listo, ms))]);
 
@@ -48,10 +49,14 @@ export async function subirPendientesOPreguntar(queSeHace: string): Promise<bool
   return true;
 }
 
-/** Quien trabajaba con perfil deja de salir como «trabajando ahora», y fuera las pantallas guardadas. */
+/** Quien trabajaba con perfil deja de salir como «trabajando ahora», y fuera las pantallas guardadas y los avisos. */
 export async function soltarPerfilYPantallas(perfilActivo: boolean, cuentaPerfiles: string | null): Promise<void> {
   // Las pantallas guardadas para usar sin conexión llevan datos de esta cuenta.
   void olvidarPantallas().catch(() => {});
+  // Los avisos push de esta cuenta dejan de llegar a este aparato. Antes de
+  // soltar la sesión: el servidor sólo borra el aparato con ella. Si se
+  // entra con otra cuenta, la app lo vuelve a apuntar a la nueva sola.
+  await conTope(soltarAvisos().catch(() => {}), 2500);
   if (perfilActivo) {
     cerrarPerfil();
     // Antes de soltar la sesión de Supabase: después ya no se podría borrar la fila.

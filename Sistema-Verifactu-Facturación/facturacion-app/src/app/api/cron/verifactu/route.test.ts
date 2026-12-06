@@ -19,6 +19,8 @@ const enviar = vi.fn(async (_db: unknown, id: string) => (id === 'cliente-b'
   ? { estado: 429, cuerpo: { ok: false } }
   : { estado: 200, cuerpo: { ok: true, aceptados: 2, conAvisos: 1, rechazados: 0 } }));
 vi.mock('@/lib/verifactu/enviarPendientes', () => ({ enviarPendientes: (db: unknown, id: string) => enviar(db, id) }));
+// el aviso al móvil de los rechazos no forma parte de esta prueba (y su módulo sólo existe en el servidor)
+vi.mock('@/lib/push/servidor', () => ({ enviarPush: vi.fn(async () => undefined) }));
 
 import { GET } from './route';
 
