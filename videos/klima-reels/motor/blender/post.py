@@ -48,7 +48,54 @@ def rayas(im, t):
     im.alpha_composite(capa)
     return im
 
-def acaba(im, t, tits, fr, cortes=()):
+# ── subtítulos palabra a palabra (para entenderlo también sin sonido) ─────────────────────────────────────────────
+SUB_Y = int(H * 0.725)          # dentro de la zona segura: por debajo de las cifras 3D y por encima de la interfaz del reel
+SUB_PX = 76
+PUNT = '.,:;…'
+
+def frases(pal, max_car=17, max_pal=3):
+    """Agrupa las palabras en golpes de 1–3 (cortando en la puntuación), con su ventana de tiempo."""
+    toks = []
+    for w in pal:
+        t = w['w'].strip()
+        if not t: continue
+        if toks and t.rstrip(PUNT) in ('%', '€') :      # «25» «%.» → «25%»
+            toks[-1]['t'] += t.rstrip(PUNT); toks[-1]['e'] = w['e']; toks[-1]['fin'] = t[-1:] in PUNT; continue
+        toks.append(dict(t=t.rstrip(',;:'), s=w['s'], e=w['e'], fin=t[-1:] in PUNT + '?!'))
+    grupos, cur = [], []
+    for k in toks:
+        cur.append(k)
+        if k['fin'] or len(cur) >= max_pal or len(' '.join(x['t'] for x in cur)) >= max_car:
+            grupos.append(cur); cur = []
+    if cur: grupos.append(cur)
+    out = []
+    for i, g in enumerate(grupos):
+        sig = grupos[i + 1][0]['s'] if i + 1 < len(grupos) else g[-1]['e'] + 0.8
+        out.append(dict(pal=g, desde=g[0]['s'] - 0.04, hasta=min(sig - 0.02, g[-1]['e'] + 0.45)))
+    return out
+
+def subtitulo(ui, frs, t):
+    g = next((x for x in frs if x['desde'] <= t < x['hasta']), None)
+    if not g: return
+    tam = SUB_PX; f = ES.fuente(tam)
+    palabras = [w['t'].rstrip('.…') if w['t'].rstrip('.…') else w['t'] for w in g['pal']]
+    sep = f.getlength(' ')
+    anchos = [f.getlength(w) for w in palabras]; total = sum(anchos) + sep * (len(palabras) - 1)
+    while total > W - 200 and tam > 44:
+        tam -= 4; f = ES.fuente(tam); sep = f.getlength(' '); anchos = [f.getlength(w) for w in palabras]; total = sum(anchos) + sep * (len(palabras) - 1)
+    k = min(1.0, (t - g['desde']) / 0.12); sc = ES.back(k, 1.6) if k < 1 else 1.0
+    lay = Image.new('RGBA', (int(total + 60), int(tam * 1.7)), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    x = 30
+    for w, a_, info in zip(palabras, anchos, g['pal']):
+        dicha = info['s'] - 0.03 <= t
+        col = '#ffd23f' if dicha and t < info['e'] + 0.08 else ('#ffffff' if dicha else '#e9e4f5')
+        d.text((x + 5, tam * 0.2 + 7), w, font=f, fill=(20, 6, 14, 150))
+        d.text((x, tam * 0.2), w, font=f, fill=col, stroke_width=max(7, tam // 9), stroke_fill='#1a0b14')
+        x += a_ + sep
+    if sc < 0.999: lay = lay.resize((max(2, int(lay.width * sc)), max(2, int(lay.height * sc))), Image.BILINEAR)
+    ui.alpha_composite(lay, (int(W / 2 - lay.width / 2), int(SUB_Y - lay.height / 2)))
+
+def acaba(im, t, tits, fr, cortes=(), frs=None):
     global VIN
     if VIN is None: VIN = _vineta()
     im = im.convert('RGB').resize((W, H), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.6, percent=55, threshold=2))
@@ -62,9 +109,10 @@ def acaba(im, t, tits, fr, cortes=()):
     cur = None
     for x in tits:
         if x['desde'] <= t: cur = x
-    if cur:
+    if cur or frs:
         ui = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-        ES.titular(ui, cur.get('l1'), cur.get('l2'), cur.get('c2', '#ffd23f'), (t - cur['desde']) / 0.35 if cur['desde'] > 0.05 else 1)
+        if cur: ES.titular(ui, cur.get('l1'), cur.get('l2'), cur.get('c2', '#ffd23f'), (t - cur['desde']) / 0.35 if cur['desde'] > 0.05 else 1)
+        if frs: subtitulo(ui, frs, t)
         im.alpha_composite(ui)
     return im.convert('RGB')
 
@@ -73,10 +121,11 @@ def main():
     nombre_json = a[a.index('--json') + 1] if '--json' in a else 'estudio-post.json'
     E = json.loads((proy / nombre_json).read_text(encoding='utf-8')); fps = E['fps']; tits = E['titular']
     cortes = E.get('cortes', []); carpeta = E.get('carpeta', 'frames3d'); sufijo = '' if carpeta == 'frames3d' else '-' + carpeta
+    frs = frases(json.loads((proy / 'palabras.json').read_text(encoding='utf-8'))) if E.get('subtitulos') else None
     if '--prueba' in a:
-        frs = [int(x) for x in a[a.index('--prueba') + 1].split(',')]
+        frs_sub = frs; frs = [int(x) for x in a[a.index('--prueba') + 1].split(',')]
         pref = 'opus' if carpeta != 'frames3d' else 'estudio'
-        fotos = [acaba(Image.open(proy / 'revision' / f'{pref}-{f:04d}.png'), (f - 1) / fps, tits, f, cortes).resize((360, 640), Image.LANCZOS) for f in frs]
+        fotos = [acaba(Image.open(proy / 'revision' / f'{pref}-{f:04d}.png'), (f - 1) / fps, tits, f, cortes, frs_sub).resize((360, 640), Image.LANCZOS) for f in frs]
         hoja = Image.new('RGB', (360 * len(fotos), 640));
         for k, f in enumerate(fotos): hoja.paste(f, (360 * k, 0))
         hoja.save(proy / 'revision' / 'estudio-post.jpg', quality=88); print('✓', proy / 'revision' / 'estudio-post.jpg'); return
@@ -86,18 +135,27 @@ def main():
     ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-',
                            '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', str(mudo)], stdin=subprocess.PIPE)
     for k, p in enumerate(frames):
-        ff.stdin.write(acaba(Image.open(p), k / fps, tits, k + 1, cortes).tobytes())
+        ff.stdin.write(acaba(Image.open(p), k / fps, tits, k + 1, cortes, frs).tobytes())
         if k % 150 == 0: print(f'  {k}/{n}', flush=True)
     ff.stdin.close(); ff.wait()
     dur = n / fps
     ev = [(round(max(0, t), 3), s, v) for t, s, v in E['sonidos'] if (ES.SFX / f'{s}.mp3').exists()]
     ins = ['-i', str(proy / 'voz.wav'), '-stream_loop', '-1', '-i', str(ES.MUS / E['musica'])]
     for _, s, _ in ev: ins += ['-i', str(ES.SFX / f'{s}.mp3')]
-    fl = ['[0:a]aresample=48000,asplit=2[voz][llave]', f"[1:a]aresample=48000,atrim=0:{dur:.2f},volume={E.get('vol_musica', 0.14)}[m0]",
-          '[m0][llave]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[mus]']
-    mez = ['[voz]', '[mus]']
+    clara = E.get('voz_clara', False)
+    vz = ('[0:a]aresample=48000,highpass=f=85,equalizer=f=3200:width_type=o:width=1.3:g=3.5,equalizer=f=250:width_type=o:width=1.5:g=-2,'
+          'acompressor=threshold=-20dB:ratio=3:attack=4:release=90:makeup=1.5,asplit=3[voz][llave][llave2]') if clara else '[0:a]aresample=48000,asplit=2[voz][llave]'
+    fl = [vz, f"[1:a]aresample=48000,atrim=0:{dur:.2f},volume={E.get('vol_musica', 0.14)}[m0]",
+          f"[m0][llave]sidechaincompress=threshold={0.02 if clara else 0.03}:ratio={8 if clara else 6}:attack=20:release=400[mus]"]
+    mez = ['[voz]', '[mus]']; efs = []
+    vol_ef = E.get('vol_efectos', 0.8 if clara else 1.0)
     for k, (t, s, v) in enumerate(ev):
-        fl.append(f'[{2 + k}:a]aresample=48000,atrim=0:1.4,afade=t=out:st=1.0:d=0.4,adelay={int(t * 1000)}:all=1,volume={v}[e{k}]'); mez.append(f'[e{k}]')
+        fl.append(f'[{2 + k}:a]aresample=48000,atrim=0:1.4,afade=t=out:st=1.0:d=0.4,adelay={int(t * 1000)}:all=1,volume={v * vol_ef:.3f}[e{k}]')
+        (efs if clara else mez).append(f'[e{k}]')
+    if clara and efs:
+        # los efectos, en un bus: hueco en 1–4 kHz (donde se entienden las consonantes) y se apartan mientras habla
+        fl.append(f"{''.join(efs)}amix=inputs={len(efs)}:duration=longest:normalize=0,equalizer=f=2600:width_type=o:width=1.6:g=-7[ef0]")
+        fl.append('[ef0][llave2]sidechaincompress=threshold=0.02:ratio=5:attack=3:release=220[ef]'); mez.append('[ef]')
     fl.append(f"{''.join(mez)}amix=inputs={len(mez)}:duration=first:normalize=0,apad,atrim=0:{dur:.2f},loudnorm=I=-14:TP=-1.5:LRA=11,volume=1.6dB,alimiter=limit=0.8:level=false[a]")
     aud = proy / 'final' / f'estudio{sufijo}-audio.m4a'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', ';'.join(fl), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', str(aud)], check=True)

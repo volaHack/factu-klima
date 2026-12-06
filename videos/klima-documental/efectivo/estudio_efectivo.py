@@ -506,7 +506,7 @@ print('decorados por escena:', ocultos, 'objetos')
 json.dump({'frames': N, 'fps': FPS, 'sonidos': sonidos, 'cortes': cortes, 'carpeta': 'frames', 'salida': 'efectivo-opus.mp4',
            'titular': [{'desde': 0, 'l1': '¿PAGAS EN BILLETES?', 'l2': 'LA MULTA ES PARA LOS DOS', 'c2': '#ffd23f'},
                        {'desde': R.t('elegir'), 'l1': '¿PAGAS EN BILLETES?', 'l2': 'ASÍ PAGAS SIN MULTA', 'c2': '#3ee08a'}],
-           'musica': 'gracia--sneaky-snitch.mp3', 'vol_musica': 0.13},
+           'musica': 'gracia--sneaky-snitch.mp3', 'vol_musica': 0.11, 'subtitulos': True, 'voz_clara': True},
           open(os.path.join(PROY, 'estudio-efectivo-post.json'), 'w'), ensure_ascii=False, indent=1)
 if '--guardar' in args:
     os.makedirs(os.path.join(PROY, 'final'), exist_ok=True)
