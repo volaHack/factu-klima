@@ -31,6 +31,16 @@
 }
 .page ::selection { background: color-mix(in srgb, var(--pg-accent) 22%, transparent); }
 
+/* La barra, mientras va sobre el vino: un velo de vino translúcido con desenfoque. Arriba del todo se funde con
+   el héroe; al bajar, el titular y el panel pasan por debajo sin comerse los enlaces (aquí el héroe no está
+   clavado como en la portada, así que el contenido sí cruza la barra). Sobre papel manda .is-scrolled. */
+.page :global(.site-nav:not(.is-scrolled)) {
+  background: rgba(50, 16, 30, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  border-bottom-color: rgba(251, 246, 242, 0.08);
+}
+
 /* ─── Héroe en vino ─────────────────────────────────────────────────── */
 
 .heroe {
@@ -41,7 +51,10 @@
     radial-gradient(1100px 560px at 8% 0%, rgba(176, 42, 92, 0.30), transparent 62%),
     radial-gradient(900px 520px at 100% 100%, rgba(240, 168, 196, 0.10), transparent 60%),
     var(--wine-600);
-  padding: clamp(118px, 14vw, 156px) 24px 0;
+  /* La barra se apoya encima del héroe, como en la portada (alto de barra 64px + 1px de borde). Sin esto
+     asomaba una franja de papel de 64px bajo la barra transparente, con los enlaces en crema: no se leían. */
+  margin-top: -65px;
+  padding: calc(clamp(118px, 14vw, 156px) + 65px) 24px 0;
 }
 .heroe::after {
   /* El grano de papel de la portada, muy suave, para que el vino no sea plano. */
