@@ -3,7 +3,8 @@
 /**
  * AJUSTES → NOTIFICACIONES POR CORREO
  *
- * Dos interruptores, apagados al principio:
+ * Dos interruptores, encendidos al principio (se pueden apagar aquí o con
+ * el enlace de baja de cada correo):
  *   · Avisos importantes: lo urgente de «Para hoy» (vencidas, plazos de
  *     Hacienda, permiso del banco…), sólo cuando hay algo nuevo.
  *   · Resumen del mes: el día 1, cómo fue el mes anterior.

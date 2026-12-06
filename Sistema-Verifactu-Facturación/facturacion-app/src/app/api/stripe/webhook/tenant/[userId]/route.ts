@@ -3,6 +3,9 @@ import Stripe from 'stripe';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { decryptString } from '@/lib/encryption';
 import { avisar, origenDe } from '@/lib/seguridad/eventos';
+import { avisoPago } from '@/lib/push/avisos';
+import { avisarAlInstante } from '@/lib/notificaciones/alInstante';
+import { formatCurrency } from '@/lib/utils';
 
 /**
  * Webhook de Stripe específico para inquilinos (tenants).
@@ -95,7 +98,7 @@ export async function POST(
       }
 
       const paidDate = new Date().toISOString().split('T')[0];
-      const { error } = await admin
+      const { data: cobradas, error } = await admin
         .from('invoices')
         .update({
           status: 'pagada',
@@ -105,11 +108,22 @@ export async function POST(
           updated_at: new Date().toISOString(),
         })
         .eq('id', invoiceId)
-        .in('status', ['emitida', 'pendiente', 'vencida', 'borrador']);
+        .in('status', ['emitida', 'pendiente', 'vencida', 'borrador'])
+        .select('number, client_name, total');
 
       if (error) {
         console.error(`Error actualizando factura ${invoiceId}:`, error.message);
         return NextResponse.json({ error: 'No se pudo actualizar la factura' }, { status: 500 });
+      }
+
+      // Sólo si ahora ha pasado a pagada: Stripe repite los avisos y el
+      // segundo ya no cambia nada (ni vuelve a avisar).
+      const cobrada = cobradas?.[0];
+      if (cobrada) {
+        const total = Number(cobrada.total) || (session.amount_total ?? 0) / 100;
+        await avisarAlInstante(admin, userId, avisoPago({ numero: cobrada.number, cliente: cobrada.client_name, total, facturaId: invoiceId }), {
+          ceja: 'Cobro recibido', boton: 'Ver la factura', cifra: { etiqueta: `${cobrada.number} · pagada con tarjeta`, valor: formatCurrency(total) },
+        });
       }
 
       console.log(`Factura ${invoiceId} del tenant ${userId} cobrada vía Stripe.`);

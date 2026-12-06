@@ -25,6 +25,7 @@ import { puedeEntrar } from '@/lib/perfiles';
 import { accionDeEventoDeTeclado, atajoDe, EVENTO_BUSCAR, EVENTO_REFRESCAR } from '@/lib/atajos';
 import { prepararPendientes } from '@/lib/recurrentes';
 import Soporte from '@/components/soporte/Soporte';
+import InvitacionAvisos from '@/components/push/InvitacionAvisos';
 import { createClient } from '@/lib/supabase/client';
 import { empresasQueLlevo, invitacionesPendientes } from '@/lib/gestoria';
 import { borrarEquipoYSalir, comprobarSesion, faltaSegundoFactor } from '@/lib/seguridad/sesionCliente';
@@ -278,6 +279,7 @@ export default function AuthWrapper({ children }: { children: React.ReactNode })
       {/* La barra de atajos lleva al panel y a las facturas: no es del vendedor. */}
       {!esVendedor && <ManagementBar />}
       <Soporte />
+      <InvitacionAvisos />
       {showOnboarding && settingsForOnboarding && (
         <OnboardingModal
           settings={settingsForOnboarding}

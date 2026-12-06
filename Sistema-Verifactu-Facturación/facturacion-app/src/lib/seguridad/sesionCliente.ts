@@ -20,6 +20,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import { clearOfflineCache } from '@/lib/offlineDb';
+import { soltarAvisos } from '@/lib/push/cliente';
 
 /** Errores de Supabase que significan «esta sesión ya no existe». */
 const REVOCADA = new Set(['session_not_found', 'refresh_token_not_found', 'user_not_found', 'session_expired']);
@@ -44,6 +45,9 @@ let saliendo = false;
 export async function borrarEquipoYSalir(motivo: 'cerrada' | 'caducada' = 'cerrada'): Promise<void> {
   if (saliendo) return;
   saliendo = true;
+  // Los avisos push de esta cuenta dejan de llegar aquí (la dirección se
+  // anula en el navegador; el servidor la borra al ver que ya no existe).
+  await Promise.race([soltarAvisos().catch(() => {}), new Promise(listo => setTimeout(listo, 2000))]);
   try { await createClient().auth.signOut({ scope: 'local' }); } catch { /* ya no había sesión */ }
   try { await clearOfflineCache(); } catch { /* sin IndexedDB no hay nada que borrar */ }
   // El login vuelve a vaciarla al cargar (`?sesion=…`): una descarga que

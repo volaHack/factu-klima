@@ -1,7 +1,9 @@
 /**
  * GET /api/cron/correos — cada mañana: los avisos importantes y, a primeros
  * de mes, el resumen del mes anterior, a las empresas que lo tienen
- * encendido en Ajustes → Notificaciones por correo.
+ * encendido en Ajustes → Notificaciones por correo. Y el aviso del día al
+ * móvil (push) a las que lo han activado en algún aparato, aunque el
+ * servidor no tenga el correo configurado.
  */
 
 import { NextResponse } from 'next/server';
@@ -15,7 +17,7 @@ export const maxDuration = 300;
 
 export async function GET(request: Request) {
   if (!cronAutorizado(request)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  if (!correoConfigurado()) return NextResponse.json({ ok: true, omitido: 'sin RESEND_API_KEY' });
-  const resultado = await procesarNotificaciones(supabaseServicio());
-  return NextResponse.json({ ok: true, ...resultado });
+  const correo = correoConfigurado();
+  const resultado = await procesarNotificaciones(supabaseServicio(), new Date(), { correo });
+  return NextResponse.json({ ok: true, ...resultado, ...(correo ? {} : { correo: 'sin RESEND_API_KEY: sólo avisos push' }) });
 }
