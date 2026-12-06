@@ -12,6 +12,25 @@ from opus_lib import plana
 from opus_poly import modelo
 from opus_piezas import movil_pro, abanico, fajo, billete, en_la_mano
 from mathutils import Vector
+import humano_mh as HM
+
+# ── personas de proporciones reales en lugar de los muñecos ─────────────────────────────────────────────────────────
+# Malla, ropa, pelo, esqueleto y gestos de cara de MakeHuman (CC0 / CC-BY, créditos en HM.CREDITOS), leídos con
+# código propio. Misma interfaz que el muñeco: la escena no cambia.
+if HM.disponible():
+    _ICONO = os.path.join(APP, 'icon-192.png')
+    def muneco(quien, poses, x, y=0.6, alto=4.3, entra='abajo', f_entra=None):
+        h = HM.Humano(quien, HM.FICHAS[quien], x, y, alto=alto, suelo=SUELO, contorno=contorno,
+                      logo=_ICONO if HM.FICHAS[quien].get('logo') else None)
+        for k, (fr, p) in enumerate(poses):
+            h.pose(fr if k else 1, p, dur=8 if k else 1)
+        h.mallas.append(sombra_suelo(x, y, 0.22 * alto, 0.12 * alto, padre=h.raiz))
+        h.entra(f_entra if f_entra is not None else poses[0][0], entra)
+        return h
+    _en_la_mano = en_la_mano
+    def en_la_mano(obj, m, lado=1, off=(0, -0.05, 0), giro=(0, 0, 0), f=None):
+        if isinstance(m, HM.Humano): return HM.en_la_mano_h(obj, m, lado, off, giro, f)
+        return _en_la_mano(obj, m, lado, off, giro, f)
 
 PROY = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -449,7 +468,10 @@ mk = moneda_klima((X - 0.95, -1.9, -1.2), 0.3); crece(mk, F('Klima'), 12, 1.0); 
 key(mk, 'rotation_euler', F('Klima'), Vector((0, 0, 0)), 'LINEAR'); key(mk, 'rotation_euler', fin, Vector((0, 0, math.radians(720))), 'LINEAR')
 alto_p = 4.3 * 0.93; ancho_p = alto_p * 900 / 1950
 def boton(u, v): return (X + (u - 0.5) * ancho_p, -0.95, 0.55 + (0.5 - v) * alto_p)
-dd = dedo3d(boton(0.5, 0.333))
+if HM.disponible():   # una mano de verdad (la de Marta, con su manga), el índice en el botón
+    dd, _mano = HM.mano_suelta(HM.FICHAS['prota'], boton(0.5, 0.333), direccion=(-0.45, 0.35, 0.82), giro=180, largo=2.3, contorno=contorno)
+else:
+    dd = dedo3d(boton(0.5, 0.333))
 key(dd, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(dd, 'scale', F('Síguenos') - 4, Vector((1, 1, 1)), 'CONSTANT')
 key(dd, 'location', fs - 6, Vector(boton(0.5, 0.333)) + Vector((0.45, -0.4, -0.7)))   # llega por el eje del brazo
 key(dd, 'location', fs, Vector(boton(0.5, 0.333)), 'BACK', 'EASE_OUT'); key(dd, 'location', fs + 6, Vector(boton(0.5, 0.333)) + Vector((0, -0.35, 0)))
