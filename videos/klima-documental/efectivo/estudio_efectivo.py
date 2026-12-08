@@ -428,8 +428,8 @@ prohibido((X, -1.4, 0.95), F({'p': 'efectivo', 'v': 2}), 0.85); snd(F({'p': 'efe
 X = 4 * ESC; barrido(L[5]); escenas.append((4, L[5], L[7] - 1))
 suelo(X, '#7a6fd0', ('#857adb', 'rayas', 1.0))
 pared(X, '#d9d3ff', patron=('#e4dfff', 'rayas', 1.2))
-caja('cuadro-ley', (2.2, 0.1, 1.0), (X - 3.6, 5.0, SUELO + 5.6), '#25214a', radio=0.02, tinta=0.02)
-caja('cuadro-ley-l', (1.9, 0.05, 0.75), (X - 3.6, 4.93, SUELO + 5.6), '#ffd23f', radio=0, tinta=0)
+caja('cuadro-ley', (2.2, 0.1, 1.0), (X - 3.05, 5.0, SUELO + 5.6), '#25214a', radio=0.02, tinta=0.02)
+caja('cuadro-ley-l', (1.9, 0.05, 0.75), (X - 3.05, 4.93, SUELO + 5.6), '#ffd23f', radio=0, tinta=0)
 modelo('metal_office_desk', (X, 2.4, SUELO), alto=2.0, giro=0)
 modelo('desk_lamp_arm_01', (X - 1.7, 2.5, SUELO + 2.0), alto=1.5, giro=-35)
 for i, (c, g) in enumerate((('#5cc8ff', 4), ('#ff7eb3', -6), ('#ffd23f', 9))):   # un montón de carpetas, dentro de la mesa
@@ -438,7 +438,7 @@ modelo('drawer_cabinet', (X + 4.6, 3.6, SUELO), alto=3.2, giro=-10)
 modelo('potted_plant_02', (X - 5.0, 3.2, SUELO), alto=1.9)
 reloj((X + 3.2, 4.86, SUELO + 5.3), 0.75)   # apartado: «25 %» y «-375 €» van a su altura
 estanteria((X - 3.4, 4.8, SUELO + 3.2), 3.0); estanteria((X - 3.4, 4.8, SUELO + 4.6), 3.0)
-hijo(texto3d('LEY 7/2012', (X - 3.6, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
+hijo(texto3d('LEY 7/2012', (X - 3.05, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
 plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
 plano(cam, mira, F('cualquiera'), L[7] - W, X, (0, -8.0, 0.4), (0, -10.2, 0.6), (0, 1.5, -0.1), (0, 0, 0.3))
 ha, lupa = inspector(X, 4.0, [(L[5], 'hacienda-lupa-senala'), (F('cobrárselos'), 'hacienda-lupa-ojo')], 'abajo')   # detrás de la mesa, no dentro
