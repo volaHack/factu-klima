@@ -32,6 +32,58 @@ if HM.disponible():
         if isinstance(m, HM.Humano): return HM.en_la_mano_h(obj, m, lado, off, giro, f)
         return _en_la_mano(obj, m, lado, off, giro, f)
 
+    # ── personas que cogen cosas de verdad ──────────────────────────────────────────────────────────────────────────
+    # Las poses con objeto se calculan para cada persona: el objeto se apoya en la palma, los dedos se cierran hasta
+    # tocarlo (HM.Humano.agarra) y la muñeca se coloca para que la pieza quede donde la escena la necesita
+    # (resuelve_pose). La mano que sujeta algo no hace otros gestos: los hace la otra.
+    POSE = HM.Humano.POSES
+    NEUTRO = ((0.026, -0.021, -0.262), (0.3, 0.6, -0.4), 0.35)
+    ENFADA = ((0.026, 0.029, -0.219), (1, 0.6, 0.3), 0.9)
+    SORPRESA = ((0.071, -0.121, 0.011), (0.8, 0.4, -1), 0.0)
+    MUESTRA = ((-0.029, -0.231, -0.029), (0.6, 0.4, -1), 0.55)
+    CELEBRA = ((0.051, -0.021, 0.271), (1, 0.2, -0.3), 1.0)
+    SENALA = POSE['senala']['L']
+    PULGAR = dict(m=(-0.02, -0.17, -0.08), codo=(0.5, 0.4, -1), cierre=1.0, pulgar=0.0, dedos=(-0.2, -1, 0.1), palma=(-1, 0, 0.1))
+    POSE['senala_d'] = dict(L=NEUTRO, R=SENALA, cara='sonrisa', cejas='normal')     # señala con la otra mano
+
+    def persona(quien, x, y=0.6, alto=4.3):
+        h = HM.Humano(quien, HM.FICHAS[quien], x, y, alto=alto, suelo=SUELO, contorno=contorno,
+                      logo=_ICONO if HM.FICHAS[quien].get('logo') else None)
+        h.mallas.append(sombra_suelo(x, y, 0.22 * alto, 0.12 * alto, padre=h.raiz))
+        return h
+
+    def actua(h, poses, entra='abajo', f_entra=None):
+        for k, (fr, p) in enumerate(poses):
+            h.pose(fr if k else 1, p, dur=8 if k else 1)
+        h.entra(f_entra if f_entra is not None else poses[0][0], entra)
+        return h
+
+    def ojo(h, signo):
+        o = h.proxies['ojos'][0]
+        q = [v.co for v in o.data.vertices if (v.co.x > 0) == (signo > 0)]
+        return sum(q, Vector()) / len(q)
+
+    def en_mundo_a_brazo(h, p, f=1):
+        s.frame_set(f); bpy.context.view_layer.update()
+        return h.arm.matrix_world.inverted() @ Vector(p)
+
+    def objeto_en_pose(h, nombre, lado, A):
+        """Dónde queda (mundo) un objeto cogido con A cuando h está en la pose `nombre` (sin claves)."""
+        L = 'L' if lado > 0 else 'R'
+        Q = h.calcula_pose(nombre)
+        for n, q in Q.items(): h._hueso(n).rotation_quaternion = q
+        bpy.context.view_layer.update()
+        M = h.arm.matrix_world @ h.arm.pose.bones[f'wrist.{L}'].matrix @ h.arm.data.bones[f'wrist.{L}'].matrix_local.inverted() @ A['M']
+        h._pose_en_reposo()
+        return M
+
+    def aparece_en(obj, f, desde=True):
+        """Visible desde f (desde=True) o hasta f (desde=False), de golpe: para pasar un objeto de mano en mano."""
+        if desde:
+            key(obj, 'scale', 1, Vector((0.001,) * 3), 'CONSTANT'); key(obj, 'scale', f, Vector((1, 1, 1)), 'CONSTANT')
+        else:
+            key(obj, 'scale', f, Vector((1, 1, 1)), 'CONSTANT'); key(obj, 'scale', f + 1, Vector((0.001,) * 3), 'CONSTANT')
+
 PROY = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MUESTRAS = int(args[args.index('--muestras') + 1]) if '--muestras' in args else 6
@@ -262,22 +314,50 @@ def bano(X, pared_c='#ffe3cf', suelo_c='#3f7fc9'):
 # ═══ 0 · GANCHO: el abanico de billetes cambia de mano… y la multa cae sobre los dos ═══════════════════════════════
 X = 0; escenas.append((0, 1, L[2] - 1))
 bano(X)
-plano(cam, mira, 1, 34, X, (-0.9, -5.0, -0.5), (-0.7, -5.4, -0.4), (-0.7, 0, -0.75), (-0.6, 0, -0.65))
-plano(cam, mira, 34, F('multa') + 2, X, (-0.7, -5.4, -0.4), (0.0, -9.7, 0.5), (-0.6, 0, -0.65), (0, 0, 0.35))
+plano(cam, mira, 1, 34, X, (-0.3, -5.0, -0.45), (-0.1, -5.4, -0.35), (-0.05, 0, -0.7), (0.0, 0, -0.6))
+plano(cam, mira, 34, F('multa') + 2, X, (-0.1, -5.4, -0.35), (0.0, -9.7, 0.5), (0.0, 0, -0.6), (0, 0, 0.35))
 plano(cam, mira, F('multa') + 2, L[2] - W, X, (0.0, -9.7, 0.5), (0.0, -9.9, 0.5), (0, 0, 0.35), (0, 0, 0.35))
-pr = muneco('prota', [(1, 'senala'), (F('multa'), 'sorpresa'), (F('dos'), 'agobio')], X - 1.7, alto=4.1, entra='quieto')
-fo = muneco('fontanero', [(1, 'hola'), (F('multa'), 'sorpresa')], X + 1.8, alto=4.2, entra='quieto')
-pr.mira(1, 18); fo.mira(1, -18)
-ab, hojas = abanico((0, 0, 0), [B50, B100], n=7, ancho=1.0, apertura=8)
-en_la_mano(ab, pr, lado=1, off=(0.15, -0.12, 0.05), giro=(0, 0, 0), f=20)
-for k, h in enumerate(hojas):          # el abanico se abre en el primer segundo: la acción empieza en el fotograma 1
-    a = h.rotation_euler.y
-    key(h, 'rotation_euler', 1, Vector((0, a * 0.3, 0)), 'BACK', 'EASE_OUT'); key(h, 'rotation_euler', 14 + k, Vector((0, a * 9, 0)))
+# Marta le tiende el abanico de billetes con el puño cerrado en la esquina; el fontanero alarga la mano, lo coge justo
+# encima de su puño y se lo queda (en el fotograma del cambio los dos agarres están en el mismo sitio: no salta).
+pr = persona('prota', X - 1.0, alto=4.1); fo = persona('fontanero', X + 1.1, alto=4.2)
+pr.mira(1, 22); fo.mira(1, -22)
+FH = F('billetes')
+def abanico_de_billetes(abre):
+    ab, hojas = abanico((0, 0, 0), [B50, B100], n=7, ancho=0.6, apertura=8)
+    for k, h in enumerate(hojas):
+        a = h.rotation_euler.y
+        if abre:          # se abre en el primer segundo: la acción empieza en el fotograma 1
+            key(h, 'rotation_euler', 1, Vector((0, a * 0.3, 0)), 'BACK', 'EASE_OUT'); key(h, 'rotation_euler', 14 + k, Vector((0, a * 9, 0)))
+        else:
+            h.rotation_euler.y = a * 9
+    return ab
+ab1 = abanico_de_billetes(True); ab2 = abanico_de_billetes(False)
+s.frame_set(1); bpy.context.view_layer.update()
+_V, _ = HM._malla_local(ab2); _c = sum(_V, Vector()) / len(_V)
+EJE_AB = Vector((_c.x, 0, _c.z)).normalized(); FR_AB = Vector((-EJE_AB.z, 0, EJE_AB.x))
+AG_M = dict(punto=EJE_AB * 0.03, eje=EJE_AB, frente=FR_AB, oblicuo=10)
+AG_F = dict(punto=EJE_AB * 0.15, eje=EJE_AB, frente=FR_AB, oblicuo=10)
+A_m = pr.prepara_agarre(ab1, lado=1, **AG_M); A_f = fo.prepara_agarre(ab2, lado=-1, **AG_F)
+POSE['prota-ofrece'] = dict(L=dict(m=(0.19, -0.34, -0.23), codo=(0.3, 0.5, -1), cierre=0.9, dedos=(0.35, -1, 0.25), palma=(-1, 0.1, 0)),
+                         R=NEUTRO, cara='sonrisa', cejas='arriba')
+pr.resuelve_pose('prota-ofrece', 1, A_m, AG_M['punto'], en_mundo_a_brazo(pr, (X - 0.02, -0.02, SUELO + 0.64 * 4.1)))
+_M = objeto_en_pose(pr, 'prota-ofrece', 1, A_m)
+_d, _p, _w = fo.mano_para(-1, fo.arm.matrix_world.inverted() @ _M, A_f)
+POSE['fontanero-coge'] = dict(L=NEUTRO, R=dict(m=_w, codo=(0.3, 0.6, -1), cierre=0.9, dedos=_d, palma=_p), cara='grande', cejas='arriba')
+_hom = fo.arm.data.bones['upperarm01.R'].head_local
+POSE['fontanero-guarda'] = dict(L=NEUTRO, R=dict(m=(0.0, -0.15, -0.1), codo=(0.5, 0.4, -1), cierre=0.9, dedos=(-0.25, -1, 0.3), palma=(-1, 0, 0)),
+                             cara='grande', cejas='arriba')
+fo.resuelve_pose('fontanero-guarda', -1, A_f, AG_F['punto'], _hom + Vector((-0.06, -0.17, -0.12)) * 4.2)
+POSE['fontanero-sorpresa'] = dict(L=SORPRESA, R=POSE['fontanero-guarda']['R'], cara='abierta', cejas='arriba')
+actua(pr, [(1, 'prota-ofrece'), (FH + 2, 'neutro'), (F('multa'), 'sorpresa'), (F('dos'), 'agobio')], entra='quieto')
+actua(fo, [(1, 'hola'), (FH - 16, 'fontanero-coge'), (FH + 4, 'fontanero-guarda'), (F('multa'), 'fontanero-sorpresa')], entra='quieto')
+pr.agarra(ab1, lado=1, f=1, hasta=FH, A=A_m); fo.agarra(ab2, lado=-1, f=FH, A=A_f)
+aparece_en(ab1, FH, desde=False); aparece_en(ab2, FH + 1)
 snd(2, 'monedas', 0.3)
-cifra('1.500 €', (X - 0.2, -1.3, -1.75), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
-vuelan_billetes((X - 0.9, -0.8, -0.6), (X + 1.4, -0.8, -0.4), F('billetes'), n=6, arco=0.9); snd(F('billetes'), 'monedas2', 0.3)
+cifra('1.500 €', (X, -1.3, 0.25), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+snd(FH, 'monedas2', 0.3)
 m = cifra('MULTA', (X, -1.8, 2.55), 1.0, '#ff4d5e', F('multa'), lado='#8f1f2f'); temblor(cam, F('multa'), 0.16); snd(F('multa'), 'golpe', 0.55)
-alerta3d((X - 1.7, -0.8, 1.55), F('dos')); alerta3d((X + 1.85, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)
+alerta3d((X - 1.0, -0.8, 1.55), F('dos')); alerta3d((X + 1.1, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)
 destellos(X, 1, F('multa'), n=5)
 
 # ═══ 1 · Marta tenía una fuga ═══════════════════════════════════════════════════════════════════════════════════════
@@ -294,10 +374,20 @@ alerta3d((X + TUBO_DX, 3.9, SUELO + 3.4), F('fuga')); snd(F('fuga'), 'pop', 0.35
 X = 2 * ESC; barrido(L[3]); escenas.append((2, L[3], L[4] - 1))
 bano(X)
 plano(cam, mira, L[3], L[4] - W, X, (1.4, -8.8, 0.6), (-0.2, -9.4, 0.5), (0.6, 0, 0.3), (0, 0, 0.35))
-fo = muneco('fontanero', [(L[3], 'piensa'), (F('efectivo'), 'senala'), (F('barato'), 'hola')], X + 1.6, alto=4.2, entra='der')
+# el fontanero levanta la llave grifa (la ha arreglado) en la mano que da a Marta; con la otra explica y hace «👍»
+fo = persona('fontanero', X + 1.6, alto=4.2)
+ll, AG_L, PT_L = HM.objeto_llave(1.0)
+A_l = fo.prepara_agarre(ll, lado=-1, **AG_L)
+_hom = fo.arm.data.bones['upperarm01.R'].head_local
+POSE['fontanero-llave'] = dict(L=NEUTRO, R=dict(m=(0.0516, -0.0536, -0.0119), codo=(0.6, 0.3, -1), cierre=0.9, dedos=(-0.1, -1, 0.4), palma=(-1, 0, 0)),
+                            cara='sonrisa', cejas='arriba')
+fo.resuelve_pose('fontanero-llave', -1, A_l, PT_L['cabeza'], _hom + Vector((-0.01, -0.07, 0.13)) * 4.2)
+POSE['fontanero-llave-explica'] = dict(L=MUESTRA, R=POSE['fontanero-llave']['R'], cara='sonrisa', cejas='arriba')
+POSE['fontanero-llave-pulgar'] = dict(L=PULGAR, R=POSE['fontanero-llave']['R'], cara='grande', cejas='arriba')
+actua(fo, [(L[3], 'fontanero-llave'), (F('efectivo'), 'fontanero-llave-explica'), (F('barato'), 'fontanero-llave-pulgar')], entra='der')
+fo.agarra(ll, lado=-1, f=L[3], A=A_l)
 pr = muneco('prota', [(L[3], 'neutro'), (F('barato'), 'piensa')], X - 1.8, alto=4.1, entra='pop')
 fo.mira(F('efectivo'), -18); pr.mira(L[3] + 2, 16)
-ll = en_la_mano(modelo('pipe_wrench', (0, 0, 0), alto=1.1, giro=90, sombra=False), fo, lado=1, off=(0.0, -0.12, -0.45), f=L[3] + 10)
 modelo('metal_toolbox', (X + 3.8, 0.4, SUELO), alto=1.0, giro=-25); snd(L[3] + 6, 'metal', 0.3)
 modelo('tongue_groove_pliers', (X + 3.0, -0.9, SUELO), ancho=0.9, giro=40)
 modelo('measuring_tape_01', (X + 4.4, -1.0, SUELO), alto=0.45, giro=-30)
@@ -310,9 +400,24 @@ cifra('¿MÁS BARATO?', (X, -1.7, 2.45), 0.48, '#ffd23f', F('barato'), lado='#9a
 X = 3 * ESC; barrido(L[4]); escenas.append((3, L[4], L[5] - 1))
 set_hacienda(X)
 plano(cam, mira, L[4], L[5] - W, X, (0, -9.4, -1.2), (0, -10.6, 1.0), (0, 0, -0.3), (0, 2, 0.9))
-ha = muneco('hacienda', [(L[4], 'enfada'), (F('1.000'), 'senala')], X - 1.8, alto=4.3, entra='pop')
+# el inspector mira por la lupa (cristal delante del ojo derecho, el puño cerrado en el mango) y, en «1.000 €»,
+# la baja junto a la cara y señala la cifra con la otra mano
+def inspector(x, y, poses, entra, f_entra=None):
+    ha = persona('hacienda', x, y=y, alto=4.3)
+    lupa, ag, pt = HM.objeto_lupa(0.65)
+    A_u = ha.prepara_agarre(lupa, lado=-1, **ag)
+    hom = ha.arm.data.bones['upperarm01.R'].head_local
+    POSE['hacienda-lupa-ojo'] = dict(L=ENFADA, R=dict(m=(-0.0363, -0.1157, 0.0546), codo=(0.4, 0.4, -1), cierre=0.9, dedos=(-0.15, -1, 0.35),
+                                                    palma=(-1, 0, 0)), cara='o', cejas='duda')
+    ha.resuelve_pose('hacienda-lupa-ojo', -1, A_u, pt['lente'], ojo(ha, -1) + Vector((0, -0.075, 0.005)) * 4.3)
+    POSE['hacienda-lupa-senala'] = dict(L=SENALA, R=dict(m=(0.0524, -0.0644, 0.0642), codo=(0.5, 0.4, -1), cierre=0.9, dedos=(0.1, -1, 0.5),
+                                                       palma=(-1, 0.2, 0)), cara='triste', cejas='enfado')
+    ha.resuelve_pose('hacienda-lupa-senala', -1, A_u, pt['lente'], hom + Vector((-0.02, -0.09, 0.16)) * 4.3)
+    actua(ha, poses, entra=entra, f_entra=f_entra)
+    ha.agarra(lupa, lado=-1, f=poses[0][0], A=A_u)
+    return ha, lupa
+ha, lupa = inspector(X - 1.8, 0.6, [(L[4], 'hacienda-lupa-ojo'), (F('1.000'), 'hacienda-lupa-senala')], 'pop')
 fo = muneco('fontanero', [(F('autónomo'), 'sorpresa')], X + 1.9, alto=4.2, entra='der', f_entra=F('autónomo')); fo.mira(F('autónomo'), -16)
-lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=F('1.000') + 8)
 er = cifra('ERROR', (X, -1.7, 1.85), 0.85, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
 for fz, z in ((L[4], 1.85), (L[4] + 21, 1.87), (L[4] + 36, 2.02), (L[4] + 51, 2.29), (F('1.000') - 2, 2.6)):   # sube con la cámara: quieto en pantalla, entre el titular y el cartel
     key(er, 'location', fz, Vector((X, -1.7, z)))
@@ -336,8 +441,7 @@ estanteria((X - 3.4, 4.8, SUELO + 3.2), 3.0); estanteria((X - 3.4, 4.8, SUELO + 
 hijo(texto3d('LEY 7/2012', (X - 3.6, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0.02, tinta=0), vacio((X, 0, 0)))
 plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
 plano(cam, mira, F('cualquiera'), L[7] - W, X, (0, -8.0, 0.4), (0, -10.2, 0.6), (0, 1.5, -0.1), (0, 0, 0.3))
-ha = muneco('hacienda', [(L[5], 'senala'), (F('cobrárselos'), 'piensa')], X, y=4.0, alto=4.3, entra='abajo')   # detrás de la mesa, no dentro
-lupa = en_la_mano(modelo('magnifying_glass_01', (0, 0, 0), alto=1.2, sombra=False), ha, lado=1, off=(0.05, -0.22, -0.05), f=L[5] + 10)
+ha, lupa = inspector(X, 4.0, [(L[5], 'hacienda-lupa-senala'), (F('cobrárselos'), 'hacienda-lupa-ojo')], 'abajo')   # detrás de la mesa, no dentro
 pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='izq', f_entra=F('cualquiera'))
 fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
 ha.mira(F('cualquiera'), 22); ha.mira(F({'p': 'dos', 'v': 3}), -22)
@@ -374,7 +478,7 @@ X = 6 * ESC; barrido(L[9]); escenas.append((6, L[9], L[10] - 1))
 set_rayos(X, L[9], L[10]); snd(L[9], 'brillo', 0.35)
 plano(cam, mira, L[9], L[10] - W, X, (-2.4, -8.6, 0.8), (2.4, -8.2, 1.0), (0, -1, 0.7), (0, -1, 0.9))
 pr = muneco('prota', [(L[9], 'sorpresa')], X - 1.9, alto=4.1, entra='pop')
-ase = muneco('asesora', [(L[9], 'senala')], X + 1.9, alto=4.0, entra='der'); ase.mira(L[9] + 4, -14)
+ase = muneco('asesora', [(L[9], 'senala_d')], X + 1.9, alto=4.0, entra='der'); ase.mira(L[9] + 4, -14)   # señala el móvil con la mano de dentro
 mv = movil_pro((X, -1.4, 1.1), 2.2, [(L[9], PZ('pantalla-pago.png'))]); crece(mv, F('elegir'), 12, 1.0); flota(mv, 0.05, 50); sin_sombra(mv)
 snd(F('elegir'), 'pop', 0.35)
 destellos(X, L[9], L[10], n=10)
@@ -446,9 +550,19 @@ caja('mueble-tv', (2.6, 1.0, 1.4), (X - 3.0, 3.7, SUELO + 0.7), '#ffd234', radio
 reloj((X - 3.3, 4.86, SUELO + 5.4), 0.7, hora=7, minuto=25)   # sobre la tele, no detrás de la cabeza
 cuadro((X + 3.2, 4.92, SUELO + 5.0), 1.6, 1.2, '#5cc8ff', ('#ffd23f', '#ff7eb3'))
 plano(cam, mira, L[13], L[14] - W, X, (-1.6, -9.2, 0.15), (1.0, -9.0, 0.15), (0.4, -1.0, 0.45), (0.5, -1.0, 0.5))   # sin contrapicado: se veía el borde de la pared
-pr = muneco('prota', [(L[13], 'hola'), (F('factura', 0.0) if False else F({'p': 'factura', 'v': 3}), 'celebra')], X - 0.6, y=0.2, alto=4.2, entra='abajo')
-mv = movil_pro((0, 0, 0), 1.0, [(L[13], PZ('pantalla-pago.png')), (F('móvil'), PZ('pantalla-pagado.png'))], color='#ff7eb3')
-en_la_mano(mv, pr, lado=1, off=(0.1, -0.25, 0.25), f=L[14] - 2); sin_sombra(mv)
+# Marta enseña el móvil (cogido por abajo, la pantalla hacia la cámara: «pagar» → «pagado») y celebra con la otra mano
+pr = persona('prota', X - 0.6, y=0.2, alto=4.2)
+_A0 = 0.75
+mv = movil_pro((0, 0, 0), _A0, [(L[13], PZ('pantalla-pago.png')), (F('móvil'), PZ('pantalla-pagado.png'))], color='#ff7eb3'); sin_sombra(mv)
+AG_V = dict(punto=(0, 0, -0.3 * _A0), eje=(0, 0, 1), frente=(1, 0, 0), oblicuo=0)
+A_v = pr.prepara_agarre(mv, lado=1, **AG_V)
+_hom = pr.arm.data.bones['upperarm01.L'].head_local
+POSE['prota-movil'] = dict(L=dict(m=(-0.02, -0.15, -0.05), codo=(0.5, 0.4, -1), cierre=0.9, dedos=(-0.25, -1, 0.15), palma=(-1, 0, 0)), R=NEUTRO,
+                        cara='sonrisa', cejas='arriba')
+pr.resuelve_pose('prota-movil', 1, A_v, (0, 0, 0), _hom + Vector((-0.06, -0.17, -0.03)) * 4.2)
+POSE['prota-movil-celebra'] = dict(L=POSE['prota-movil']['L'], R=CELEBRA, cara='grande', cejas='arriba')
+actua(pr, [(L[13], 'prota-movil'), (F({'p': 'factura', 'v': 3}), 'prota-movil-celebra')], entra='abajo')
+pr.agarra(mv, lado=1, f=L[13], A=A_v)
 fo = muneco('fontanero', [(F('móvil'), 'hola')], X + 2.1, y=0.6, alto=4.2, entra='der', f_entra=F('móvil')); fo.saluda(F('móvil') + 4, L[14])
 snd(F('móvil'), 'clic', 0.45); snd(F('móvil') + 3, 'brillo', 0.35)
 cifra('PAGADO', (X, -1.9, 2.4), 1.0, '#3ee08a', F({'p': 'factura', 'v': 3}), lado='#1f8f55'); snd(F({'p': 'factura', 'v': 3}), 'cifra', 0.4)

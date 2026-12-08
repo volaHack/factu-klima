@@ -686,7 +686,8 @@ class Humano:
         'agobio':   dict(L=((-0.029, -0.031, 0.176), (1, -0.6, 0.1), 0.25), R=((-0.029, -0.031, 0.176), (1, -0.6, 0.1), 0.25), cara='triste', cejas='preocupa'),
         'sorpresa': dict(L=((0.071, -0.121, 0.011), (0.8, 0.4, -1), 0.0), R=((0.071, -0.121, 0.011), (0.8, 0.4, -1), 0.0), cara='abierta', cejas='arriba'),
         'piensa':   dict(L=((-0.084, -0.112, 0.036), (0.3, -0.2, -1), 0.75, 0.6), R=((0.026, -0.021, -0.262), (0.3, 0.6, -0.4), 0.35), cara='o', cejas='duda'),
-        'senala':   dict(L=((0.171, -0.231, 0.041), (0.2, 0.6, -1), 0.9, 0.0), R=((0.026, -0.021, -0.262), (0.3, 0.6, -0.4), 0.35), cara='sonrisa', cejas='normal'),
+        'senala':   dict(L=dict(m=(0.11, -0.2, 0.12), codo=(0.4, 0.5, -1), cierre=0.95, indice=0.0, pulgar=0.7, dedos=(0.5, -0.55, 0.65), palma=(0.3, 0.4, -1)),
+                         R=((0.026, -0.021, -0.262), (0.3, 0.6, -0.4), 0.35), cara='sonrisa', cejas='normal'),
         'celebra':  dict(L=((0.051, -0.021, 0.271), (1, 0.2, -0.3), 1.0), R=((0.051, -0.021, 0.271), (1, 0.2, -0.3), 1.0), cara='grande', cejas='arriba'),
         'enfada':   dict(L=((0.026, 0.029, -0.219), (1, 0.6, 0.3), 0.9), R=((0.026, 0.029, -0.219), (1, 0.6, 0.3), 0.9), cara='triste', cejas='enfado'),
         'muestra':  dict(L=((-0.029, -0.231, -0.029), (0.6, 0.4, -1), 0.55), R=((0.026, -0.021, -0.262), (0.3, 0.6, -0.4), 0.35), cara='sonrisa', cejas='arriba'),
@@ -952,8 +953,10 @@ class Humano:
             for i in range(4):
                 c = ac.fcurves.find(f'pose.bones["{n}"].rotation_quaternion', index=i)
                 if not c: continue
-                for kp in [k for k in c.keyframe_points if f0 - trans < k.co.x < ((f1 + trans) if f1 else 1e9)]:
-                    c.keyframe_points.remove(kp)
+                hi = (f1 + trans) if f1 else 1e9
+                for i in reversed([i for i, k in enumerate(c.keyframe_points) if f0 - trans < k.co.x < hi]):
+                    c.keyframe_points.remove(c.keyframe_points[i], fast=True)
+                c.update()
             if f0 - trans >= 1:
                 pb.rotation_quaternion = antes; pb.keyframe_insert('rotation_quaternion', frame=f0 - trans)
             pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=max(1, f0))
@@ -962,14 +965,14 @@ class Humano:
                 pb.rotation_quaternion = despues; pb.keyframe_insert('rotation_quaternion', frame=f1 + trans)
 
     def agarra(s, obj, lado=1, f=1, hasta=None, punto=(0, 0, 0), eje=(0, 0, 1), frente=(0, 1, 0), oblicuo=20.0, giro=0.0,
-               dx=0.0, dy=0.0, radio=None, dedos=(1, 2, 3, 4, 5), limites=None, holgura=0.0, cierre_libre=None):
+               dx=0.0, dy=0.0, radio=None, dedos=(1, 2, 3, 4, 5), limites=None, holgura=0.0, cierre_libre=None, A=None):
         """Pone obj en la mano (lado>0: su izquierda = derecha de pantalla) cogido de verdad, desde el fotograma f
         (hasta `hasta`, si lo suelta). Ejes en coordenadas locales de obj:
           punto  → el sitio por donde se coge (centro del mango)       · eje → a lo largo del mango, hacia la cabeza
           frente → la cara del objeto que se apoya en la palma         · oblicuo → grados que cruza el mango en diagonal
           giro   → vuelta del objeto alrededor del mango                · dx, dy → desplazar en la mano (X índice, Y dedos)
         cierre_libre: {dedo: cierre 0..1} para dedos que no tocan el objeto (p. ej. el meñique fuera)."""
-        A = s.prepara_agarre(obj, lado, punto, eje, frente, oblicuo, giro, dx, dy, radio, dedos, limites, holgura, cierre_libre)
+        if A is None: A = s.prepara_agarre(obj, lado, punto, eje, frente, oblicuo, giro, dx, dy, radio, dedos, limites, holgura, cierre_libre)
         L, M, rot = A['L'], A['M'], A['rot']
         s._fija_dedos(L, rot, f, hasta)
         # colocar: con la muñeca como esté en el fotograma f, y colgado del hueso
@@ -985,6 +988,41 @@ class Humano:
         if not hasattr(s, 'agarres'): s.agarres = []
         s.agarres.append(dict(obj=obj, lado=L, f=f, hasta=hasta, rot=rot))
         return obj
+
+    def resuelve_pose(s, nombre, lado, A, punto_obj, objetivo, its=5):
+        """Corrige la muñeca del brazo `lado` en la pose `nombre` para que el punto `punto_obj` (coordenadas de obj)
+        del objeto cogido con el agarre A caiga en `objetivo` (espacio del esqueleto). Devuelve el error final."""
+        L = 'L' if lado > 0 else 'R'; sx = 1 if L == 'L' else -1
+        spec = s.POSES[nombre][L] = dict(_spec(s.POSES[nombre][L]))
+        e = Vector()
+        for _ in range(its):
+            s._cache_pose.pop((s.quien, nombre), None)
+            Q = s.calcula_pose(nombre)
+            for n, q in Q.items(): s._hueso(n).rotation_quaternion = q
+            bpy.context.view_layer.update()
+            Mw = s.arm.pose.bones[f'wrist.{L}'].matrix
+            p = Mw @ s.arm.data.bones[f'wrist.{L}'].matrix_local.inverted() @ A['M'] @ Vector(punto_obj)
+            e = Vector(objetivo) - p
+            m = list(spec['m']); m[0] += sx * e.x / s.alto; m[1] += e.y / s.alto; m[2] += e.z / s.alto
+            spec['m'] = tuple(m)
+            s._pose_en_reposo()
+            if e.length < 1e-4: break
+        s._cache_pose.pop((s.quien, nombre), None)
+        return e.length
+
+    def mano_para(s, lado, M_obj, A):
+        """(dedos, palma, muñeca) — en el espacio del cuerpo, x hacia fuera, como en POSES — para que esta mano coja con
+        el agarre A un objeto colocado en M_obj (espacio del esqueleto). Sirve para pasarse un objeto de una mano a
+        otra sin que salte: se calcula la mano que lo recibe justo donde está."""
+        L = 'L' if lado > 0 else 'R'; sx = 1 if L == 'L' else -1
+        Bw = s.arm.data.bones[f'wrist.{L}'].matrix_local
+        Wa = M_obj @ A['M'].inverted() @ Bw
+        C, X, Y, Z = s.marco_mano(L)
+        R = Wa.to_3x3() @ Bw.to_3x3().inverted()
+        Yn = R @ Y; Zn = R @ Z
+        hombro = s.arm.data.bones[f'upperarm01.{L}'].head_local
+        w = (Wa.translation - hombro) / s.alto
+        return (sx * Yn.x, Yn.y, Yn.z), (sx * Zn.x, Zn.y, Zn.z), (sx * w.x, w.y, w.z)
 
     def prepara_agarre(s, obj, lado=1, punto=(0, 0, 0), eje=(0, 0, 1), frente=(0, 1, 0), oblicuo=20.0, giro=0.0, dx=0.0, dy=0.0,
                        radio=None, dedos=(1, 2, 3, 4, 5), limites=None, holgura=0.0, cierre_libre=None):
