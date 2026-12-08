@@ -561,12 +561,12 @@ POSE['prota-movil'] = dict(L=dict(m=(-0.02, -0.15, -0.05), codo=(0.5, 0.4, -1), 
                         cara='sonrisa', cejas='arriba')
 pr.resuelve_pose('prota-movil', 1, A_v, (0, 0, 0), _hom + Vector((-0.06, -0.17, -0.03)) * 4.2)
 POSE['prota-movil-celebra'] = dict(L=POSE['prota-movil']['L'], R=CELEBRA, cara='grande', cejas='arriba')
-actua(pr, [(L[13], 'prota-movil'), (F({'p': 'factura', 'v': 3}), 'prota-movil-celebra')], entra='abajo')
+actua(pr, [(L[13], 'prota-movil'), (F({'p': 'factura', 'v': 2}), 'prota-movil-celebra')], entra='abajo')
 pr.agarra(mv, lado=1, f=L[13], A=A_v)
 fo = muneco('fontanero', [(F('móvil'), 'hola')], X + 2.1, y=0.6, alto=4.2, entra='der', f_entra=F('móvil')); fo.saluda(F('móvil') + 4, L[14])
 snd(F('móvil'), 'clic', 0.45); snd(F('móvil') + 3, 'brillo', 0.35)
-cifra('PAGADO', (X, -1.9, 2.4), 1.0, '#3ee08a', F({'p': 'factura', 'v': 3}), lado='#1f8f55'); snd(F({'p': 'factura', 'v': 3}), 'cifra', 0.4)
-confeti(X, F({'p': 'factura', 'v': 3}))
+cifra('PAGADO', (X, -1.9, 2.4), 1.0, '#3ee08a', F({'p': 'factura', 'v': 2}), lado='#1f8f55'); snd(F({'p': 'factura', 'v': 2}), 'cifra', 0.4)
+confeti(X, F({'p': 'factura', 'v': 2}))
 
 # ═══ 11 · Con Klima, la factura llega con su enlace de pago. Síguenos ═══════════════════════════════════════════════
 X = 11 * ESC; barrido(L[14]); escenas.append((11, L[14], fin))
