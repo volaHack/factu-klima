@@ -354,7 +354,7 @@ actua(fo, [(1, 'hola'), (FH - 16, 'fontanero-coge'), (FH + 4, 'fontanero-guarda'
 pr.agarra(ab1, lado=1, f=1, hasta=FH, A=A_m); fo.agarra(ab2, lado=-1, f=FH, A=A_f)
 aparece_en(ab1, FH, desde=False); aparece_en(ab2, FH + 1)
 snd(2, 'monedas', 0.3)
-cifra('1.500 €', (X, -1.3, 0.25), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+cifra('1.500 €', (X, -1.3, 1.15), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
 snd(FH, 'monedas2', 0.3)
 m = cifra('MULTA', (X, -1.8, 2.55), 1.0, '#ff4d5e', F('multa'), lado='#8f1f2f'); temblor(cam, F('multa'), 0.16); snd(F('multa'), 'golpe', 0.55)
 alerta3d((X - 1.0, -0.8, 1.55), F('dos')); alerta3d((X + 1.1, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)
