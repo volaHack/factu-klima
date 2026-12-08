@@ -626,6 +626,36 @@ class Humano:
         s._apunta(f'lowerarm01.{lado}', H - E)
         s._apunta(f'lowerarm02.{lado}', H - E)
 
+    def _orienta_mano(s, lado, dedos, palma):
+        """Gira la mano para que los dedos apunten a `dedos` y la palma mire a `palma` (espacio del esqueleto).
+        El giro alrededor del antebrazo (pronación) se reparte entre los dos huesos del antebrazo, como en un brazo de
+        verdad; a la muñeca sólo le queda doblarse (si no, la piel de la muñeca se retorcería como un caramelo)."""
+        C, X, Y, Z = s.marco_mano(lado)
+        B = s.arm.data.bones
+        Rh0 = Matrix((X, Y, Z)).transposed()
+        signo = 1 if X.dot(Y.cross(Z)) > 0 else -1
+        Yt = Vector(dedos).normalized(); Zt = Vector(palma); Zt = (Zt - Yt * Zt.dot(Yt)).normalized(); Xt = Yt.cross(Zt) * signo
+        Rht = Matrix((Xt, Yt, Zt)).transposed()
+        Rw0 = B[f'wrist.{lado}'].matrix_local.to_3x3()
+        Rwt = Rht @ Rh0.inverted() @ Rw0
+        pw = s._hueso(f'wrist.{lado}')
+        D = Rwt @ pw.matrix.to_3x3().inverted()
+        lo2 = s._hueso(f'lowerarm02.{lado}')
+        f = lo2.matrix.col[1].to_3d().normalized()
+        q = D.to_quaternion()
+        qv = Vector((q.x, q.y, q.z)); tw = Quaternion((q.w, *(f * qv.dot(f))))
+        tw = tw.normalized() if tw.magnitude > 1e-6 else Quaternion()
+        t1 = Quaternion().slerp(tw, 0.45)
+        for n, t in ((f'lowerarm01.{lado}', t1), (f'lowerarm02.{lado}', None)):
+            pb = s._hueso(n)
+            if t is None: t = tw @ t1.inverted()
+            M = pb.matrix.copy(); h = M.translation.copy()
+            pb.matrix = Matrix.Translation(h) @ t.to_matrix().to_4x4() @ Matrix.Translation(-h) @ M
+            bpy.context.view_layer.update()
+        h = pw.matrix.translation.copy()
+        pw.matrix = Matrix.Translation(h) @ Rwt.to_4x4()
+        bpy.context.view_layer.update()
+
     def _dedos(s, lado, cierre=0.25, indice=None, pulgar=None):
         """cierre 0 = mano abierta, 1 = puño. indice/pulgar: su propio cierre (señalar, pulgar arriba)."""
         for dedo in range(1, 6):
@@ -684,12 +714,14 @@ class Humano:
         P = s.POSES[nombre]; a = s.alto
         s._pose_en_reposo()
         for lado in ('L', 'R'):
-            spec = P[lado]; off, codo, cierre = spec[:3]; ind = spec[3] if len(spec) > 3 else None
+            sp = _spec(P[lado]); off = sp['m']; codo = sp['codo']
             sx = 1 if lado == 'L' else -1
+            esp = lambda v: Vector((v[0] * sx, v[1], v[2]))
             hombro = s.arm.data.bones[f'upperarm01.{lado}'].head_local
-            mano = hombro + Vector((off[0] * sx, off[1], off[2])) * a
-            s._brazo(lado, mano, Vector((codo[0] * sx, codo[1], codo[2])))
-            s._dedos(lado, cierre, ind)
+            mano = hombro + esp(off) * a
+            s._brazo(lado, mano, esp(codo))
+            if sp.get('dedos'): s._orienta_mano(lado, esp(sp['dedos']), esp(sp['palma']))
+            s._dedos(lado, sp.get('cierre', 0.35), sp.get('indice'), sp.get('pulgar'))
         huesos = [b.name for b in s.arm.pose.bones if any(b.name.startswith(p) for p in ('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal'))]
         r = {n: s._hueso(n).rotation_quaternion.copy() for n in huesos}
         s._pose_en_reposo()
@@ -779,6 +811,241 @@ class Humano:
         """(esqueleto, hueso) de la mano: lado>0 = mano de la derecha de la pantalla (su izquierda)."""
         return s.arm, 'wrist.L' if lado > 0 else 'wrist.R'
 
+    # ── manos que agarran de verdad ──────────────────────────────────────────────────────────────────────────────────
+    # Antes el objeto se dejaba «cerca» de la muñeca y los dedos seguían con el cierre de la pose: flotaba al lado de
+    # la mano, los dedos no lo rodeaban y, si la pose señalaba, el índice salía recto a través del mango.
+    # Ahora: el objeto se apoya en la palma con su mango cruzado como en un puño de verdad, y cada dedo se cierra
+    # falange a falange hasta tocarlo (cuando una falange toca, se quedan quietas ella y las de detrás; las de delante
+    # siguen cerrando: así abraza el mango). Mientras lo sujeta, esa mano no la cambian las poses.
+    #
+    # Marco de la mano (espacio del esqueleto con la mano en reposo; va rígido con el hueso de la muñeca):
+    #   X → hacia el índice (desde el meñique) · Y → hacia los dedos · Z → normal de la palma (hacia donde cierran)
+    def marco_mano(s, lado):
+        B = s.arm.data.bones
+        W = B[f'wrist.{lado}'].head_local
+        K = [B[f'finger{d}-1.{lado}'].head_local for d in (2, 3, 4, 5)]
+        Y = (K[1] - W).normalized()
+        X = K[0] - K[3]; X = (X - Y * X.dot(Y)).normalized()
+        z = B[f'finger3-1.{lado}'].matrix_local.col[2].to_3d()        # +giro en X cierra el dedo hacia su eje Z
+        Z = (z - Y * z.dot(Y) - X * z.dot(X)).normalized()
+        C = W.lerp(sum(K, Vector()) / 4, 0.62)
+        return C, X, Y, Z
+
+    def medidas_mano(s, lado):
+        """(distancia del plano de los huesos a la piel de la palma, {falange: radio}) medidas en la malla."""
+        if not hasattr(s, '_med'): s._med = {}
+        if lado in s._med: return s._med[lado]
+        C, X, Y, Z = s.marco_mano(lado)
+        B = s.arm.data.bones
+        idx = {g.index: g.name for g in s.piel.vertex_groups}
+        meta = {f'metacarpal{i}.{lado}' for i in range(1, 5)}
+        fal = {f'finger{d}-{k}.{lado}' for d in range(1, 6) for k in (1, 2, 3)}
+        palma = []; radios = {n: [] for n in fal}
+        for v in s.piel.data.vertices:
+            pesos = {idx[g.group]: g.weight for g in v.groups if g.group in idx}
+            if sum(w for n, w in pesos.items() if n in meta) > 0.6: palma.append((v.co - C).dot(Z))
+            for n, w in pesos.items():
+                if n in fal and w > 0.6:
+                    b = B[n]; a = b.head_local; d = b.tail_local - a
+                    t = max(0.0, min(1.0, (v.co - a).dot(d) / d.length_squared)); radios[n].append((v.co - (a + d * t)).length)
+        palma = float(np.percentile(palma, 96)) if palma else 0.012 * s.alto
+        r = {n: float(np.median(x)) if x else 0.006 * s.alto for n, x in radios.items()}
+        s._med[lado] = (palma, r)
+        return s._med[lado]
+
+    def _fk_mano(s, lado, rot):
+        """Matrices (espacio del esqueleto, muñeca en reposo) de los huesos de la mano con las rotaciones rot."""
+        B = s.arm.data.bones; out = {}; raiz = f'wrist.{lado}'
+        def m(n):
+            if n in out: return out[n]
+            b = B[n]
+            M = b.matrix_local.copy() if n == raiz else m(b.parent.name) @ b.parent.matrix_local.inverted() @ b.matrix_local
+            q = rot.get(n)
+            if q is not None: M = M @ q.to_matrix().to_4x4()
+            out[n] = M; return M
+        return m
+
+    def _cierra(s, lado, distancia, dedos=(1, 2, 3, 4, 5), limites=None, paso=2.0, holgura=0.0, eje_pulgar=None, centro=None):
+        """Cierra cada dedo hasta tocar (distancia(p) = distancia con signo al objeto). Devuelve {hueso: Quaternion}.
+        eje_pulgar: dirección del mango (espacio del esqueleto, mano en reposo). Si se da, la primera falange del pulgar
+        gira alrededor de un eje paralelo al mango (lo rodea por encima de los dedos, como en un puño de verdad) en vez
+        de doblarse sin más, que lo dejaba tieso a lo largo del mango. centro: un punto del eje del mango.
+        Un dedo que ya roza el objeto con la mano abierta (el pulgar contra el aro de la lupa) no se queda clavado
+        ahí: sólo para cuando se acerca más."""
+        palma, R = s.medidas_mano(lado); B = s.arm.data.bones
+        lim = limites or {1: (40, 55, 65), 2: (88, 100, 75), 3: (90, 100, 75), 4: (90, 100, 75), 5: (90, 100, 75)}
+        rot = {}
+        X = Vector((1, 0, 0))
+        def puntos(m, n):
+            M = m(n); h0 = M.translation; t0 = M @ Vector((0, B[n].length, 0))
+            return [h0.lerp(t0, k / 4) for k in range(5)]
+        for d in dedos:
+            nombres = [f'finger{d}-{k}.{lado}' for k in (1, 2, 3)]
+            ejes = [X, X, X]; L = lim[d]
+            if d == 1 and eje_pulgar is not None:
+                continue                      # el pulgar va al final, cuando ya están cerrados los otros dedos
+            a = [0.0, 0.0, 0.0]; quieto = [False] * 3
+            m0 = s._fk_mano(lado, {}); d0 = [min(distancia(p) for p in puntos(m0, n)) for n in nombres]
+            for _ in range(200):
+                if all(quieto): break
+                prev = list(a)
+                for j in range(3):
+                    if not quieto[j]: a[j] = min(a[j] + paso, L[j])
+                m = s._fk_mano(lado, {n: Quaternion(e, math.radians(x)) for n, e, x in zip(nombres, ejes, a)})
+                toca = -1
+                for j, n in enumerate(nombres):
+                    dj = min(distancia(p) for p in puntos(m, n))
+                    if dj < R[n] + holgura and (d0[j] >= R[n] + holgura or dj < d0[j] - 1e-4): toca = j
+                if toca >= 0:
+                    for j in range(toca + 1):
+                        if not quieto[j]: a[j] = prev[j]
+                        quieto[j] = True
+                for j in range(3):
+                    if a[j] >= L[j]: quieto[j] = True
+            for n, e, x in zip(nombres, ejes, a): rot[n] = Quaternion(e, math.radians(x))
+        if 1 in dedos and eje_pulgar is not None:
+            rot.update(s._pulgar_envuelve(lado, distancia, rot, Vector(eje_pulgar), Vector(centro), holgura))
+        return rot
+
+    def _pulgar_envuelve(s, lado, distancia, rot, u, c0, holgura=0.0):
+        """Pulgar de un puño de verdad: rodea el mango por el lado contrario a los dedos y su yema descansa sobre la
+        falange media del índice (o del corazón), sin atravesar el mango. Búsqueda en rejilla sobre la base del pulgar
+        (doblar y acercar) y el cierre de sus dos falanges."""
+        palma, R = s.medidas_mano(lado); B = s.arm.data.bones
+        n1, n2, n3 = (f'finger1-{k}.{lado}' for k in (1, 2, 3))
+        m = s._fk_mano(lado, rot)
+        def mid(n):
+            M = m(n); return (M.translation + M @ Vector((0, B[n].length, 0))) / 2
+        # dónde debe quedar la yema: encima de la falange media del índice, por fuera (lejos del eje del mango)
+        obj = []
+        for dd in (2, 3):
+            q = mid(f'finger{dd}-2.{lado}'); w = q - c0; rad = (w - u * w.dot(u)).normalized()
+            obj.append(q + rad * (R[f'finger{dd}-2.{lado}'] + R[n3]) * 0.9)
+        meta = 0.65 * obj[0] + 0.35 * obj[1]
+        mejor = None
+        def puntos(mm, n):
+            M = mm(n); h0 = M.translation; t0 = M @ Vector((0, B[n].length, 0))
+            return [h0.lerp(t0, k / 4) for k in range(5)]
+        for fx in range(-20, 61, 5):
+            for fz in range(-50, 51, 5):
+                q1 = Quaternion((1, 0, 0), math.radians(fx)) @ Quaternion((0, 0, 1), math.radians(fz))
+                for f2 in range(0, 56, 5):
+                    f3 = min(65, f2 * 1.2)
+                    r2 = {n1: q1, n2: Quaternion((1, 0, 0), math.radians(f2)), n3: Quaternion((1, 0, 0), math.radians(f3))}
+                    mm = s._fk_mano(lado, {**rot, **r2})
+                    M3 = mm(n3); yema = (M3.translation + M3 @ Vector((0, B[n3].length, 0))) / 2
+                    coste = (yema - meta).length
+                    if mejor is not None and coste >= mejor[0]: continue
+                    pen = min(distancia(p) - R[n] - holgura for n in (n1, n2, n3) for p in puntos(mm, n))
+                    if pen < -0.004 * s.alto: continue
+                    mejor = (coste, r2)
+        return mejor[1] if mejor else {}
+
+    def _fija_dedos(s, lado, rot, f0, f1=None, trans=5):
+        """Las rotaciones rot mandan en esa mano entre f0 y f1 (se cierra en `trans` fotogramas y se abre al soltar)."""
+        if not s.arm.animation_data or not s.arm.animation_data.action:
+            for n in rot: s._hueso(n).keyframe_insert('rotation_quaternion', frame=1)
+        ac = s.arm.animation_data.action
+        for n, q in rot.items():
+            pb = s._hueso(n)
+            antes = s._valor(n, f0 - trans); despues = s._valor(n, f1 + trans) if f1 else None
+            for i in range(4):
+                c = ac.fcurves.find(f'pose.bones["{n}"].rotation_quaternion', index=i)
+                if not c: continue
+                for kp in [k for k in c.keyframe_points if f0 - trans < k.co.x < ((f1 + trans) if f1 else 1e9)]:
+                    c.keyframe_points.remove(kp)
+            if f0 - trans >= 1:
+                pb.rotation_quaternion = antes; pb.keyframe_insert('rotation_quaternion', frame=f0 - trans)
+            pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=max(1, f0))
+            if f1:
+                pb.keyframe_insert('rotation_quaternion', frame=f1)
+                pb.rotation_quaternion = despues; pb.keyframe_insert('rotation_quaternion', frame=f1 + trans)
+
+    def agarra(s, obj, lado=1, f=1, hasta=None, punto=(0, 0, 0), eje=(0, 0, 1), frente=(0, 1, 0), oblicuo=20.0, giro=0.0,
+               dx=0.0, dy=0.0, radio=None, dedos=(1, 2, 3, 4, 5), limites=None, holgura=0.0, cierre_libre=None):
+        """Pone obj en la mano (lado>0: su izquierda = derecha de pantalla) cogido de verdad, desde el fotograma f
+        (hasta `hasta`, si lo suelta). Ejes en coordenadas locales de obj:
+          punto  → el sitio por donde se coge (centro del mango)       · eje → a lo largo del mango, hacia la cabeza
+          frente → la cara del objeto que se apoya en la palma         · oblicuo → grados que cruza el mango en diagonal
+          giro   → vuelta del objeto alrededor del mango                · dx, dy → desplazar en la mano (X índice, Y dedos)
+        cierre_libre: {dedo: cierre 0..1} para dedos que no tocan el objeto (p. ej. el meñique fuera)."""
+        A = s.prepara_agarre(obj, lado, punto, eje, frente, oblicuo, giro, dx, dy, radio, dedos, limites, holgura, cierre_libre)
+        L, M, rot = A['L'], A['M'], A['rot']
+        s._fija_dedos(L, rot, f, hasta)
+        # colocar: con la muñeca como esté en el fotograma f, y colgado del hueso
+        sc = bpy.context.scene; f_ant = sc.frame_current
+        sc.frame_set(f); bpy.context.view_layer.update()
+        wb = f'wrist.{L}'; pb = s.arm.pose.bones[wb]
+        obj.matrix_world = s.arm.matrix_world @ pb.matrix @ s.arm.data.bones[wb].matrix_local.inverted() @ M
+        bpy.context.view_layer.update()
+        mw = obj.matrix_world.copy()
+        obj.parent = s.arm; obj.parent_type = 'BONE'; obj.parent_bone = wb
+        bpy.context.view_layer.update(); obj.matrix_world = mw
+        sc.frame_set(f_ant)
+        if not hasattr(s, 'agarres'): s.agarres = []
+        s.agarres.append(dict(obj=obj, lado=L, f=f, hasta=hasta, rot=rot))
+        return obj
+
+    def prepara_agarre(s, obj, lado=1, punto=(0, 0, 0), eje=(0, 0, 1), frente=(0, 1, 0), oblicuo=20.0, giro=0.0, dx=0.0, dy=0.0,
+                       radio=None, dedos=(1, 2, 3, 4, 5), limites=None, holgura=0.0, cierre_libre=None):
+        """Dónde queda obj en la mano (matriz M: de obj a la mano en reposo) y cómo se cierran los dedos (rot)."""
+        L = 'L' if lado > 0 else 'R'
+        C, X, Y, Z = s.marco_mano(L); palma, R = s.medidas_mano(L)
+        ob = math.radians(oblicuo)
+        u = (X * math.cos(ob) + Y * math.sin(ob)).normalized()
+        Zr = Quaternion(u, math.radians(giro)) @ (Z - u * Z.dot(u)).normalized()
+        Rm = _orienta(eje, frente, u, -Zr)          # «frente» sale de la palma: mira hacia -Z (hacia la mano)
+        # cómo es por dentro: las mallas de obj en sus coordenadas locales
+        Vl, Pl = _malla_local(obj)
+        p0 = Vector(punto); e = Vector(eje).normalized()
+        if radio is None:
+            cerca = [Rm @ (v - p0) for v in Vl if abs((v - p0).dot(e)) < 0.06 * s.alto]
+            radio = max((-w.dot(Z) for w in cerca), default=0.02 * s.alto)
+        destino = C + Z * (palma + radio) + X * dx + Y * dy
+        M = Matrix.Translation(destino - Rm @ p0) @ Rm.to_4x4()
+        from mathutils.bvhtree import BVHTree
+        bvh = BVHTree.FromPolygons([M @ v for v in Vl], Pl)
+        def distancia(p):
+            loc, nor, i, dist = bvh.find_nearest(p)
+            if loc is None: return 1e9
+            return dist if (p - loc).dot(nor) >= 0 else -dist
+        rot = s._cierra(L, distancia, dedos=dedos, limites=limites, holgura=holgura, eje_pulgar=u, centro=destino)
+        for d, c in (cierre_libre or {}).items():
+            for k in (1, 2, 3):
+                rot[f'finger{d}-{k}.{L}'] = Quaternion((1, 0, 0), math.radians((55 if d > 1 else 30) * c * (1.0 if k > 1 else 0.85)))
+        return dict(L=L, M=M, rot=rot, radio=radio, palma=palma)
+
+
+def _spec(spec):
+    """Brazo de una pose: tupla antigua (muñeca, codo, cierre[, índice]) o dict con m, codo, cierre, indice, pulgar,
+    dedos y palma (hacia dónde apuntan los dedos y hacia dónde mira la palma; x hacia fuera, como la muñeca)."""
+    if isinstance(spec, dict): return spec
+    d = dict(m=spec[0], codo=spec[1], cierre=spec[2])
+    if len(spec) > 3: d['indice'] = spec[3]
+    return d
+
+
+def _orienta(eje_l, frente_l, eje_w, frente_w):
+    """Rotación (3×3) que lleva los ejes locales (eje, frente) a las direcciones (eje_w, frente_w)."""
+    def base(a, b):
+        a = Vector(a).normalized(); b = Vector(b); b = (b - a * b.dot(a)).normalized(); c = a.cross(b)
+        return Matrix((a, b, c)).transposed()
+    A = base(eje_l, frente_l); Bm = base(eje_w, frente_w)
+    return Bm @ A.transposed()
+
+
+def _malla_local(obj):
+    """Vértices y caras de todas las mallas de obj (y sus hijos) en las coordenadas locales de obj."""
+    def rel(o):
+        return Matrix.Identity(4) if o is obj else rel(o.parent) @ o.matrix_local
+    V, P = [], []
+    for o in [obj] + list(obj.children_recursive):
+        if o.type != 'MESH': continue
+        T = rel(o); b = len(V)
+        V += [T @ v.co for v in o.data.vertices]
+        P += [[b + i for i in p.vertices] for p in o.data.polygons]
+    return V, P
+
 
 def en_la_mano_h(obj, h, lado=1, off=(0, -0.05, 0), giro=(0, 0, 0), f=None):
     """Pega un objeto a la mano de una persona (sigue al brazo en cada pose)."""
@@ -845,3 +1112,34 @@ def mano_suelta(ficha, punta, direccion=(-0.45, 0.35, 0.82), giro=0.0, largo=2.3
     h.raiz.matrix_basis = rot @ Matrix.Translation(-yema)
     h.pivote = piv
     return piv, h
+
+
+# ── objetos que se cogen con la mano: el modelo y por dónde se coge ─────────────────────────────────────────────────
+# Cada función devuelve (objeto, agarre) — agarre son los argumentos de Humano.agarra/prepara_agarre — y, si hace
+# falta, puntos útiles del objeto (en sus coordenadas locales) para colocarlo donde se quiere en la pose.
+def objeto_lupa(alto=0.65, nombre='lupa'):
+    """Lupa de Poly Haven (magnifying_glass_01) con el cristal transparente (en el modelo es un disco azul opaco
+    que tapaba la cara entera). Se coge por el centro del mango, con el aro hacia el lado del pulgar."""
+    from opus_poly import modelo
+    from opus_lib import luz_mat
+    o = modelo('magnifying_glass_01', (0, 0, 0), alto=alto, sombra=False, nombre=nombre)
+    c = Vector((0, 0, 0.75 * alto)); r = 0.205 * alto        # centro del cristal y radio por dentro del aro
+    cristal = luz_mat('#eaf8ff', 1.0, alpha=0.16)
+    for m in o.children_recursive:
+        if m.type != 'MESH': continue
+        me = m.data
+        if cristal.name not in [x.name for x in me.materials if x]: me.materials.append(cristal)
+        i = [x.name for x in me.materials if x].index(cristal.name)
+        T = m.matrix_local
+        for p in me.polygons:
+            if all(math.hypot(*(((T @ me.vertices[v].co) - c).xz)) < r for v in p.vertices): p.material_index = i
+    return o, dict(punto=(0, 0, 0.233 * alto), eje=(0, 0, 1), frente=(1, 0, 0), oblicuo=20), dict(lente=(0, 0, 0.75 * alto))
+
+
+def objeto_llave(alto=1.0, nombre='llave'):
+    """Llave grifa de Poly Haven (pipe_wrench): se coge por el mango (la mitad de abajo), la cabeza hacia el pulgar.
+    El mango es una barra plana: la palma se apoya en su canto y la cara de la llave queda de perfil a la palma."""
+    from opus_poly import modelo
+    o = modelo('pipe_wrench', (0, 0, 0), alto=alto, giro=90, sombra=False, nombre=nombre)
+    k = alto / 1.1
+    return o, dict(punto=(0, 0.053 * k, 0.24 * alto), eje=(0, 0, 1), frente=(0, 1, 0), oblicuo=15), dict(cabeza=(0, 0, 0.8 * alto))
