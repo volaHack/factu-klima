@@ -442,12 +442,12 @@ hijo(texto3d('LEY 7/2012', (X - 3.05, 4.86, SUELO + 5.6), 0.26, '#25214a', ext=0
 plano(cam, mira, L[5], F('cualquiera'), X, (0, -7.4, 0.4), (0, -8.0, 0.4), (0, 1.5, -0.2), (0, 1.5, -0.1))
 plano(cam, mira, F('cualquiera'), L[7] - W, X, (0, -8.0, 0.4), (0, -10.2, 0.6), (0, 1.5, -0.1), (0, 0, 0.3))
 ha, lupa = inspector(X, 4.0, [(L[5], 'hacienda-lupa-senala'), (F('cobrárselos'), 'hacienda-lupa-ojo')], 'abajo')   # detrás de la mesa, no dentro
-pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.4, alto=4.1, entra='izq', f_entra=F('cualquiera'))
-fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.4, alto=4.2, entra='der', f_entra=F('cualquiera'))
+pr = muneco('prota', [(F('cualquiera'), 'agobio')], X - 2.15, alto=4.1, entra='izq', f_entra=F('cualquiera'))
+fo = muneco('fontanero', [(F('cualquiera'), 'sorpresa')], X + 2.15, alto=4.2, entra='der', f_entra=F('cualquiera'))
 ha.mira(F('cualquiera'), 22); ha.mira(F({'p': 'dos', 'v': 3}), -22)
 cifra('25 %', (X, -1.7, 1.45), 0.9, '#ffd23f', F('25'), lado='#9a7a12', hasta=F('375') - 2); snd(F('25'), 'cifra', 0.35)
 cifra('-375 €', (X, -1.7, 1.5), 0.85, '#ff4d5e', F('375'), lado='#8f1f2f', hasta=F('cualquiera') + 4); temblor(cam, F('375'), 0.14); snd(F('375'), 'golpe', 0.5)   # se va al entrar los dos y sus alertas
-alerta3d((X - 2.4, -0.8, 1.5), F('cualquiera') + 8); alerta3d((X + 2.5, -0.8, 1.55), F({'p': 'dos', 'v': 3})); snd(F({'p': 'dos', 'v': 3}), 'pop', 0.35)
+alerta3d((X - 2.15, -0.8, 1.5), F('cualquiera') + 8); alerta3d((X + 2.2, -0.8, 1.55), F({'p': 'dos', 'v': 3})); snd(F({'p': 'dos', 'v': 3}), 'pop', 0.35)
 
 # ═══ 5 · El primero que lo denuncie en tres meses… se libra. ¿Tú lo denunciarías? ═════════════════════════════════
 X = 5 * ESC; barrido(L[7]); escenas.append((5, L[7], L[9] - 1))
