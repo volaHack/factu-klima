@@ -851,6 +851,23 @@ class Humano:
         n = max(12, round(d / (0.78 * s.alto) * 30))      # ≈ 0,78 alturas por segundo: paso tranquilo
         s.camina(max(2, f + 10 - n), f + 10, Vector((sentido * d, 0, 0)), aparece=True)
 
+    def _suelo_pies(s, rot):
+        """Altura (espacio del esqueleto) del punto más bajo de los pies (tobillo, puntas) con las rotaciones rot."""
+        B = s.arm.data.bones; z = 1e9
+        for k in ('L', 'R'):
+            raiz = f'upperleg01.{k}'; out = {}
+            def m(n):
+                if n in out: return out[n]
+                b = B[n]
+                M = b.matrix_local.copy() if n == raiz else m(b.parent.name) @ b.parent.matrix_local.inverted() @ b.matrix_local
+                q = rot.get(n)
+                if q is not None: M = M @ q.to_matrix().to_4x4()
+                out[n] = M; return M
+            for n in (f'foot.{k}', f'toe1-1.{k}', f'toe3-1.{k}', f'toe5-1.{k}'):
+                if n not in B: continue
+                M = m(n); z = min(z, M.translation.z, (M @ Vector((0, B[n].length, 0))).z)
+        return z
+
     def _fuera_de_cuadro(s, f, sentido):
         """Cuánto hay que apartarse (en x) para quedar fuera del encuadre en el fotograma f."""
         from bpy_extras.object_utils import world_to_camera_view
@@ -901,7 +918,7 @@ class Humano:
             x, dvec = eje(n)
             return 1 if (Matrix.Rotation(0.2, 3, x) @ dvec).dot(Vector(quiere)) > dvec.dot(Vector(quiere)) else -1
         sg = {k: (signo(f'upperleg01.{k}', (0, -1, 0)), signo(f'lowerleg01.{k}', (0, 1, 0)), signo(f'foot.{k}', (0, 0, 1))) for k in ('L', 'R')}
-        rest = Quaternion()
+        rest = Quaternion(); z_reposo = s._suelo_pies({})
         for fr in list(range(f0, f1 + 1, 2)) + [f1]:
             fase = 2 * math.pi * (fr - f0) / T
             amort = min(1.0, (fr - f0) / 4, (f1 - fr) / 4 + 0.25)      # arranca y para suave
@@ -911,7 +928,12 @@ class Humano:
                 tob = -0.4 * cad + 0.35 * rod
                 for n, ang, sgn in ((f'upperleg01.{k}', cad, sg[k][0]), (f'lowerleg01.{k}', rod, sg[k][1]), (f'foot.{k}', tob, sg[k][2])):
                     pb = s._hueso(n); pb.rotation_quaternion = Quaternion((1, 0, 0), sgn * ang); pb.keyframe_insert('rotation_quaternion', frame=fr)
-            s.cuerpo.location = Vector((0, 0, 0.012 * s.alto * (math.cos(2 * fase) - 1) * amort)); s.cuerpo.keyframe_insert('location', frame=fr)
+            # el pie más bajo siempre en el suelo: la cadera baja sola al abrir las piernas y ningún pie lo atraviesa
+            rot = {}
+            for k, ph in (('L', 0.0), ('R', math.pi)):
+                for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
+                    rot[n] = s._hueso(n).rotation_quaternion.copy()
+            s.cuerpo.location = Vector((0, 0, z_reposo - s._suelo_pies(rot))); s.cuerpo.keyframe_insert('location', frame=fr)
         for k in ('L', 'R'):
             for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
                 pb = s._hueso(n); pb.rotation_quaternion = rest; pb.keyframe_insert('rotation_quaternion', frame=f1 + 5)

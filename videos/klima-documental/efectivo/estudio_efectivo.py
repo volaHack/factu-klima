@@ -347,7 +347,7 @@ s.frame_set(1); bpy.context.view_layer.update()
 _V, _ = HM._malla_local(ab2); _c = sum(_V, Vector()) / len(_V)
 EJE_AB = Vector((_c.x, 0, _c.z)).normalized(); FR_AB = Vector((-EJE_AB.z, 0, EJE_AB.x))
 AG_M = dict(punto=EJE_AB * 0.03, eje=EJE_AB, frente=FR_AB, oblicuo=10)
-AG_F = dict(punto=EJE_AB * 0.21, eje=EJE_AB, frente=FR_AB, oblicuo=10)     # su puño justo encima del de Marta, sin montarse
+AG_F = dict(punto=EJE_AB * 0.27, eje=EJE_AB, frente=FR_AB, oblicuo=10)     # su puño justo encima del de Marta, sin montarse
 A_m = pr.prepara_agarre(ab1, lado=1, **AG_M); A_f = fo.prepara_agarre(ab2, lado=-1, **AG_F)
 POSE['prota-ofrece'] = dict(L=dict(m=(0.19, -0.34, -0.23), codo=(0.3, 0.5, -1), cierre=0.9, dedos=(0.35, -1, 0.25), palma=(-1, 0.1, 0)),
                          R=NEUTRO, cara='sonrisa', cejas='arriba')
@@ -489,7 +489,7 @@ nb = nube((X + 1.7, -0.2, 1.05), 0.8, '#8d89b8'); crece(nb, L[8], 12, 1.0); flot
 rayo = rayo_3d((X + 1.9, -0.4, 0.35), 0.45); crece(rayo, F('denunciarías'), 6, 1.0); desaparece(rayo, F('denunciarías') + 10, 4)
 cifra('¿TÚ LO', (X, -1.7, 2.3), 0.46, '#ffffff', F('denunciarías') - 4, lado='#8d89b8'); cifra('DENUNCIARÍAS?', (X, -1.7, 1.85), 0.38, '#ffd23f', F('denunciarías'), lado='#9a7a12'); snd(F('denunciarías'), 'golpe', 0.4); temblor(cam, F('denunciarías'), 0.1)
 cifra('COMÉNTALO', (X, -1.7, 1.55), 0.38, '#ff5a93', F('comentarios')); snd(F('comentarios'), 'pop', 0.3)
-interrogacion3d((X - 2.6, -1.2, 0.6), F('denunciarías') + 4)
+interrogacion3d((X - 2.15, -1.2, 0.6), F('denunciarías') + 4)
 
 # ═══ 6 · Para no tener que elegir (rayos: la asesora trae la salida) ═════════════════════════════════════════════════
 X = 6 * ESC; barrido(L[9]); escenas.append((6, L[9], L[10] - 1))
@@ -505,14 +505,14 @@ destellos(X, L[9], L[10], n=10)
 X = 7 * ESC; barrido(L[10]); escenas.append((7, L[10], L[11] - 1))
 set_oficina(X, pared_c='#3d2a6b', pared_p=('#4a3480', 'cuadros', 1.2), luz_mesa='#5cc8ff')
 plano(cam, mira, L[10], L[11] - W, X, (0, -9.8, 0.8), (0.1, -8.8, 0.8), (0, 0, 0.6), (0.1, -1, 0.7))
-cifra('1', (X - 1.05, -1.7, 2.3), 1.25, '#ffd23f', L[10]); snd(L[10], 'pop', 0.35)
-mv = movil_pro((X + 0.3, -1.2, 1.25), 2.4, [(L[10], PZ('pantalla-pago.png'))], color='#5cc8ff')
+cifra('1', (X - 1.05, -1.7, 2.1), 1.2, '#ffd23f', L[10]); snd(L[10], 'pop', 0.35)
+mv = movil_pro((X + 0.3, -1.2, 1.55), 2.4, [(L[10], PZ('pantalla-pago.png'))], color='#5cc8ff')
 crece(mv, L[10] + 2, 12, 1.0); sin_sombra(mv)
 key(mv, 'rotation_euler', L[10] + 2, Vector((0, 0, math.radians(180))), 'BACK', 'EASE_OUT'); key(mv, 'rotation_euler', L[10] + 20, Vector((0, 0, 0)))
 pr = muneco('prota', [(L[10], 'senala')], X - 2.3, alto=4.0, entra='pop')
-pastilla('TRANSFERENCIA', (X + 0.3, -2.0, -0.3), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
-pastilla('TARJETA', (X - 0.8, -2.1, -0.88), F('tarjeta'), '#ff4f93', 0.27); snd(F('tarjeta'), 'tarjeta', 0.35)   # las tres dentro del encuadre y sin pisarse
-pastilla('BIZUM', (X + 0.85, -2.1, -0.88), F('Bizum'), '#1fbfb3', 0.27); snd(F('Bizum'), 'tarjeta', 0.35)
+pastilla('TRANSFERENCIA', (X + 0.3, -2.0, 0.05), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
+pastilla('TARJETA', (X - 0.8, -2.1, -0.5), F('tarjeta'), '#ff4f93', 0.27); snd(F('tarjeta'), 'tarjeta', 0.35)   # las tres dentro del encuadre y sin pisarse
+pastilla('BIZUM', (X + 0.85, -2.1, -0.5), F('Bizum'), '#1fbfb3', 0.27); snd(F('Bizum'), 'tarjeta', 0.35)
 
 # ═══ 8 · Dos: trocearlo no vale, se suma todo (la caja registradora de Poly Haven) ═══════════════════════════════════
 X = 8 * ESC; barrido(L[11]); escenas.append((8, L[11], L[12] - 1))
@@ -527,7 +527,7 @@ letrero_caja = pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
 plano(cam, mira, L[11], L[12] - W, X, (-0.8, -8.6, 1.0), (0.6, -8.0, 0.8), (0, 0, -0.3), (0.2, 0, -0.2))
 cifra('2', (X - 1.0, -1.7, 1.45), 1.0, '#ffd23f', L[11], hasta=F('suma') - 6); snd(L[11], 'pop', 0.35)   # bajo el titular fijo; se va antes de «= 1.500 €»
 fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, y=2.6, alto=4.2, entra='pop')
-for k, (dx, fr) in enumerate(((-1.2, F('trocearlo')), (1.25, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
+for k, (dx, fr) in enumerate(((-1.05, F('trocearlo')), (1.05, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
     fj = fajo((X + dx, -1.6, -1.35), B50, n=8, ancho=1.2, nombre=f'fajo{k}'); crece(fj, fr, 10, 1.0); sin_sombra(fj)
     hijo(texto3d('750 €', (X + dx, -2.1, -0.6), 0.46, '#ffffff', ext=0.06, tinta=0.03, lado='#9a4a12'), fj)
     fj.scale = Vector((1.0,) * 3)   # hijo() deja la escala evaluada en el fotograma 1 (0): sin esto el fajo se encogía antes de volar
