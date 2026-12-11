@@ -374,6 +374,7 @@ class Humano:
 
         # raíz (posición en la escena), cuerpo (temblores, saltos) y esqueleto
         s.raiz = bpy.data.objects.new(quien, None); bpy.context.collection.objects.link(s.raiz); s.raiz.location = (x, y, suelo)
+        s.raiz['suelo'] = float(suelo)          # el revisor (qa_reel) mide los pies contra esta altura (tarimas, escalones)
         s.cuerpo = bpy.data.objects.new(quien + '-cuerpo', None); bpy.context.collection.objects.link(s.cuerpo); s.cuerpo.parent = s.raiz
         s.arm = s._esqueleto(V, a_blender); s.arm.parent = s.cuerpo
         W, nombres = s._pesos()
@@ -919,9 +920,14 @@ class Humano:
             return 1 if (Matrix.Rotation(0.2, 3, x) @ dvec).dot(Vector(quiere)) > dvec.dot(Vector(quiere)) else -1
         sg = {k: (signo(f'upperleg01.{k}', (0, -1, 0)), signo(f'lowerleg01.{k}', (0, 1, 0)), signo(f'foot.{k}', (0, 0, 1))) for k in ('L', 'R')}
         rest = Quaternion(); z_reposo = s._suelo_pies({})
-        for fr in list(range(f0, f1 + 1, 2)) + [f1]:
-            fase = 2 * math.pi * (fr - f0) / T
-            amort = min(1.0, (fr - f0) / 4, (f1 - fr) / 4 + 0.25)      # arranca y para suave
+        # un key por fotograma (y 6 más para asentarse) para que el pie más bajo no atraviese el suelo entre keys
+        ASIENTA = 6
+        for fr in range(f0, f1 + ASIENTA + 1):
+            fase = 2 * math.pi * (min(fr, f1) - f0) / T
+            if fr <= f1:
+                amort = min(1.0, (fr - f0) / 4, (f1 - fr) / 4 + 0.25)      # arranca y para suave
+            else:
+                u = (fr - f1) / ASIENTA; amort = 0.25 * (1 - u * u * (3 - 2 * u))   # se asienta en reposo
             for k, ph in (('L', 0.0), ('R', math.pi)):
                 cad = math.radians(24) * math.sin(fase + ph) * amort
                 rod = math.radians(8 + 48 * max(0.0, math.cos(fase + ph)) ** 1.4) * amort
@@ -934,10 +940,6 @@ class Humano:
                 for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
                     rot[n] = s._hueso(n).rotation_quaternion.copy()
             s.cuerpo.location = Vector((0, 0, z_reposo - s._suelo_pies(rot))); s.cuerpo.keyframe_insert('location', frame=fr)
-        for k in ('L', 'R'):
-            for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
-                pb = s._hueso(n); pb.rotation_quaternion = rest; pb.keyframe_insert('rotation_quaternion', frame=f1 + 5)
-        s.cuerpo.location = Vector(); s.cuerpo.keyframe_insert('location', frame=f1 + 4)
         # brazos: al andar van sueltos y se balancean al revés que las piernas; al llegar pasan a la pose que toque
         if brazos if brazos is not None else lado:
             Qn = s._cache_pose.get((s.quien, 'neutro')) or s.calcula_pose('neutro')

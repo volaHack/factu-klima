@@ -46,6 +46,7 @@ if HM.disponible():
     SENALA = POSE['senala']['L']
     PULGAR = dict(m=(-0.02, -0.17, -0.08), codo=(0.5, 0.4, -1), cierre=1.0, pulgar=0.0, dedos=(-0.2, -1, 0.1), palma=(-1, 0, 0.1))
     POSE['senala_d'] = dict(L=NEUTRO, R=SENALA, cara='sonrisa', cejas='normal')     # señala con la otra mano
+    POSE['hola_d'] = dict(L=NEUTRO, R=POSE['hola']['L'], cara='sonrisa', cejas='arriba')  # saluda con la mano de dentro (no se sale del cuadro)
 
     def persona(quien, x, y=0.6, alto=4.3):
         h = HM.Humano(quien, HM.FICHAS[quien], x, y, alto=alto, suelo=SUELO, contorno=contorno,
@@ -118,6 +119,19 @@ def barrido(f):
     cortes.append(f); snd(f - 3, 'whoosh', 0.3)
 
 # ── piezas de este reel ──────────────────────────────────────────────────────────────────────────────────────────────
+def fija_en_pantalla(obj, f0, f1, sx, sy, dist):
+    """Mantiene obj en el punto (sx, sy) de la pantalla (0..1, y desde arriba) a `dist` de la cámara entre f0 y f1:
+    aunque la cámara se aleje o se mueva, el rótulo no encoge ni se va encima de nadie."""
+    sc = bpy.context.scene; ant = sc.frame_current
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        M = cam.matrix_world; fr = cam.data.view_frame(scene=sc)          # esquinas del encuadre en espacio de cámara
+        xs = [v.x for v in fr]; ys = [v.y for v in fr]; z = fr[0].z
+        p = Vector((min(xs) + sx * (max(xs) - min(xs)), max(ys) - sy * (max(ys) - min(ys)), z))
+        d = (M.to_3x3() @ p).normalized()
+        obj.location = M.translation + d * dist; obj.keyframe_insert('location', frame=f)
+    sc.frame_set(ant)
+
 def cifra(txt, loc, tam, color, f, lado=None, hasta=None):
     t = texto3d(txt, loc, tam, color, ext=0.22, lado=lado, tinta=0.05)
     crece(t, f, 10, 1.0); aplasta(t, f + 10, k=0.12, dur=8)
@@ -361,7 +375,7 @@ POSE['fontanero-guarda'] = dict(L=NEUTRO, R=dict(m=(0.0, -0.15, -0.1), codo=(0.5
 fo.resuelve_pose('fontanero-guarda', -1, A_f, AG_F['punto'], _hom + Vector((-0.06, -0.17, -0.12)) * 4.2)
 POSE['fontanero-sorpresa'] = dict(L=SORPRESA, R=POSE['fontanero-guarda']['R'], cara='abierta', cejas='arriba')
 actua(pr, [(1, 'prota-ofrece'), (FH + 2, 'neutro'), (F('multa'), 'sorpresa'), (F('dos'), 'agobio')], entra='quieto')
-actua(fo, [(1, 'hola'), (FH - 16, 'fontanero-coge'), (FH + 4, 'fontanero-guarda'), (F('multa'), 'fontanero-sorpresa')], entra='quieto')
+actua(fo, [(1, 'hola_d'), (FH - 16, 'fontanero-coge'), (FH + 4, 'fontanero-guarda'), (F('multa'), 'fontanero-sorpresa')], entra='quieto')
 # miradas: los dos al dinero mientras se lo pasan; en «multa», a cámara
 _T = Vector((X - 0.02, -0.02, SUELO + 0.64 * 4.1))
 pr.mira_a(1, _T, dur=1, peso=0.8); fo.mira_a(1, _T, dur=1, peso=0.8)
@@ -369,7 +383,8 @@ pr.mira_a(F('multa') - 2, (X, -9.7, 0.5), dur=6); fo.mira_a(F('multa') - 2, (X, 
 pr.agarra(ab1, lado=1, f=1, hasta=FH, A=A_m); fo.agarra(ab2, lado=-1, f=FH, A=A_f)
 aparece_en(ab1, FH, desde=False); aparece_en(ab2, FH + 1)
 snd(2, 'monedas', 0.3)
-cifra('1.500 €', (X, -1.3, -1.2), 0.36, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+c1500 = cifra('1.500 €', (X, -1.3, -1.2), 0.3, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+fija_en_pantalla(c1500, F('1.500') - 1, F('multa'), 0.5, 0.35, 4.0)   # mismo sitio y tamaño en pantalla mientras la cámara se aleja
 snd(FH, 'monedas2', 0.3)
 m = cifra('MULTA', (X, -1.8, 2.55), 1.0, '#ff4d5e', F('multa'), lado='#8f1f2f'); temblor(cam, F('multa'), 0.16); snd(F('multa'), 'golpe', 0.55)
 alerta3d((X - 1.0, -0.8, 1.55), F('dos')); alerta3d((X + 1.1, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)

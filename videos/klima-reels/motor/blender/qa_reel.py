@@ -27,6 +27,14 @@ sc = bpy.context.scene; cam = sc.camera
 F0, F1 = opt('--desde', sc.frame_start), opt('--hasta', sc.frame_end)
 FPS = sc.render.fps
 SUELO = -3.4
+
+
+def suelo_de(ob):
+    """Altura del suelo que pisa una persona: la que guardó Humano en su raíz (p. ej. una tarima), o SUELO."""
+    while ob is not None:
+        if 'suelo' in ob.keys(): return float(ob['suelo'])
+        ob = ob.parent
+    return SUELO
 pal = json.load(open(os.path.join(PROY, 'palabras.json')))
 E = json.load(open(os.path.join(PROY, 'estudio-efectivo-post.json'))) if os.path.exists(os.path.join(PROY, 'estudio-efectivo-post.json')) else {}
 CORTES = [1] + E.get('cortes', []) + [sc.frame_end + 1]
@@ -250,11 +258,12 @@ for f in range(F0, F1 + 1):
             for prenda in per['ropa']:
                 if visible(prenda) and any(x in prenda.name for x in ('shoe', 'boot', 'sneaker', 'flat')):
                     zmin = min(zmin, min(v.z for v in caja_mundo(prenda)))
+            s0 = suelo_de(arm)                                                # su suelo: el general o la tarima donde está
             if nom.startswith('mano'): pass                                   # la mano suelta del final no tiene pies
-            elif zmin - SUELO > 0.04 * ap / 4.2:
-                apunta(f, 'suelo', f'{nom}: flota {zmin - SUELO:.2f} sobre el suelo', 'media')
-            elif SUELO - zmin > 0.06:
-                apunta(f, 'suelo', f'{nom}: se hunde {SUELO - zmin:.2f} en el suelo', 'media')
+            elif zmin - s0 > 0.04 * ap / 4.2:
+                apunta(f, 'suelo', f'{nom}: flota {zmin - s0:.2f} sobre el suelo', 'media')
+            elif s0 - zmin > 0.06:
+                apunta(f, 'suelo', f'{nom}: se hunde {s0 - zmin:.2f} en el suelo', 'media')
             # lo que tiene en la mano
             for obj in cogidos:
                 if obj.parent != arm or not visible(obj) or not any(visible(m) for m in mallas_de(obj)): continue
