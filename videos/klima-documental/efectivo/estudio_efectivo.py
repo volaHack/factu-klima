@@ -504,7 +504,7 @@ nb = nube((X + 1.7, -0.2, 1.05), 0.8, '#8d89b8'); crece(nb, L[8], 12, 1.0); flot
 rayo = rayo_3d((X + 1.9, -0.4, 0.35), 0.45); crece(rayo, F('denunciarías'), 6, 1.0); desaparece(rayo, F('denunciarías') + 10, 4)
 cifra('¿TÚ LO', (X, -1.7, 2.3), 0.46, '#ffffff', F('denunciarías') - 4, lado='#8d89b8'); cifra('DENUNCIARÍAS?', (X, -1.7, 1.85), 0.38, '#ffd23f', F('denunciarías'), lado='#9a7a12'); snd(F('denunciarías'), 'golpe', 0.4); temblor(cam, F('denunciarías'), 0.1)
 cifra('COMÉNTALO', (X, -1.7, 1.55), 0.38, '#ff5a93', F('comentarios')); snd(F('comentarios'), 'pop', 0.3)
-interrogacion3d((X - 2.15, -1.2, 0.6), F('denunciarías') + 4)
+interrogacion3d((X - 0.3, -1.2, 0.75), F('denunciarías') + 4)   # en el hueco entre Marta y la cabina (antes se cortaba por la izquierda)
 
 # ═══ 6 · Para no tener que elegir (rayos: la asesora trae la salida) ═════════════════════════════════════════════════
 X = 6 * ESC; barrido(L[9]); escenas.append((6, L[9], L[10] - 1))
