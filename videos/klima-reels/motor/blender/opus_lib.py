@@ -305,7 +305,7 @@ def texto3d(txt, loc, tam=1.0, color='#ffd23f', ext=0.16, nombre='texto', tinta=
     o.location = loc; o.rotation_euler = (math.radians(90), 0, 0)
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.convert(target='MESH')
-    o = bpy.context.object; o.name = nombre
+    o = bpy.context.object; o.name = nombre; o['txt'] = txt     # el revisor automático lo nombra por lo que dice
     o.data.materials.clear(); o.data.materials.append(toon(color, semitono=0.0))
     # el canto, más oscuro: un segundo material en las caras laterales
     o.data.materials.append(toon(lado or _oscurece(color, 0.55), semitono=0.0))

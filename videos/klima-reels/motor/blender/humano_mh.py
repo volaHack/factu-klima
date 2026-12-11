@@ -575,7 +575,9 @@ class Humano:
     def _idle(s):
         """Respira (pecho), balancea la cabeza y parpadea (con su propia fase: no van todos a la vez)."""
         rnd = random.Random(sum(ord(c) for c in s.quien))
-        for b, amp, per in (('spine03', 0.012, 40), ('neck02', 0.02, 55), ('head', 0.03, 70)):
+        # «moving holds»: nunca una persona congelada; también los brazos se mueven un poco
+        for b, amp, per in (('spine03', 0.012, 40), ('neck02', 0.02, 55), ('head', 0.03, 70),
+                            ('upperarm01.L', 0.007, 62), ('upperarm01.R', 0.007, 58), ('lowerarm01.L', 0.006, 47), ('lowerarm01.R', 0.006, 51)):
             if b not in s.arm.pose.bones: continue
             pb = s.arm.pose.bones[b]
             pb.keyframe_insert('rotation_quaternion', frame=1)
@@ -737,18 +739,73 @@ class Humano:
         return Quaternion([x.evaluate(f) for x in c])
 
     _cache_pose = {}
+    # Acción solapada (blender-animation: «offsets/overlap»): el brazo arranca, el antebrazo le sigue un fotograma
+    # después y la mano y los dedos dos o tres; y el brazo se pasa un poco de la pose y vuelve (rebote), en vez de
+    # pararse en seco como un robot.
+    RETARDO = (('upperarm', 0), ('lowerarm', 1), ('wrist', 2), ('metacarpal', 3), ('finger', 3))
     def pose(s, f, nombre, dur=8):
         if (s.quien, nombre) not in s._cache_pose: s._cache_pose[(s.quien, nombre)] = s.calcula_pose(nombre)
         Q = s._cache_pose[(s.quien, nombre)]
-        ac = None
         for n, q in Q.items():
             pb = s._hueso(n)
-            if f > 1:
-                pb.rotation_quaternion = s._valor(n, f)
-                pb.keyframe_insert('rotation_quaternion', frame=f)       # mantiene la anterior hasta aquí
-            pb.rotation_quaternion = q
-            pb.keyframe_insert('rotation_quaternion', frame=(f + dur) if f > 1 else 1)
+            if f <= 1:
+                pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=1); continue
+            d = next((r for k, r in s.RETARDO if n.startswith(k)), 0)
+            q0 = s._valor(n, f + d)
+            if q0.dot(q) < 0: q = Quaternion((-q.w, -q.x, -q.y, -q.z))
+            pb.rotation_quaternion = q0; pb.keyframe_insert('rotation_quaternion', frame=f + d)     # mantiene la anterior hasta aquí
+            ax, an = (q @ q0.inverted()).to_axis_angle()
+            if n.startswith(('upperarm', 'lowerarm')) and an > 0.25:
+                pb.rotation_quaternion = Quaternion(ax, an * 1.07) @ q0; pb.keyframe_insert('rotation_quaternion', frame=f + d + dur)
+                pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f + d + dur + 4)
+            else:
+                pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=f + d + dur)
         s.cara(f + 1, s.POSES[nombre]['cara'], s.POSES[nombre]['cejas'])
+
+    def mira_a(s, f, punto, dur=8, peso=1.0):
+        """Gira cuello y cabeza hacia un punto del mundo (a quien habla, lo que señala), sin girar el cuerpo."""
+        sc = bpy.context.scene; f_ant = sc.frame_current
+        sc.frame_set(f); bpy.context.view_layer.update()
+        hb = s._hueso('head')
+        d = s.arm.matrix_world.inverted() @ Vector(punto) - hb.head
+        sc.frame_set(f_ant)
+        yaw = max(-1.0, min(1.0, math.atan2(d.x, -d.y))) * peso
+        elev = max(-0.45, min(0.45, math.atan2(d.z, math.hypot(d.x, d.y)))) * peso
+        for n, k in (('neck02', 0.4), ('head', 0.6)):
+            pb = s._hueso(n); Bm = pb.bone.matrix_local.to_3x3()
+            R = Matrix.Rotation(yaw * k, 3, 'Z') @ Matrix.Rotation(-elev * k, 3, 'X')
+            ql = (Bm.inverted() @ R @ Bm).to_quaternion()
+            pb.rotation_quaternion = s._valor(n, f); pb.keyframe_insert('rotation_quaternion', frame=f)
+            pb.rotation_quaternion = ql; pb.keyframe_insert('rotation_quaternion', frame=f + dur)
+
+    VOCAL = {'a': 0.42, 'á': 0.42, 'e': 0.28, 'é': 0.28, 'i': 0.16, 'í': 0.16, 'o': 0.32, 'ó': 0.32, 'u': 0.18, 'ú': 0.18}
+    def habla(s, palabras, fps=30, fuerza=1.0):
+        """Mueve la boca con las palabras (dicts w, s, e en segundos): abre en cada vocal (más en la a, en ‘o’ con la
+        o y la u) y cierra entre sílabas y entre palabras."""
+        if 'jawOpen' not in s.gestos: return
+        boca = ('jawOpen', 'mouthFunnel', 'mouthPucker', 'mouthClose')
+        if palabras:   # lo que la cara de la pose ponía en la boca durante la frase, fuera: manda el habla
+            a0 = 1 + round(palabras[0]['s'] * fps) - 1; b0 = 1 + round(palabras[-1]['e'] * fps) + 2
+            for g in boca:
+                for kb in s.gestos.get(g, []):
+                    ad = kb.id_data.animation_data
+                    c = ad and ad.action and ad.action.fcurves.find(f'key_blocks["{kb.name}"].value')
+                    if not c: continue
+                    for i in reversed([i for i, k in enumerate(c.keyframe_points) if a0 <= k.co.x <= b0]):
+                        c.keyframe_points.remove(c.keyframe_points[i], fast=True)
+                    c.update()
+        def pon(g, f, v):
+            for kb in s.gestos.get(g, []):
+                kb.value = v; kb.keyframe_insert('value', frame=f)
+        for w in palabras:
+            a = 1 + round(w['s'] * fps); b = max(a + 2, 1 + round(w['e'] * fps))
+            vs = [c for c in w['w'].lower() if c in s.VOCAL] or ['a']
+            pon('jawOpen', a, 0.04); pon('mouthFunnel', a, 0.0)
+            for i, v in enumerate(vs):
+                fm = round(a + (b - a) * (i + 0.5) / len(vs))
+                pon('jawOpen', fm, s.VOCAL[v] * fuerza); pon('mouthFunnel', fm, 0.45 if v in 'oóuú' else 0.0)
+                if i + 1 < len(vs): pon('jawOpen', round(a + (b - a) * (i + 1) / len(vs)), 0.1 * fuerza)
+            pon('jawOpen', b + 1, 0.03); pon('mouthFunnel', b + 1, 0.0)
 
     def cara(s, f, boca, cejas):
         v = dict(s.CARAS.get(boca, {})); v.update(s.CEJAS.get(cejas, {}))
@@ -782,30 +839,123 @@ class Humano:
         s.cuerpo.location = b; s.cuerpo.keyframe_insert('location', frame=f + int(dur * fps) + 1)
 
     def entra(s, f, desde='abajo'):
+        """Entra en escena. 'izq'/'der': andando desde fuera del cuadro, de cara a donde va, y se gira al llegar.
+        'pop'/'abajo': aparece y da un paso hacia delante (antes 'abajo' subía desde debajo del suelo y las entradas
+        laterales eran un deslizamiento de 7 unidades en medio segundo: patinaba)."""
         if desde == 'quieto': return
-        b = s.raiz.location.copy()
-        if desde == 'pop':
-            # aparece de pie con un pequeño paso adelante (no crece de la nada: es una persona)
-            s.raiz.scale = (1, 1, 1)
-            s.raiz.location = b + Vector((0, 0.6, 0)); s.raiz.keyframe_insert('location', frame=1)
-            s.raiz.keyframe_insert('location', frame=max(2, f - 1))
-            s.raiz.location = b; s.raiz.keyframe_insert('location', frame=f + 10)
-            for o in [s.piel] + s.mallas:
-                o.hide_render = True; o.keyframe_insert('hide_render', frame=1); o.keyframe_insert('hide_render', frame=max(2, f - 1))
-                o.hide_render = False; o.keyframe_insert('hide_render', frame=f)
+        if desde in ('pop', 'abajo'):
+            s.camina(f, f + 12, Vector((0, 0.7, 0)), aparece=True)
             return
-        off = {'izq': Vector((-7, 0, 0)), 'der': Vector((7, 0, 0)), 'abajo': Vector((0, 0, -6))}.get(desde, Vector((0, 0, -6)))
-        s.raiz.location = b + off; s.raiz.keyframe_insert('location', frame=1); s.raiz.keyframe_insert('location', frame=max(2, f))
-        s.raiz.location = b; s.raiz.keyframe_insert('location', frame=f + 14)
-        fc = s.raiz.animation_data.action.fcurves
-        for c in fc:
-            for kp in c.keyframe_points: kp.interpolation = 'SINE'; kp.easing = 'EASE_OUT'
+        sentido = -1 if desde == 'izq' else 1
+        d = s._fuera_de_cuadro(f + 10, sentido)
+        n = max(12, round(d / (0.78 * s.alto) * 30))      # ≈ 0,78 alturas por segundo: paso tranquilo
+        s.camina(max(2, f + 10 - n), f + 10, Vector((sentido * d, 0, 0)), aparece=True)
+
+    def _fuera_de_cuadro(s, f, sentido):
+        """Cuánto hay que apartarse (en x) para quedar fuera del encuadre en el fotograma f."""
+        from bpy_extras.object_utils import world_to_camera_view
+        sc = bpy.context.scene; cam = sc.camera
+        if not cam: return 2.5
+        f_ant = sc.frame_current; sc.frame_set(f)
+        b = s.raiz.matrix_world.translation.copy() if not s.raiz.animation_data else Vector(s.raiz.location)
+        d = 1.5
+        while d < 9:
+            ok = True
+            for dz in (0.15, 0.55, 0.95):
+                p = b + Vector((sentido * d, 0, dz * s.alto))
+                v = world_to_camera_view(sc, cam, p)
+                margen = 0.19 * s.alto / max(0.5, v.z)        # media anchura de la persona, en fracción de pantalla (objetivo 30 mm)
+                if 0 - margen < v.x < 1 + margen and v.z > 0: ok = False
+            if ok: break
+            d += 0.25
+        sc.frame_set(f_ant)
+        return d
+
+    def camina(s, f0, f1, desde, aparece=False, brazos=None):
+        """Va andando desde su sitio + `desde` hasta su sitio entre f0 y f1: ciclo de piernas (cadera, rodilla y
+        tobillo), sube y baja de la cadera, de cara a donde va (si va de lado) y se gira al llegar."""
+        b = s.raiz.location.copy(); desde = Vector(desde); dist = desde.length
+        lado = abs(desde.x) > abs(desde.y)
+        s.raiz.location = b + desde; s.raiz.keyframe_insert('location', frame=1); s.raiz.keyframe_insert('location', frame=f0)
+        s.raiz.location = b; s.raiz.keyframe_insert('location', frame=f1)
+        for c in s.raiz.animation_data.action.fcurves:
+            if c.data_path == 'location':
+                for kp in c.keyframe_points:
+                    kp.interpolation = 'BEZIER'
+                    kp.handle_left_type = kp.handle_right_type = 'AUTO_CLAMPED'
+        if aparece and f0 > 1:
+            for o in [s.piel] + s.mallas:
+                o.hide_render = True; o.keyframe_insert('hide_render', frame=1); o.keyframe_insert('hide_render', frame=max(1, f0 - 1))
+                o.hide_render = False; o.keyframe_insert('hide_render', frame=f0)
+        if lado:   # de cara a donde va; al llegar se gira hacia la cámara (o hacia donde diga mira())
+            yaw = math.radians(90 if desde.x < 0 else -90)
+            s.raiz.rotation_euler = (0, 0, yaw); s.raiz.keyframe_insert('rotation_euler', frame=1); s.raiz.keyframe_insert('rotation_euler', frame=f1 - 3)
+            s.raiz.rotation_euler = (0, 0, 0); s.raiz.keyframe_insert('rotation_euler', frame=f1 + 7)
+            s._giro_llegada = (f0, f1 + 7)
+        # ciclo de piernas: zancada ≈ 0,8 alturas
+        zancada = 0.8 * s.alto; ciclos = max(0.5, dist / zancada)
+        T = (f1 - f0) / ciclos
+        def eje(n):
+            pb = s._hueso(n); return pb.bone.matrix_local.to_3x3().col[0].to_3d(), (pb.bone.tail_local - pb.bone.head_local).normalized()
+        def signo(n, quiere):          # qué sentido de giro (en X local) lleva la punta del hueso hacia `quiere`
+            x, dvec = eje(n)
+            return 1 if (Matrix.Rotation(0.2, 3, x) @ dvec).dot(Vector(quiere)) > dvec.dot(Vector(quiere)) else -1
+        sg = {k: (signo(f'upperleg01.{k}', (0, -1, 0)), signo(f'lowerleg01.{k}', (0, 1, 0)), signo(f'foot.{k}', (0, 0, 1))) for k in ('L', 'R')}
+        rest = Quaternion()
+        for fr in list(range(f0, f1 + 1, 2)) + [f1]:
+            fase = 2 * math.pi * (fr - f0) / T
+            amort = min(1.0, (fr - f0) / 4, (f1 - fr) / 4 + 0.25)      # arranca y para suave
+            for k, ph in (('L', 0.0), ('R', math.pi)):
+                cad = math.radians(24) * math.sin(fase + ph) * amort
+                rod = math.radians(8 + 48 * max(0.0, math.cos(fase + ph)) ** 1.4) * amort
+                tob = -0.4 * cad + 0.35 * rod
+                for n, ang, sgn in ((f'upperleg01.{k}', cad, sg[k][0]), (f'lowerleg01.{k}', rod, sg[k][1]), (f'foot.{k}', tob, sg[k][2])):
+                    pb = s._hueso(n); pb.rotation_quaternion = Quaternion((1, 0, 0), sgn * ang); pb.keyframe_insert('rotation_quaternion', frame=fr)
+            s.cuerpo.location = Vector((0, 0, 0.012 * s.alto * (math.cos(2 * fase) - 1) * amort)); s.cuerpo.keyframe_insert('location', frame=fr)
+        for k in ('L', 'R'):
+            for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
+                pb = s._hueso(n); pb.rotation_quaternion = rest; pb.keyframe_insert('rotation_quaternion', frame=f1 + 5)
+        s.cuerpo.location = Vector(); s.cuerpo.keyframe_insert('location', frame=f1 + 4)
+        # brazos: al andar van sueltos y se balancean al revés que las piernas; al llegar pasan a la pose que toque
+        if brazos if brazos is not None else lado:
+            Qn = s._cache_pose.get((s.quien, 'neutro')) or s.calcula_pose('neutro')
+            s._cache_pose[(s.quien, 'neutro')] = Qn
+            ac = s.arm.animation_data.action
+            for k, ph in (('L', math.pi), ('R', 0.0)):
+                for n in (f'upperarm01.{k}', f'upperarm02.{k}', f'lowerarm01.{k}', f'lowerarm02.{k}', f'wrist.{k}'):
+                    if n not in Qn: continue
+                    pb = s._hueso(n); vt = s._valor(n, f1 + 8)
+                    for i in range(4):
+                        c = ac.fcurves.find(f'pose.bones["{n}"].rotation_quaternion', index=i)
+                        if not c: continue
+                        for j in reversed([j for j, kp in enumerate(c.keyframe_points) if f0 - 1 <= kp.co.x <= f1 + 8]):
+                            c.keyframe_points.remove(c.keyframe_points[j], fast=True)
+                        c.update()
+                    Bm = pb.bone.matrix_local.to_3x3()
+                    for fr in list(range(f0, f1 + 1, 3)) + [f1]:
+                        fase = 2 * math.pi * (fr - f0) / T
+                        q = Qn[n]
+                        if n.startswith('upperarm01'):
+                            amort = min(1.0, (fr - f0) / 4, (f1 - fr) / 4 + 0.25)
+                            R = Matrix.Rotation(math.radians(13) * math.sin(fase + ph) * amort, 3, 'X')
+                            q = (Bm.inverted() @ R @ Bm).to_quaternion() @ q
+                        pb.rotation_quaternion = q; pb.keyframe_insert('rotation_quaternion', frame=fr)
+                    pb.rotation_quaternion = vt; pb.keyframe_insert('rotation_quaternion', frame=f1 + 8)
+                    if f0 > 2:
+                        pb.rotation_quaternion = Qn[n]; pb.keyframe_insert('rotation_quaternion', frame=f0 - 1)
+        if f0 > 1:
+            for k in ('L', 'R'):
+                for n in (f'upperleg01.{k}', f'lowerleg01.{k}', f'foot.{k}'):
+                    pb = s._hueso(n); pb.rotation_quaternion = rest; pb.keyframe_insert('rotation_quaternion', frame=1)
+            s.cuerpo.keyframe_insert('location', frame=1)
 
     def sale(s, f, hacia='der'):
         b = s.raiz.location.copy(); off = Vector((8 if hacia == 'der' else -8, 0, 0))
         s.raiz.keyframe_insert('location', frame=f); s.raiz.location = b + off; s.raiz.keyframe_insert('location', frame=f + 12)
 
     def mira(s, f, grados):
+        g = getattr(s, '_giro_llegada', None)
+        if g and g[0] <= f <= g[1]: f = g[1]          # mientras entra andando mira hacia donde va; se gira al llegar
         s.raiz.rotation_euler = (0, 0, math.radians(grados)); s.raiz.keyframe_insert('rotation_euler', frame=f)
 
     def mano(s, lado=1):

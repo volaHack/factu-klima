@@ -19,12 +19,13 @@ import humano_mh as HM
 # código propio. Misma interfaz que el muñeco: la escena no cambia.
 if HM.disponible():
     _ICONO = os.path.join(APP, 'icon-192.png')
-    def muneco(quien, poses, x, y=0.6, alto=4.3, entra='abajo', f_entra=None):
-        h = HM.Humano(quien, HM.FICHAS[quien], x, y, alto=alto, suelo=SUELO, contorno=contorno,
+    def muneco(quien, poses, x, y=0.6, alto=4.3, entra='abajo', f_entra=None, suelo=None):
+        z0 = SUELO if suelo is None else suelo
+        h = HM.Humano(quien, HM.FICHAS[quien], x, y, alto=alto, suelo=z0, contorno=contorno,
                       logo=_ICONO if HM.FICHAS[quien].get('logo') else None)
         for k, (fr, p) in enumerate(poses):
             h.pose(fr if k else 1, p, dur=8 if k else 1)
-        h.mallas.append(sombra_suelo(x, y, 0.22 * alto, 0.12 * alto, padre=h.raiz))
+        h.mallas.append(sombra_suelo(x, y, 0.22 * alto, 0.12 * alto, z=z0 + 0.004, padre=h.raiz))
         h.entra(f_entra if f_entra is not None else poses[0][0], entra)
         return h
     _en_la_mano = en_la_mano
@@ -57,6 +58,16 @@ if HM.disponible():
             h.pose(fr if k else 1, p, dur=8 if k else 1)
         h.entra(f_entra if f_entra is not None else poses[0][0], entra)
         return h
+
+    def cabeza(h, f=1):
+        s.frame_set(f); bpy.context.view_layer.update()
+        return h.arm.matrix_world @ h.arm.pose.bones['head'].tail.lerp(h.arm.pose.bones['head'].head, 0.5)
+
+    def palabras_entre(desde, hasta):
+        """Las palabras de la voz desde la primera `desde` (palabra, vez) hasta `hasta` incluidas."""
+        i0 = next(i for i, w in enumerate(R.pal) if 1 + round(w['s'] * FPS) >= F(desde))
+        i1 = next(i for i, w in enumerate(R.pal) if 1 + round(w['s'] * FPS) >= F(hasta))
+        return R.pal[i0:i1 + 1]
 
     def ojo(h, signo):
         o = h.proxies['ojos'][0]
@@ -336,7 +347,7 @@ s.frame_set(1); bpy.context.view_layer.update()
 _V, _ = HM._malla_local(ab2); _c = sum(_V, Vector()) / len(_V)
 EJE_AB = Vector((_c.x, 0, _c.z)).normalized(); FR_AB = Vector((-EJE_AB.z, 0, EJE_AB.x))
 AG_M = dict(punto=EJE_AB * 0.03, eje=EJE_AB, frente=FR_AB, oblicuo=10)
-AG_F = dict(punto=EJE_AB * 0.15, eje=EJE_AB, frente=FR_AB, oblicuo=10)
+AG_F = dict(punto=EJE_AB * 0.21, eje=EJE_AB, frente=FR_AB, oblicuo=10)     # su puño justo encima del de Marta, sin montarse
 A_m = pr.prepara_agarre(ab1, lado=1, **AG_M); A_f = fo.prepara_agarre(ab2, lado=-1, **AG_F)
 POSE['prota-ofrece'] = dict(L=dict(m=(0.19, -0.34, -0.23), codo=(0.3, 0.5, -1), cierre=0.9, dedos=(0.35, -1, 0.25), palma=(-1, 0.1, 0)),
                          R=NEUTRO, cara='sonrisa', cejas='arriba')
@@ -351,10 +362,14 @@ fo.resuelve_pose('fontanero-guarda', -1, A_f, AG_F['punto'], _hom + Vector((-0.0
 POSE['fontanero-sorpresa'] = dict(L=SORPRESA, R=POSE['fontanero-guarda']['R'], cara='abierta', cejas='arriba')
 actua(pr, [(1, 'prota-ofrece'), (FH + 2, 'neutro'), (F('multa'), 'sorpresa'), (F('dos'), 'agobio')], entra='quieto')
 actua(fo, [(1, 'hola'), (FH - 16, 'fontanero-coge'), (FH + 4, 'fontanero-guarda'), (F('multa'), 'fontanero-sorpresa')], entra='quieto')
+# miradas: los dos al dinero mientras se lo pasan; en «multa», a cámara
+_T = Vector((X - 0.02, -0.02, SUELO + 0.64 * 4.1))
+pr.mira_a(1, _T, dur=1, peso=0.8); fo.mira_a(1, _T, dur=1, peso=0.8)
+pr.mira_a(F('multa') - 2, (X, -9.7, 0.5), dur=6); fo.mira_a(F('multa') - 2, (X, -9.7, 0.5), dur=6)
 pr.agarra(ab1, lado=1, f=1, hasta=FH, A=A_m); fo.agarra(ab2, lado=-1, f=FH, A=A_f)
 aparece_en(ab1, FH, desde=False); aparece_en(ab2, FH + 1)
 snd(2, 'monedas', 0.3)
-cifra('1.500 €', (X, -1.3, 1.15), 0.42, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
+cifra('1.500 €', (X, -1.3, -1.2), 0.36, '#ffffff', F('1.500'), lado='#9a4a12', hasta=F('multa') - 2); snd(F('1.500'), 'cifra', 0.35)
 snd(FH, 'monedas2', 0.3)
 m = cifra('MULTA', (X, -1.8, 2.55), 1.0, '#ff4d5e', F('multa'), lado='#8f1f2f'); temblor(cam, F('multa'), 0.16); snd(F('multa'), 'golpe', 0.55)
 alerta3d((X - 1.0, -0.8, 1.55), F('dos')); alerta3d((X + 1.1, -0.8, 1.6), F('dos') + 3); snd(F('dos'), 'pop', 0.35)
@@ -364,7 +379,7 @@ destellos(X, 1, F('multa'), n=5)
 X = 1 * ESC; barrido(L[2]); escenas.append((1, L[2], L[3] - 1))
 bano(X)
 plano(cam, mira, L[2], L[3] - W, X, (0.0, -8.8, 0.0), (1.9, -7.8, -0.2), (1.0, 0, -0.6), (2.3, 1.0, -0.9))
-pr = muneco('prota', [(L[2], 'agobio')], X + 0.6, alto=4.1, entra='izq'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)   # entera en cuadro al llegar a la fuga
+pr = muneco('prota', [(L[2], 'agobio')], X + 0.6, alto=4.1, entra='quieto'); pr.tiembla(F('fuga') + 4, 0.7, 0.05)   # entera en cuadro al llegar a la fuga
 gotas(X, FUGA(X), (X + TUBO_DX - 0.1, 3.85, SUELO + 0.95), L[2], L[3] + 3, n=12)
 chorro(X, L[2], L[3] + 3, n=18)
 charco((X + 2.9, 2.7), 1.5, 0.75); snd(L[2], 'lluvia', 0.3)
@@ -388,6 +403,8 @@ actua(fo, [(L[3], 'fontanero-llave'), (F('efectivo'), 'fontanero-llave-explica')
 fo.agarra(ll, lado=-1, f=L[3], A=A_l)
 pr = muneco('prota', [(L[3], 'neutro'), (F('barato'), 'piensa')], X - 1.8, alto=4.1, entra='pop')
 fo.mira(F('efectivo'), -18); pr.mira(L[3] + 2, 16)
+fo.habla(palabras_entre(R.t('efectivo') - 0.12, 'barato'))       # «en efectivo y sin factura, te sale más barato»
+fo.mira_a(F('efectivo') - 4, cabeza(pr, F('efectivo')), dur=8, peso=0.7); pr.mira_a(L[3] + 14, cabeza(fo, L[3] + 30), dur=8, peso=0.8)
 modelo('metal_toolbox', (X + 3.8, 0.4, SUELO), alto=1.0, giro=-25); snd(L[3] + 6, 'metal', 0.3)
 modelo('tongue_groove_pliers', (X + 3.0, -0.9, SUELO), ancho=0.9, giro=40)
 modelo('measuring_tape_01', (X + 4.4, -1.0, SUELO), alto=0.45, giro=-30)
@@ -418,6 +435,7 @@ def inspector(x, y, poses, entra, f_entra=None):
     return ha, lupa
 ha, lupa = inspector(X - 1.8, 0.6, [(L[4], 'hacienda-lupa-ojo'), (F('1.000'), 'hacienda-lupa-senala')], 'pop')
 fo = muneco('fontanero', [(F('autónomo'), 'sorpresa')], X + 1.9, alto=4.2, entra='der', f_entra=F('autónomo')); fo.mira(F('autónomo'), -16)
+fo.mira_a(F('autónomo') + 18, cabeza(ha, F('autónomo')), dur=8, peso=0.8)
 er = cifra('ERROR', (X, -1.7, 1.85), 0.85, '#ff4d5e', F('Error'), lado='#8f1f2f', hasta=F('1.000') - 2); temblor(cam, F('Error'), 0.14); snd(F('Error'), 'golpe', 0.5)
 for fz, z in ((L[4], 1.85), (L[4] + 21, 1.87), (L[4] + 36, 2.02), (L[4] + 51, 2.29), (F('1.000') - 2, 2.6)):   # sube con la cámara: quieto en pantalla, entre el titular y el cartel
     key(er, 'location', fz, Vector((X, -1.7, z)))
@@ -465,11 +483,11 @@ plano(cam, mira, L[7], L[8] - W, X, (-0.6, -9.6, 0.6), (0.4, -8.4, 0.8), (0.2, 0
 plano(cam, mira, L[8], L[9] - W, X, (0.4, -8.4, 0.8), (0.0, -8.6, 1.2), (0.6, 0, 0.6), (0, 0, 0.8))
 pr = muneco('prota', [(L[7], 'piensa'), (F('denuncie'), 'senala'), (F('libra'), 'celebra'), (L[8], 'piensa')], X - 1.0, alto=4.1, entra='izq')
 pr.mira(F('denuncie'), 24)
-cifra('3 MESES', (X, -1.7, 2.6), 0.8, '#ffd23f', F('tres'), lado='#9a7a12', hasta=F('libra') - 2); snd(F('tres'), 'cifra', 0.35)
-cifra('SE LIBRA', (X, -1.7, 2.6), 0.85, '#3ee08a', F('libra'), lado='#1f8f55', hasta=L[8] - 1); snd(F('libra'), 'brillo', 0.4)
+cifra('3 MESES', (X, -1.7, 2.1), 0.75, '#ffd23f', F('tres'), lado='#9a7a12', hasta=F('libra') - 2); snd(F('tres'), 'cifra', 0.35)
+cifra('SE LIBRA', (X, -1.7, 2.1), 0.8, '#3ee08a', F('libra'), lado='#1f8f55', hasta=L[8] - 1); snd(F('libra'), 'brillo', 0.4)
 nb = nube((X + 1.7, -0.2, 1.05), 0.8, '#8d89b8'); crece(nb, L[8], 12, 1.0); flota(nb, 0.08, 40)
 rayo = rayo_3d((X + 1.9, -0.4, 0.35), 0.45); crece(rayo, F('denunciarías'), 6, 1.0); desaparece(rayo, F('denunciarías') + 10, 4)
-cifra('¿TÚ LO', (X, -1.7, 2.5), 0.5, '#ffffff', F('denunciarías') - 4, lado='#8d89b8'); cifra('DENUNCIARÍAS?', (X, -1.7, 2.0), 0.44, '#ffd23f', F('denunciarías'), lado='#9a7a12'); snd(F('denunciarías'), 'golpe', 0.4); temblor(cam, F('denunciarías'), 0.1)
+cifra('¿TÚ LO', (X, -1.7, 2.3), 0.46, '#ffffff', F('denunciarías') - 4, lado='#8d89b8'); cifra('DENUNCIARÍAS?', (X, -1.7, 1.85), 0.38, '#ffd23f', F('denunciarías'), lado='#9a7a12'); snd(F('denunciarías'), 'golpe', 0.4); temblor(cam, F('denunciarías'), 0.1)
 cifra('COMÉNTALO', (X, -1.7, 1.55), 0.38, '#ff5a93', F('comentarios')); snd(F('comentarios'), 'pop', 0.3)
 interrogacion3d((X - 2.6, -1.2, 0.6), F('denunciarías') + 4)
 
@@ -477,8 +495,8 @@ interrogacion3d((X - 2.6, -1.2, 0.6), F('denunciarías') + 4)
 X = 6 * ESC; barrido(L[9]); escenas.append((6, L[9], L[10] - 1))
 set_rayos(X, L[9], L[10]); snd(L[9], 'brillo', 0.35)
 plano(cam, mira, L[9], L[10] - W, X, (-2.4, -8.6, 0.8), (2.4, -8.2, 1.0), (0, -1, 0.7), (0, -1, 0.9))
-pr = muneco('prota', [(L[9], 'sorpresa')], X - 1.9, alto=4.1, entra='pop')
-ase = muneco('asesora', [(L[9], 'senala_d')], X + 1.9, alto=4.0, entra='der'); ase.mira(L[9] + 4, -14)   # señala el móvil con la mano de dentro
+pr = muneco('prota', [(L[9], 'sorpresa')], X - 1.9, alto=4.1, entra='pop', suelo=SUELO + 0.4)          # de pie sobre la tarima
+ase = muneco('asesora', [(L[9], 'senala_d')], X + 1.9, alto=4.0, entra='der', suelo=SUELO + 0.4); ase.mira(L[9] + 4, -14)   # señala el móvil con la mano de dentro
 mv = movil_pro((X, -1.4, 1.1), 2.2, [(L[9], PZ('pantalla-pago.png'))]); crece(mv, F('elegir'), 12, 1.0); flota(mv, 0.05, 50); sin_sombra(mv)
 snd(F('elegir'), 'pop', 0.35)
 destellos(X, L[9], L[10], n=10)
@@ -488,13 +506,13 @@ X = 7 * ESC; barrido(L[10]); escenas.append((7, L[10], L[11] - 1))
 set_oficina(X, pared_c='#3d2a6b', pared_p=('#4a3480', 'cuadros', 1.2), luz_mesa='#5cc8ff')
 plano(cam, mira, L[10], L[11] - W, X, (0, -9.8, 0.8), (0.1, -8.8, 0.8), (0, 0, 0.6), (0.1, -1, 0.7))
 cifra('1', (X - 1.05, -1.7, 2.3), 1.25, '#ffd23f', L[10]); snd(L[10], 'pop', 0.35)
-mv = movil_pro((X + 0.3, -1.2, 0.5), 3.0, [(L[10], PZ('pantalla-pago.png'))], color='#5cc8ff')
+mv = movil_pro((X + 0.3, -1.2, 1.25), 2.4, [(L[10], PZ('pantalla-pago.png'))], color='#5cc8ff')
 crece(mv, L[10] + 2, 12, 1.0); sin_sombra(mv)
 key(mv, 'rotation_euler', L[10] + 2, Vector((0, 0, math.radians(180))), 'BACK', 'EASE_OUT'); key(mv, 'rotation_euler', L[10] + 20, Vector((0, 0, 0)))
 pr = muneco('prota', [(L[10], 'senala')], X - 2.3, alto=4.0, entra='pop')
-pastilla('TRANSFERENCIA', (X + 0.3, -2.0, -1.55), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
-pastilla('TARJETA', (X - 0.8, -2.1, -2.25), F('tarjeta'), '#ff4f93', 0.27); snd(F('tarjeta'), 'tarjeta', 0.35)   # las tres dentro del encuadre y sin pisarse
-pastilla('BIZUM', (X + 0.85, -2.1, -2.25), F('Bizum'), '#1fbfb3', 0.27); snd(F('Bizum'), 'tarjeta', 0.35)
+pastilla('TRANSFERENCIA', (X + 0.3, -2.0, -0.3), F('transferencia'), '#ffffff', 0.26, '#25214a'); snd(F('transferencia'), 'tarjeta', 0.35)
+pastilla('TARJETA', (X - 0.8, -2.1, -0.88), F('tarjeta'), '#ff4f93', 0.27); snd(F('tarjeta'), 'tarjeta', 0.35)   # las tres dentro del encuadre y sin pisarse
+pastilla('BIZUM', (X + 0.85, -2.1, -0.88), F('Bizum'), '#1fbfb3', 0.27); snd(F('Bizum'), 'tarjeta', 0.35)
 
 # ═══ 8 · Dos: trocearlo no vale, se suma todo (la caja registradora de Poly Haven) ═══════════════════════════════════
 X = 8 * ESC; barrido(L[11]); escenas.append((8, L[11], L[12] - 1))
@@ -509,7 +527,7 @@ letrero_caja = pastilla('CAJA', (X + 0.2, 3.0, SUELO + 6.0), 1, '#25214a', 0.34)
 plano(cam, mira, L[11], L[12] - W, X, (-0.8, -8.6, 1.0), (0.6, -8.0, 0.8), (0, 0, -0.3), (0.2, 0, -0.2))
 cifra('2', (X - 1.0, -1.7, 1.45), 1.0, '#ffd23f', L[11], hasta=F('suma') - 6); snd(L[11], 'pop', 0.35)   # bajo el titular fijo; se va antes de «= 1.500 €»
 fo = muneco('fontanero', [(L[11], 'piensa'), (F('suma'), 'sorpresa')], X + 2.4, y=2.6, alto=4.2, entra='pop')
-for k, (dx, fr) in enumerate(((-1.45, F('trocearlo')), (1.55, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
+for k, (dx, fr) in enumerate(((-1.2, F('trocearlo')), (1.25, F('trocearlo') + 8))):   # en cuadro: antes estaban fuera
     fj = fajo((X + dx, -1.6, -1.35), B50, n=8, ancho=1.2, nombre=f'fajo{k}'); crece(fj, fr, 10, 1.0); sin_sombra(fj)
     hijo(texto3d('750 €', (X + dx, -2.1, -0.6), 0.46, '#ffffff', ext=0.06, tinta=0.03, lado='#9a4a12'), fj)
     fj.scale = Vector((1.0,) * 3)   # hijo() deja la escala evaluada en el fotograma 1 (0): sin esto el fajo se encogía antes de volar
@@ -534,7 +552,7 @@ pr = muneco('prota', [(L[12], 'hola'), (F('años'), 'celebra')], X - 1.8, alto=4
 ju = papel(PZ('justificante.png'), (X - 0.2, -1.2, 1.25), 1.7, F('justificante'), giro=-6); snd(F('justificante'), 'hoja', 0.35)
 vuela(ju, F('cinco'), (X + 1.7, 1.2, SUELO + 2.4), dur=0.55, escala=0.35, giro=20, arco=0.8); snd(F('cinco') - 8, 'puerta', 0.3); snd(F('años') + 6, 'puerta', 0.35)
 key(ju, 'scale', F('cinco') + 17, ju.scale.copy(), 'CONSTANT'); key(ju, 'scale', F('cinco') + 18, Vector((0.001,) * 3), 'CONSTANT')
-cifra('5 AÑOS', (X, -1.7, 2.4), 0.9, '#ffffff', F('años'), lado='#3a6fd6'); snd(F('años'), 'cifra', 0.35)
+cifra('5 AÑOS', (X, -1.7, 2.0), 0.85, '#ffffff', F('años'), lado='#3a6fd6'); snd(F('años'), 'cifra', 0.35)
 
 # ═══ 10 · Marta pagó con el móvil, y con factura (salón con muebles de Poly Haven) ══════════════════════════════════
 X = 10 * ESC; barrido(L[13]); escenas.append((10, L[13], L[14] - 1))
@@ -564,6 +582,7 @@ POSE['prota-movil-celebra'] = dict(L=POSE['prota-movil']['L'], R=CELEBRA, cara='
 actua(pr, [(L[13], 'prota-movil'), (F({'p': 'factura', 'v': 2}), 'prota-movil-celebra')], entra='abajo')
 pr.agarra(mv, lado=1, f=L[13], A=A_v)
 fo = muneco('fontanero', [(F('móvil'), 'hola')], X + 2.1, y=0.6, alto=4.2, entra='der', f_entra=F('móvil')); fo.saluda(F('móvil') + 4, L[14])
+fo.mira_a(F('móvil') + 16, cabeza(pr, F('móvil')), dur=8, peso=0.7)
 snd(F('móvil'), 'clic', 0.45); snd(F('móvil') + 3, 'brillo', 0.35)
 cifra('PAGADO', (X, -1.9, 2.4), 1.0, '#3ee08a', F({'p': 'factura', 'v': 2}), lado='#1f8f55'); snd(F({'p': 'factura', 'v': 2}), 'cifra', 0.4)
 confeti(X, F({'p': 'factura', 'v': 2}))
