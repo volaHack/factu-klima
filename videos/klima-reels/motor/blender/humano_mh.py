@@ -420,6 +420,16 @@ class Humano:
             mk = s.piel.modifiers.new('ropa', 'MASK'); mk.vertex_group = 'oculto'; mk.invert_vertex_group = True
             # la máscara va antes del contorno para que la tinta no dibuje lo oculto
             s.piel.modifiers.move(s.piel.modifiers.find('ropa'), 1)
+        # el modelo se coloca con la planta del pie (piel) en el suelo, pero la suela del zapato y el contorno de tinta
+        # quedan por debajo: lo subo lo justo para que lo más bajo de verdad (suela + tinta) pise el suelo
+        bpy.context.view_layer.update(); zb = 0.0
+        for o in [s.piel] + [o for o, _ in s.proxies.values()]:
+            if o.type != 'MESH' or not len(o.data.vertices): continue
+            M = o.matrix_local
+            t = sum(md.thickness for md in o.modifiers if md.type == 'SOLIDIFY' and md.name == 'tinta')
+            zb = min(zb, min((M @ v.co).z for v in o.data.vertices) - t)
+        s.alza = -zb
+        if zb < 0: s.raiz.location.z = suelo - zb
         s._gestos_cara(V, a_blender)
         if logo and os.path.exists(logo):
             s._logo(logo)
@@ -852,9 +862,34 @@ class Humano:
         n = max(12, round(d / (0.78 * s.alto) * 30))      # ≈ 0,78 alturas por segundo: paso tranquilo
         s.camina(max(2, f + 10 - n), f + 10, Vector((sentido * d, 0, 0)), aparece=True)
 
+    def _puntos_suela(s):
+        """Puntos de la suela (zapato o pie) en el espacio local del hueso que los mueve, por lado: la parte de abajo de
+        todas las mallas pesadas a pie/dedos (no solo los huesos, que van por dentro: al levantar la punta o el talón,
+        el borde de la suela baja más que el tobillo)."""
+        if getattr(s, '_suela', None) is not None: return s._suela
+        B = s.arm.data.bones; s._suela = {'L': [], 'R': []}
+        Ainv = s.arm.matrix_local.inverted()
+        for o in [s.piel] + list(s.mallas):
+            if o.type != 'MESH' or not any(md.type == 'ARMATURE' and md.object == s.arm for md in o.modifiers): continue
+            A = Ainv @ o.matrix_local; gn = {g.index: g.name for g in o.vertex_groups}
+            for v in o.data.vertices:
+                mejor, w = None, 0.0
+                for g in v.groups:
+                    n = gn.get(g.group, '')
+                    if g.weight > w and (n.startswith('foot.') or n.startswith('toe')) and n in B: mejor, w = n, g.weight
+                if mejor is None or w < 0.3: continue
+                s._suela[mejor[-1]].append((mejor, A @ v.co))
+        for k, pts in s._suela.items():          # me quedo con la capa de abajo (en reposo) y la aligero
+            if not pts: continue
+            zmin = min(p.z for _, p in pts); bajos = [(n, p) for n, p in pts if p.z < zmin + 0.03 * s.alto]
+            paso = max(1, len(bajos) // 160)
+            s._suela[k] = [(n, B[n].matrix_local.inverted() @ p) for n, p in bajos[::paso]]
+        return s._suela
+
     def _suelo_pies(s, rot):
-        """Altura (espacio del esqueleto) del punto más bajo de los pies (tobillo, puntas) con las rotaciones rot."""
-        B = s.arm.data.bones; z = 1e9
+        """Altura (espacio del esqueleto) del punto más bajo de los pies con las rotaciones rot: suela real si la hay,
+        si no tobillo y puntas de los dedos."""
+        B = s.arm.data.bones; z = 1e9; suela = s._puntos_suela()
         for k in ('L', 'R'):
             raiz = f'upperleg01.{k}'; out = {}
             def m(n):
@@ -864,6 +899,9 @@ class Humano:
                 q = rot.get(n)
                 if q is not None: M = M @ q.to_matrix().to_4x4()
                 out[n] = M; return M
+            if suela.get(k):
+                for n, p in suela[k]: z = min(z, (m(n) @ p).z)
+                continue
             for n in (f'foot.{k}', f'toe1-1.{k}', f'toe3-1.{k}', f'toe5-1.{k}'):
                 if n not in B: continue
                 M = m(n); z = min(z, M.translation.z, (M @ Vector((0, B[n].length, 0))).z)

@@ -192,6 +192,16 @@ def parte_del_cuerpo(per, pares):
     return n
 
 hallazgos = []
+def andando(arm, f):
+    """¿Se está desplazando la persona (su raíz) alrededor del fotograma f? (entradas y salidas andando)"""
+    r = arm
+    while r.parent is not None: r = r.parent
+    ad = r.animation_data
+    if not ad or not ad.action: return False
+    loc = lambda t: Vector([next((c.evaluate(t) for c in ad.action.fcurves if c.data_path == 'location' and c.array_index == i),
+                                 r.location[i]) for i in range(3)])
+    return (loc(f + 2) - loc(f - 2)).length > 0.02 * alto(arm)
+
 def apunta(f, tipo, que, gravedad, dato=''):
     hallazgos.append(dict(f=f, escena=escena_de(f), tipo=tipo, que=que, gravedad=gravedad, dato=dato))
 
@@ -214,7 +224,10 @@ for f in range(F0, F1 + 1):
             cc = en_pantalla([cab, cue])
             if cc: caras[k] = cc
             if cc and (cc[1] < -0.01 or cc[3] > 1.01 or cc[0] < -0.01 or cc[2] > 1.01):
-                apunta(f, 'encuadre', f'{quien(arm)}: la cabeza se sale del cuadro', 'grave')
+                if andando(arm, f):            # entra o sale andando por el borde: es lo esperado, no un mal encuadre
+                    apunta(f, 'encuadre', f'{quien(arm)}: entra o sale andando por el borde', 'leve')
+                else:
+                    apunta(f, 'encuadre', f'{quien(arm)}: la cabeza se sale del cuadro', 'grave')
             elif cc and cc[1] < TITULAR[1] and cc[3] > TITULAR[0] and 0.15 < (cc[0] + cc[2]) / 2 < 0.85:
                 apunta(f, 'encuadre', f'{quien(arm)}: la cabeza queda debajo del titular', 'media')
         for t in textos:
